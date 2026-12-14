@@ -4,7 +4,9 @@
 
 ![Killzone Shadow Fall on Steam Deck OLED](docs/images/deck-cover.png)
 
-**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  Preview 1**
+**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  v0.1.0**
+
+[Linux x64 v0.1.0](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.1.0) includes a RecompLauncher manifest. For local setup, extract the tar.gz into an empty folder and use Developer tools → Add a build. Select your extracted CUSA00190 folder. Use a matching 01.81 update if needed. RecompLauncher keeps a separate profile under recompdata. Display overrides require Gaming Mode. The standalone installer below still installs Preview 1.
 
 ## Take Vekta with you
 

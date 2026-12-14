@@ -7,6 +7,30 @@ here=$(dirname -- "$(readlink -f -- "$0")")
 share=$here/usr/share/kzsf
 
 export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [[ -n ${RECOMPLAUNCHER_DATA:-} ]]; then
+    export KZSF_USER_DIR="$RECOMPLAUNCHER_DATA"
+    export XDG_CACHE_HOME="$KZSF_USER_DIR/cache" GOW3_NATIVE_UI_720=1
+    export KZSF_INIT_NATIVE_LOCK=0 KZSF_NATIVE_FRAME_PACING=1 GOW3_OWL_DPAD=1
+    menu="$KZSF_USER_DIR/native-menu"
+    mkdir -p "$menu" "$XDG_CACHE_HOME"
+    args=()
+    for arg in "$@"; do
+        value=${arg#*=}
+        case "$arg" in
+            --deck-resolution=540p|--deck-resolution=720p|--deck-resolution=800p)
+                printf '%s\n' "$value" > "$menu/resolution" ;;
+            --deck-upscaler=off|--deck-upscaler=fsr1|--deck-upscaler=fsr3)
+                printf '%s\n' "$value" > "$menu/upscaler" ;;
+            --deck-lod=[5-9]0|--deck-lod=100) printf '%s\n' "$value" > "$menu/lod" ;;
+            --deck-rumble=0|--deck-rumble=100|--deck-rumble=200) export GOW3_VIBRATION="$value" ;;
+            --deck-lock=[01]) export KZSF_INIT_NATIVE_LOCK="$value" ;;
+            --deck-hdr=[01]) export GOW3_HDR="$value" ;;
+            --deck-language=[18]) export GOW3_LANGUAGE="$value" ;;
+            *) args+=("$arg") ;;
+        esac
+    done
+    set -- "${args[@]}"
+fi
 export KZSF_USER_DIR=${KZSF_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/kzsf}
 export GOW3_DATA_DIR="$KZSF_USER_DIR"
 export KZSF_LAUNCHER_UI=tk

@@ -48,6 +48,7 @@ python3 -m PyInstaller --noconfirm --clean --log-level WARN --windowed --name kz
     --paths "$PWD/scripts" "${hidden[@]}" "$PWD/launcher/kzsf_launcher.py"
 cp -r out/pyi-dist/kzsf-launcher/. "$share/"
 find "$share" -name __pycache__ -prune -exec rm -r {} +
+install -m644 packaging/linux/recomplauncher.json "$appdir/recomplauncher.json"
 install -m755 packaging/linux/AppRun "$appdir/AppRun"
 install -m644 packaging/linux/kzsf.desktop "$appdir/kzsf.desktop"
 install -m644 "$icon" "$appdir/kzsf.svg"

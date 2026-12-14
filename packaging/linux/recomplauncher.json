@@ -1,0 +1,270 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Killzone Shadow Fall — Steam Deck Edition",
+  "repo": "HilistonGit/killzone-shadowfall-steam-deck",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Extracted Killzone Shadow Fall (CUSA00190, version 01.81)",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "file": "eboot.bin",
+        "ids": [
+          "CUSA00190"
+        ]
+      }
+    },
+    {
+      "id": "update",
+      "role": "update",
+      "optional": true,
+      "label": "Separate 01.81 update (only for an older base game)",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "into": "update"
+    }
+  ],
+  "start": {
+    "program": [
+      "AppRun",
+      "KillzoneShadowFall-Deck-v0.1.0-Linux-x64.AppImage"
+    ],
+    "args": [
+      "--play"
+    ]
+  },
+  "config": [
+    {
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/launcher.json"
+        }
+      ],
+      "game_path": "game_dir",
+      "always": {
+        "update_dir": "{install}/update"
+      },
+      "ensure": {
+        "window_size": "1280x720",
+        "frame_gen": "off",
+        "res_method": "patch"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Render resolution",
+      "in": "args",
+      "choices": [
+        {
+          "label": "In-game setting",
+          "args": []
+        },
+        {
+          "label": "960 × 540",
+          "args": [
+            "--deck-resolution=540p"
+          ]
+        },
+        {
+          "label": "1280 × 720",
+          "args": [
+            "--deck-resolution=720p"
+          ]
+        },
+        {
+          "label": "1280 × 800",
+          "args": [
+            "--deck-resolution=800p"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upscaler",
+      "label": "Upscaling",
+      "in": "args",
+      "choices": [
+        {
+          "label": "In-game setting",
+          "args": []
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--deck-upscaler=off"
+          ]
+        },
+        {
+          "label": "FSR 1",
+          "args": [
+            "--deck-upscaler=fsr1"
+          ]
+        },
+        {
+          "label": "FSR 3.1",
+          "args": [
+            "--deck-upscaler=fsr3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lod",
+      "label": "Level of detail",
+      "in": "args",
+      "choices": [
+        {
+          "label": "In-game setting",
+          "args": []
+        },
+        {
+          "label": "50%",
+          "args": [
+            "--deck-lod=50"
+          ]
+        },
+        {
+          "label": "60%",
+          "args": [
+            "--deck-lod=60"
+          ]
+        },
+        {
+          "label": "70%",
+          "args": [
+            "--deck-lod=70"
+          ]
+        },
+        {
+          "label": "80%",
+          "args": [
+            "--deck-lod=80"
+          ]
+        },
+        {
+          "label": "90%",
+          "args": [
+            "--deck-lod=90"
+          ]
+        },
+        {
+          "label": "100%",
+          "args": [
+            "--deck-lod=100"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hdr",
+      "label": "HDR10",
+      "in": "args",
+      "choices": [
+        {
+          "label": "In-game setting",
+          "args": []
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--deck-hdr=0"
+          ]
+        },
+        {
+          "label": "On",
+          "args": [
+            "--deck-hdr=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "language",
+      "label": "Game language (if installed)",
+      "in": "args",
+      "choices": [
+        {
+          "label": "In-game setting",
+          "args": []
+        },
+        {
+          "label": "English",
+          "args": [
+            "--deck-language=1"
+          ]
+        },
+        {
+          "label": "Russian",
+          "args": [
+            "--deck-language=8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rumble",
+      "label": "Vibration",
+      "in": "args",
+      "choices": [
+        {
+          "label": "Use game settings",
+          "args": []
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--deck-rumble=0"
+          ]
+        },
+        {
+          "label": "100%",
+          "args": [
+            "--deck-rumble=100"
+          ]
+        },
+        {
+          "label": "200%",
+          "args": [
+            "--deck-rumble=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lock",
+      "label": "30 FPS on startup",
+      "in": "args",
+      "choices": [
+        {
+          "label": "Use saved setting",
+          "args": [
+            "--deck-lock=0"
+          ]
+        },
+        {
+          "label": "Enable",
+          "args": [
+            "--deck-lock=1"
+          ]
+        }
+      ]
+    }
+  ],
+  "saves": [
+    "{data}/ps4/savedata",
+    "{data}/settings.ini",
+    "{data}/native-menu/lod",
+    "{data}/native-menu/upscaler"
+  ]
+}

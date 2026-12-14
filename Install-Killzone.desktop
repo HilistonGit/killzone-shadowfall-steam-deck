@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Killzone Shadow Fall
+Name[ru]=Установить Killzone Shadow Fall
+Icon=applications-games
+Terminal=true
+Exec=python3 -c "import hashlib,subprocess,sys,urllib.request; b=urllib.request.urlopen('https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Deck-v2.sh',timeout=60).read(); hashlib.sha256(b).hexdigest()=='63b365a1465adf6e036fd089dac292599a586d1059c8f50db441e01cf90de77f' or sys.exit('Invalid installer checksum'); sys.exit(subprocess.run(['bash'],input=b).returncode)"

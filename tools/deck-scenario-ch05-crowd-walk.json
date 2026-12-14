@@ -1,0 +1,130 @@
+{
+  "id": "chapter05-checkpoint01-grounded-crowd",
+  "snapshot": "/home/deck/Games/Killzone/bench/snapshots/player-20261115-222758",
+  "setup": [
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 2,
+      "screenshot": true
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "seconds": 0.5,
+      "screenshot": true
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 15,
+      "screenshot": true
+    }
+  ],
+  "min_scene_draws": 50,
+  "warmup_s": 5,
+  "settings": {
+    "lod_distance": "50",
+    "fps_limit": "30",
+    "cheat_chapters": "1"
+  },
+  "capture": [
+    {
+      "at_s": 2,
+      "input": "ly=0",
+      "seconds": 10
+    },
+    {
+      "at_s": 12,
+      "input": "ly=0 rx=165",
+      "seconds": 1
+    },
+    {
+      "at_s": 13,
+      "input": "ly=0",
+      "seconds": 10
+    },
+    {
+      "at_s": 23,
+      "input": "ly=0 rx=90",
+      "seconds": 2
+    },
+    {
+      "at_s": 25,
+      "input": "ly=0",
+      "seconds": 12
+    },
+    {
+      "at_s": 37,
+      "input": "ly=0 rx=165",
+      "seconds": 1
+    },
+    {
+      "at_s": 38,
+      "input": "ly=0",
+      "seconds": 15
+    }
+  ],
+  "screenshots_s": [
+    1,
+    11,
+    22,
+    36,
+    52,
+    58
+  ],
+  "gamescope_capture": false,
+  "gamescope_fps_limit": 0,
+  "require_chapter_unlock": true,
+  "expected_asset_levels": [
+    "across_the_wall"
+  ],
+  "scene_timeout_s": 90,
+  "requested_chapter": 5,
+  "requested_checkpoint": 1,
+  "expected_start_section": "Section_Wall"
+}

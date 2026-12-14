@@ -1,0 +1,129 @@
+{
+  "runs": [
+    {
+      "arm": "A",
+      "archive": "environment/logs/deck-bench/ch09-cp02-reserve-ab-20261121-222208/20261121-222208-ch09-cp02-overlap-reserve-A",
+      "route": "campaign-chapter-09-checkpoint-02",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "worst_frame": {
+        "start_s": 2.504979983,
+        "end_s": 2.679407983,
+        "frame_ms": 174.428,
+        "context_start_s": 0,
+        "context_end_s": 7.679407983,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "p99_ms": 53.5792,
+      "peak_process_swap_mib": 561.58984375
+    },
+    {
+      "arm": "B",
+      "archive": "environment/logs/deck-bench/ch09-cp02-reserve-ab-20261121-222208/20261121-222208-ch09-cp02-overlap-reserve-B",
+      "route": "campaign-chapter-09-checkpoint-02",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "worst_frame": {
+        "start_s": 2.505415071,
+        "end_s": 2.589624571,
+        "frame_ms": 84.2095,
+        "context_start_s": 0,
+        "context_end_s": 7.589624571,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "p99_ms": 46.1685,
+      "peak_process_swap_mib": 27.21484375
+    },
+    {
+      "arm": "B",
+      "archive": "environment/logs/deck-bench/ch09-cp02-reserve-ba-20261121-222655/20261121-222655-ch09-cp02-overlap-reserve-B",
+      "route": "campaign-chapter-09-checkpoint-02",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "worst_frame": {
+        "start_s": 2.513314978,
+        "end_s": 2.614484978,
+        "frame_ms": 101.17,
+        "context_start_s": 0,
+        "context_end_s": 7.614484978,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "p99_ms": 45.7226,
+      "peak_process_swap_mib": 107.4453125
+    },
+    {
+      "arm": "A",
+      "archive": "environment/logs/deck-bench/ch09-cp02-reserve-ba-20261121-222655/20261121-222655-ch09-cp02-overlap-reserve-A",
+      "route": "campaign-chapter-09-checkpoint-02",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "worst_frame": {
+        "start_s": 2.506181997,
+        "end_s": 2.642824997,
+        "frame_ms": 136.643,
+        "context_start_s": 0,
+        "context_end_s": 7.642824997,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "p99_ms": 45.4421,
+      "peak_process_swap_mib": 177.7890625
+    }
+  ],
+  "scope": "14-second verified checkpoint flight; MangoHud; swap varies by run"
+}

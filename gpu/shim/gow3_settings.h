@@ -24,9 +24,12 @@ enum FrameGen : int { FrameGenOff = 0, FrameGenFsr3 = 1, FrameGenDlss = 2, Frame
 enum DebugView : int { DebugNone = 0, DebugReactive = 1, DebugMotion = 2, DebugViewCount };
 
 /// Live output resolutions: the upscaler's output and the UI host targets.
-inline constexpr int OutputWidths[] = {1280, 1920, 2560, 3840, 3200};
-inline constexpr int OutputHeights[] = {720, 1080, 1440, 2160, 1800};
-inline constexpr int OutputCount = 5;
+inline constexpr int OutputWidths[] = {1280, 1920, 2560, 3840, 3200, 960, 1280};
+inline constexpr int OutputHeights[] = {720, 1080, 1440, 2160, 1800, 540, 800};
+inline constexpr int OutputCount = sizeof(OutputWidths) / sizeof(OutputWidths[0]);
+inline constexpr int DeckOutput540p = 5;
+inline constexpr int DeckOutput720p = 0;
+inline constexpr int DeckOutput800p = 6;
 inline constexpr int OutputDefault = 1; ///< 1920x1080, the game's own size
 
 struct Values {
@@ -130,6 +133,7 @@ struct Values {
     std::atomic<bool> fsr4_auto_exposure{true};
     std::atomic<bool> fsr4_invert_jitter{false};
     std::atomic<int> active_render_width{1920}, active_render_height{1080};
+    std::atomic<int> deck_scene_res{-1};
     std::atomic<int> output_res{OutputDefault}; ///< index into OutputWidths
     /// Live resolution and preset changes (run.sh): 0 off by default (startup patch, fastest
     /// on the Steam Deck and older GPUs), -1 auto (strong discrete GPUs), 1 on. On restart.

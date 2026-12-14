@@ -1,0 +1,24 @@
+{
+  "backup": "/home/deck/Games/Killzone/bench/player-profile-backups/20261116-220324-submit-end-wait",
+  "scenario": {
+    "id": "player-engine30-submit-end-wait-720p-lod50",
+    "snapshot": "/home/deck/Games/Killzone/bench/snapshots/player-20261116-172841",
+    "interactive": true,
+    "setup": [],
+    "capture": [],
+    "min_scene_draws": 0,
+    "warmup_s": 0,
+    "settings": {
+      "lod_distance": "50",
+      "fps_limit": "30"
+    },
+    "gamescope_capture": true,
+    "gamescope_fps_limit": 0
+  },
+  "build": "886f95864c7e049443768cbcf108219a16981902c20e04f8bfa172aa7363cbe5",
+  "expected_swapchain_images": 2,
+  "submit_done_wait": true,
+  "manual_launch": false,
+  "player_validation": "pending explicit user request",
+  "temperature_limit_c": 80
+}

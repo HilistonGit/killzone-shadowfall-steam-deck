@@ -1,0 +1,63 @@
+{
+  "suite": "ch6-clock-device-abba-20261120-170428",
+  "conditions": "Escape CP3, 720p LOD50, native target 30, port cap off, immediate flip, split frame labels. One binary, B enables calibrated device clock only for exact idle shader.",
+  "decision": "Reject as player default: sustained rate and p99 regressed in both B runs. A1 contains a separate 3151 ms outlier.",
+  "runs": [
+    {
+      "tag": "A1",
+      "patched_module_seen": false,
+      "pacing": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 32.04581834173658,
+      "p50_ms": 32.3146,
+      "p95_ms": 38.5963,
+      "p99_ms": 42.3527,
+      "max_ms": 3151.47,
+      "over_50ms_count": 4
+    },
+    {
+      "tag": "B1",
+      "patched_module_seen": true,
+      "pacing": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 27.387031028342026,
+      "p50_ms": 35.1839,
+      "p95_ms": 45.0869,
+      "p99_ms": 47.0502,
+      "max_ms": 98.6798,
+      "over_50ms_count": 2
+    },
+    {
+      "tag": "B2",
+      "patched_module_seen": true,
+      "pacing": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 27.383610525015254,
+      "p50_ms": 35.1099,
+      "p95_ms": 44.9893,
+      "p99_ms": 47.226,
+      "max_ms": 86.3247,
+      "over_50ms_count": 3
+    },
+    {
+      "tag": "A2",
+      "patched_module_seen": false,
+      "pacing": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 33.13950847824143,
+      "p50_ms": 32.4775,
+      "p95_ms": 38.9162,
+      "p99_ms": 41.8824,
+      "max_ms": 109.809,
+      "over_50ms_count": 2
+    }
+  ]
+}

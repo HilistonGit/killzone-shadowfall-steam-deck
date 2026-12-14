@@ -1,0 +1,40 @@
+"""Compare matched stick pulses in two completed deck_input_latency reports."""
+import argparse
+import json
+from pathlib import Path
+from statistics import median
+
+
+def compare(control, candidate):
+    manifests = [json.loads((path / "manifest.json").read_text()) for path in (control, candidate)]
+    for field in ("build_sha256", "resolution", "duration_s", "cache_state", "settings_sha256"):
+        if manifests[0][field] != manifests[1][field]:
+            raise ValueError(f"Different {field}")
+    routes = [manifest["route"] for manifest in manifests]
+    for field in ("requested_chapter", "requested_checkpoint", "capture"):
+        if routes[0][field] != routes[1][field]:
+            raise ValueError(f"Different route field {field}")
+    for manifest in manifests:
+        expected = manifest["route"].get("expected_start_section")
+        if manifest["status"] != "captured" or (expected and manifest.get("start_section", {}).get("observed") != expected):
+            raise ValueError("Incomplete run or incorrect section")
+    commands = [int(event["input"][3:]) for event in routes[0]["capture"] if event.get("input") in ("rx=255", "rx=0")]
+    pulses = [json.loads((path / "input-camera-latency-review.json").read_text())["pulses"] for path in (control, candidate)]
+    if not commands or any([pulse["rx"] for pulse in run] != commands for run in pulses):
+        raise ValueError("Recorded pulse sequence differs from the scheduled sequence")
+    matched = [(a["camera_response_ms"], b["camera_response_ms"]) for a, b in zip(*pulses)
+               if a.get("response_in_commanded_direction") and b.get("response_in_commanded_direction")]
+    if not matched:
+        raise ValueError("No paired directional responses")
+    return dict(control=control.name, candidate=candidate.name, scheduled=len(commands), paired=len(matched),
+                control_camera_median_ms=median(a for a, b in matched),
+                candidate_camera_median_ms=median(b for a, b in matched),
+                paired_delta_median_ms=median(b - a for a, b in matched))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("control", type=Path)
+    parser.add_argument("candidate", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(compare(args.control, args.candidate), indent=2))

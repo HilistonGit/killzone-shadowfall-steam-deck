@@ -1,0 +1,81 @@
+{
+  "status": "tested; not accepted as a performance optimization",
+  "candidate": "0648f59628b1ba98ac0775ac1bfa7bd4de3643f3c29cd6638b617e39ae4c9032",
+  "accepted": false,
+  "player_profile_changed": false,
+  "settings": {
+    "resolution": "1280x720",
+    "LOD_percent": 50,
+    "fps_limit": 30,
+    "gamescope_limit": 0,
+    "max_temp_c": 80,
+    "god_mode": "player only"
+  },
+  "implementation": "Metadata-triggered, bounded empty Vulkan-image preparation; exact-shape reuse across address changes and mip expansion; no early reads of absent mip pixels.",
+  "reserve": {
+    "guest_layout_budget_mib": 64,
+    "max_entries": 4,
+    "test_ttl_s": 90,
+    "deduplicate_by_description": true
+  },
+  "routes": [
+    "Chapter4 The Patriot low40units/s",
+    "Chapter2 forest low80units/s"
+  ],
+  "coverage_limit": "Render camera only; no player teleport or guarantee of whole-level gameplay streaming coverage.",
+  "evidence_contract": "rea-texture-ready/mip-address-contract.json",
+  "physical_input_latency_measured": false,
+  "manual_test_started": false,
+  "game_closed": true,
+  "comparison": "environment\\logs\\deck-bench\\deck-plan-fast-mip-balanced-b-20261118-092824\\ab-comparison.json",
+  "summary": [
+    {
+      "route": "fast-low-forest-ch2",
+      "A": {
+        "p99_ms": 33.4909,
+        "max_ms": 51.5351,
+        "over50": 1,
+        "rss_mib": 5077.03125
+      },
+      "B": {
+        "p99_ms": 33.4912,
+        "max_ms": 90.2883,
+        "over50": 3,
+        "rss_mib": 5101.53515625,
+        "adoptions_total": 12,
+        "adoptions_during_capture_counters": 2,
+        "large_adopted_lower_bound": 1,
+        "max_temp_c": 65.0
+      }
+    },
+    {
+      "route": "fast-low-patriot-ch4",
+      "A": {
+        "p99_ms": 33.5215,
+        "max_ms": 50.0322,
+        "over50": 1,
+        "rss_mib": 5120.77734375
+      },
+      "B": {
+        "p99_ms": 33.7498,
+        "max_ms": 87.4165,
+        "over50": 5,
+        "rss_mib": 5106.4296875,
+        "adoptions_total": 5,
+        "adoptions_during_capture_counters": 3,
+        "large_adopted_lower_bound": 0,
+        "max_temp_c": 69.0
+      }
+    }
+  ],
+  "remaining": [
+    "Complete pixel preloading is not implemented for partially resident mip chains; metadata publication does not imply completion of GPU relocation.",
+    "Worst87\u201390ms captured hitches remain; corresponding native records report roughly73\u201374ms image creation, no synchronous shader compilation.",
+    "Full gameplay streaming-zone coverage is not established: player origin is not teleported."
+  ],
+  "visual_review": "Recorded selected frames reviewed; no obvious new texture corruption. Dynamic camera/damage overlays prevent pixel-identical comparison.",
+  "cleanup": {
+    "archived_duplicate_files_removed_mib": 562.2003087997437,
+    "final_deck_free_gib": 2.3070526123046875
+  }
+}

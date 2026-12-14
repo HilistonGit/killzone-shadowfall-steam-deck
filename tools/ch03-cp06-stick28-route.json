@@ -1,0 +1,265 @@
+{
+  "id": "ch03-cp06-stick28",
+  "snapshot": "/home/deck/Games/Killzone/bench/snapshots/player-20261115-222758",
+  "setup": [
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 2,
+      "screenshot": true
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "down",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "seconds": 2,
+      "screenshot": true
+    },
+    {
+      "input": "right",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 1
+    },
+    {
+      "input": "right",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 1
+    },
+    {
+      "input": "right",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 1
+    },
+    {
+      "input": "right",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 1
+    },
+    {
+      "input": "right",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 1
+    },
+    {
+      "seconds": 0.5,
+      "screenshot": true
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 0.5
+    },
+    {
+      "input": "cross",
+      "seconds": 0.15
+    },
+    {
+      "seconds": 15,
+      "screenshot": true
+    }
+  ],
+  "min_scene_draws": 50,
+  "warmup_s": 10,
+  "settings": {
+    "lod_distance": "50",
+    "fps_limit": "30",
+    "cheat_chapters": "1"
+  },
+  "capture": [
+    {
+      "at_s": 2.067,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 4.062,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 5.876,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 8.147,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 9.921,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 11.935,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 14.105,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 15.929,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 18.215,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 19.98,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 21.939,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 23.77,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 26.123,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 27.863,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 29.979,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 32.084,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 33.984,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 36.217,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 37.949,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 39.932,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 41.81,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 43.774,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 45.817,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 48.034,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 49.815,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 52.0,
+      "input": "rx=0",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 53.832,
+      "input": "rx=255",
+      "seconds": 0.2
+    },
+    {
+      "at_s": 56.141,
+      "input": "rx=0",
+      "seconds": 0.2
+    }
+  ],
+  "screenshots_s": [
+    0,
+    5,
+    12,
+    18,
+    26,
+    34,
+    43,
+    53,
+    58
+  ],
+  "gamescope_capture": false,
+  "gamescope_fps_limit": 0,
+  "require_chapter_unlock": true,
+  "expected_asset_levels": [
+    "the_cassandra"
+  ],
+  "require_world_camera": true,
+  "scene_timeout_s": 90,
+  "requested_chapter": 3,
+  "requested_checkpoint": 6,
+  "startup_memory": true,
+  "expected_start_section": "Section_Growth_Chamber"
+}

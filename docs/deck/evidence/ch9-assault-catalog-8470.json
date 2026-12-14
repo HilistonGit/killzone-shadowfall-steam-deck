@@ -1,0 +1,61 @@
+{
+  "runs": [
+    {
+      "run": "20261120-152541-assault-cp03-cold-A1",
+      "origin_distance": 0.1241474929992763,
+      "max_at_s": 5.060553109,
+      "pipeline_keys_with_logged_stages": 20,
+      "target_pipeline_logged": true,
+      "average_fps": 34.98540449259336,
+      "p95_ms": 40.3666,
+      "p99_ms": 45.9795,
+      "max_ms": 323.959,
+      "over_50ms_count": 11
+    },
+    {
+      "run": "20261120-153049-assault-cp03-cold-B1",
+      "origin_distance": 0.13847765738553247,
+      "max_at_s": 19.960300121,
+      "pipeline_keys_with_logged_stages": 4,
+      "target_pipeline_logged": false,
+      "average_fps": 34.49969068495607,
+      "p95_ms": 39.3777,
+      "p99_ms": 45.8,
+      "max_ms": 54.7883,
+      "over_50ms_count": 7
+    },
+    {
+      "run": "20261120-153049-assault-cp03-cold-B2",
+      "origin_distance": 0.157333808731618,
+      "max_at_s": 60.074932257,
+      "pipeline_keys_with_logged_stages": 1,
+      "target_pipeline_logged": false,
+      "average_fps": 35.57194480904774,
+      "p95_ms": 39.6677,
+      "p99_ms": 44.2454,
+      "max_ms": 50.8645,
+      "over_50ms_count": 3
+    },
+    {
+      "run": "20261120-153049-assault-cp03-cold-A2",
+      "origin_distance": 0.12000080818476204,
+      "max_at_s": 5.136111541,
+      "pipeline_keys_with_logged_stages": 21,
+      "target_pipeline_logged": true,
+      "average_fps": 34.37501683718067,
+      "p95_ms": 39.8163,
+      "p99_ms": 45.3183,
+      "max_ms": 343.108,
+      "over_50ms_count": 5
+    }
+  ],
+  "excluded": [
+    {
+      "run": "20261120-152541-assault-cp03-cold-B1",
+      "reason": "Checkpoint origin mismatch: [447.217865, -647.77002, -564.467102], expected {'xyz': [441.91, -660.26, -575.95], 'tolerance': 2}"
+    }
+  ],
+  "route": "Chapter 9 CP3, 70 s, warmup 5 s, fresh private game cache, 720p, LOD 50%, native target 30, port cap off",
+  "candidate_sha256": "f10c3577e2953c5f4da5768ae7eef7cbd4477eb13b73ddaf3f24e5e6ac0d83a5",
+  "baseline_sha256": "7529c943a987f6ab319411cf9dce52aff14710b6167f6f280a55666c66abcffb"
+}

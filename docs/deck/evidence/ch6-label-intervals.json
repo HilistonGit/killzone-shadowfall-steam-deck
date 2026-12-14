@@ -1,0 +1,74 @@
+{
+  "scope": "Successive dispatch IDs only; host timestamps from guest input labels converted at 800 MHz. Start-to-start is not display time. End-to-next includes all elapsed work and waits; it is not an independent CPU or GPU cost.",
+  "profiles": [
+    {
+      "run": "20261120-165039-ch6-idle-gpu-duration",
+      "all_medians": {
+        "n": 2314,
+        "start_to_next_ms": 29.9813,
+        "start_to_end_ms": 10.2181,
+        "end_to_next_ms": 20.0134,
+        "requested_ms": 6.4486,
+        "dispatch_gpu_ms": 0.4261
+      },
+      "over_budget_medians": {
+        "n": 726,
+        "start_to_next_ms": 36.1684,
+        "start_to_end_ms": 13.5655,
+        "end_to_next_ms": 23.0556,
+        "requested_ms": 3.1012,
+        "dispatch_gpu_ms": 0.2314
+      },
+      "over_budget_request_positive": 658,
+      "median_abs_request_gpu_difference_ms": 5.947,
+      "negative_end_to_next": 0
+    },
+    {
+      "run": "20261120-171526-ch6-device-clock-intervals",
+      "all_medians": {
+        "n": 1926,
+        "start_to_next_ms": 36.5706,
+        "start_to_end_ms": 10.8226,
+        "end_to_next_ms": 26.2202,
+        "requested_ms": 5.8441,
+        "dispatch_gpu_ms": 5.8444
+      },
+      "over_budget_medians": {
+        "n": 1768,
+        "start_to_next_ms": 36.7679,
+        "start_to_end_ms": 11.1774,
+        "end_to_next_ms": 26.528,
+        "requested_ms": 5.4893,
+        "dispatch_gpu_ms": 5.4896
+      },
+      "over_budget_request_positive": 1685,
+      "median_abs_request_gpu_difference_ms": 0.0004,
+      "negative_end_to_next": 0
+    }
+  ],
+  "gpu_window_weighted_means": [
+    {
+      "suite": "ch6-idle-gpu-duration-20261120-165039",
+      "windows": 15,
+      "frames": 2431,
+      "total_ms": 30.945,
+      "pass_labels_ms": 16.705,
+      "idle_shader_ms": 0.446,
+      "between_submits_ms": 13.07
+    },
+    {
+      "suite": "ch6-device-clock-intervals-20261120-171526",
+      "windows": 15,
+      "frames": 2034,
+      "total_ms": 36.995,
+      "pass_labels_ms": 16.967,
+      "idle_shader_ms": 5.775,
+      "between_submits_ms": 13.514
+    }
+  ],
+  "queue_poll_static": {
+    "game_rva": "0x2fddb9, 0x2fddde",
+    "plt_relocation": "index 0x5b, GOT RVA 0x1861cc8, NID SbU3dwp80lQ = sceVideoOutGetFlipStatus",
+    "comparison": "[rbp-0x3c] minus status base [rbp-0x70] = +0x34, flip_pending_num. While field exceeds threshold from [r15+0x3bcc], calls helper and polls again. Dynamic dwell and actual threshold unmeasured."
+  }
+}

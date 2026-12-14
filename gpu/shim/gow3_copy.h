@@ -30,6 +30,11 @@ struct Item {
 /// instead of one per copy (thousands of constant buffer copies per frame).
 void QueueCopy(const Item& item);
 
+/// Dispatches a ready texture copy immediately, with a byte cap covering queued AND
+/// executing copies. Saturation executes on the producer, without growing the queue.
+/// Completion participates in the existing AfterCopies/WaitAsync epochs.
+void ReadyTextureCopy(const Item& item);
+
 /// Starts the calling thread's batch.
 void FlushBatch();
 

@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <string_view>
 #include <unordered_set>
 #include <chrono>
 #include <xxhash.h>
 #include "video_core/renderer_vulkan/ui_composition.h"
 #include "gow3_settings.h"
 #include "gow3_toggles.h"
+#include "kzsf_level_profile.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "video_core/renderer_vulkan/vk_lighting_test.h"
 #include "video_core/renderer_vulkan/vk_pass_census.h"
@@ -192,6 +194,16 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
       pipeline_cache{instance, scheduler, liverpool, buffer_cache.GetSparsePageShift()},
       host_markers_enabled{EmulatorSettings.IsVkHostMarkersEnabled()},
       guest_markers_enabled{EmulatorSettings.IsVkGuestMarkersEnabled()} {
+    if (const char* enabled = std::getenv("KZSF_OCCLUSION"); enabled && enabled[0] == '1') {
+        if (instance.GetPhysicalDevice().getFeatures().occlusionQueryPrecise) {
+            occlusion_pool = Check<"create occlusion query pool">(instance.GetDevice().createQueryPoolUnique(
+                {.queryType = vk::QueryType::eOcclusion, .queryCount = OcclusionCapacity}));
+            instance.GetDevice().resetQueryPool(*occlusion_pool, 0, OcclusionCapacity);
+            std::printf("Occlusion: real precise Vulkan queries enabled (synchronous reference)\n");
+        } else {
+            std::printf("Occlusion: precise queries unsupported; retaining conservative visibility\n");
+        }
+    }
     // Before the rasterizer is bound: Liverpool enqueues buffers only once it sees it.
     draw_prep = std::make_unique<DrawPreparation>(pipeline_cache);
     scene_targets = std::make_unique<SceneTargets>(instance, scheduler, runtime, texture_cache);
@@ -224,6 +236,46 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
 }
 
 Rasterizer::~Rasterizer() = default;
+
+void Rasterizer::CollectOcclusionQueries() {
+    if (!occlusion_used) return;
+    scheduler.Finish();
+    std::vector<u64> samples(occlusion_used);
+    const auto device = instance.GetDevice();
+    const auto result = device.getQueryPoolResults(*occlusion_pool, 0, occlusion_used,
+        samples.size() * sizeof(u64), samples.data(), sizeof(u64),
+        vk::QueryResultFlagBits::e64 | vk::QueryResultFlagBits::eWait);
+    ASSERT_MSG(result == vk::Result::eSuccess, "Occlusion query readback failed");
+    u64 delta = 0;
+    for (u64 value : samples) delta += value;
+    occlusion_total += delta;
+    static u64 reports = 0;
+    if (reports++ < 12) std::printf("Occlusion: read %u real queries, %llu passing samples\n",
+        occlusion_used, (unsigned long long)delta);
+    device.resetQueryPool(*occlusion_pool, 0, occlusion_used);
+    occlusion_used = 0;
+}
+
+u32 Rasterizer::AllocateOcclusionQuery() {
+    if (!occlusion_pool || !occlusion_collecting) return 0;
+    ASSERT(occlusion_used < OcclusionCapacity);
+    return occlusion_used++;
+}
+
+void Rasterizer::WriteOcclusionSnapshot(u64* destination, u32 pairs) {
+    DrainDrawPipe();
+    CollectOcclusionQueries();
+    occlusion_collecting = true;
+    static u64 snapshots = 0;
+    if (snapshots++ < 12) std::printf("Occlusion: guest counter snapshot %llu\n", (unsigned long long)snapshots);
+    // Vulkan provides the aggregate, whereas guest memory contains one pair per DB.
+    // Put the aggregate in DB0 and zero in the other DBs; paired differences sum identically.
+    constexpr u64 valid = u64{1} << 63;
+    for (u32 i = 0; i < pairs; ++i) {
+        destination[2 * i] = valid | (i == 0 ? occlusion_total & ~valid : 0);
+    }
+}
+
 
 inline const AmdGpu::Regs& Rasterizer::Regs() const {
     return stage_regs ? *stage_regs : liverpool->regs;
@@ -366,6 +418,7 @@ VideoCore::ImageId Rasterizer::FindTargetMemoized(VideoCore::TextureCache::Image
 }
 
 void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
+    ZoneScopedN("DrawPrepareRenderState");
     // Prefetch render targets to handle overlaps with bound textures (e.g. mipgen)
     const auto& key = pipeline->GetGraphicsKey();
     const auto& regs = Regs();
@@ -585,6 +638,7 @@ void Rasterizer::SchedulerOwnerHook(void* context, void* caller) {
 }
 
 void Rasterizer::DrainDrawPipe(u32 reason, u32 line, const char* function) {
+    ZoneScopedN("DrainDrawPipe");
     if (!draw_pipe || !OnStageA()) {
         return;
     }
@@ -703,6 +757,18 @@ void Rasterizer::CollectRingBindings(const Shader::Info& stage, const PreparedDr
         } else {
             memory->CopySparseMemory(address, dst, size);
         }
+        static const bool fix_hud_strip = [] {
+            const char* enabled = std::getenv("GOW3_HUD_STRIP_FIX");
+            return enabled ? std::strcmp(enabled, "1") == 0
+                           : std::getenv("KZSF_MENU_DIR") != nullptr;
+        }();
+        if (fix_hud_strip && size == 3240 && UiComposition::CorrectLowerHudStrip(dst, size)) {
+            static std::atomic_bool reported = false;
+            if (!reported.exchange(true, std::memory_order_relaxed)) {
+                std::printf("HUD strip: corrected 800p vertices (shader %08llx, binding %u)\n",
+                            static_cast<unsigned long long>(stage.pgm_hash), index);
+            }
+        }
         constant_ring->Flush(*offset, size);
         out.push_back({index, static_cast<u32>(size), *offset, address});
     };
@@ -740,6 +806,7 @@ void Rasterizer::CollectRingBindings(const Shader::Info& stage, const PreparedDr
 void Rasterizer::PostDraw(const Pipeline* pipeline, const PreparedDraw* used_prepared,
                           bool is_indexed, u32 index_offset, const AmdGpu::ComputeProgram* cs,
                           const IndirectDraw* indirect) {
+    ZoneScopedN("DrawPostPacket");
     auto& dirty = liverpool->pipe_dirty;
     if (!pipe_synced) {
         // Stage B has not run yet: its register copy starts as this one.
@@ -1036,6 +1103,7 @@ void Rasterizer::PrintPipeStats() {
     if (seconds < 5.0) {
         return;
     }
+    if (constant_ring) constant_ring->ReportPollStats();
     const u64 tsc = __rdtsc();
     const double cycles = double(tsc - last_tsc);
     const u64 busy = draw_pipe->busy_cycles.load(std::memory_order_relaxed);
@@ -1102,7 +1170,58 @@ bool Rasterizer::FilterDrawPasses() const {
     return !(mode == Mode::Disable && (depth_copy || stencil_copy));
 }
 
+void Rasterizer::DrainUploadBurst() {
+    static const u64 default_budget = [] {
+        const char* v = std::getenv("GOW3_TEXTURE_UPLOAD_BATCH_MB");
+        return v ? std::clamp<u64>(std::strtoull(v, nullptr, 10), 0, 512) * 1024 * 1024 : 0;
+    }();
+    if (!default_budget || (draw_pipe && !OnStageA())) return;
+    const u64 budget = KzsfLevelProfile::TextureUploadBatchBytes(default_budget);
+    const u64 bytes = Gow3Stats::image_upload_bytes.load(std::memory_order_relaxed);
+    const u64 pending_bytes = bytes - upload_checkpoint_bytes;
+    if (pending_bytes < budget) {
+        static const bool early_submit =
+            [] { const char* value = std::getenv("GOW3_UPLOAD_EARLY_SUBMIT");
+                 return value && std::string_view(value) == "1"; }();
+        if (early_submit && !upload_half_submitted && pending_bytes >= budget / 2) {
+            // Stage A owns the scheduler after all complete draw packets reach it.
+            // Submit this half now; Finish below still bounds the full burst.
+            DrainDrawPipe(DrawPipe::ReasonRasterizer);
+            ZoneScopedN("TextureUploadEarlySubmit");
+            scheduler.Flush();
+            upload_half_submitted = true;
+        }
+        return;
+    }
+    // Only between complete draws/dispatches, on stage A. Never flush inside
+    // RefreshImage: earlier bindings of that same draw still own staging ranges.
+    // Drain all packets (including binding helpers) before recycling any tick.
+    DrainDrawPipe(DrawPipe::ReasonRasterizer);
+    Gow3Stats::Timer timer{Gow3Stats::t_upload_batch_wait};
+    ZoneScopedN("TextureUploadBatchDrain");
+    static const bool overlap_batches = [] {
+        const char* value = std::getenv("GOW3_UPLOAD_OVERLAP_BATCHES");
+        return value && std::string_view(value) == "1";
+    }();
+    if (overlap_batches) {
+        // Let the GPU execute this batch while stage A prepares the next.
+        // Staging ranges remain protected by their original scheduler ticks.
+        const u64 tick = scheduler.CurrentTick();
+        scheduler.Flush();
+        if (previous_upload_batch_tick != 0) {
+            scheduler.Wait(previous_upload_batch_tick);
+        }
+        previous_upload_batch_tick = tick;
+    } else {
+        scheduler.Finish();
+    }
+    upload_half_submitted = false;
+    upload_checkpoint_bytes = Gow3Stats::image_upload_bytes.load(std::memory_order_relaxed);
+    Gow3Stats::upload_batches.fetch_add(1, std::memory_order_relaxed);
+}
+
 void Rasterizer::Draw(bool is_indexed, u32 index_offset, const PreparedDraw* prepared) {
+    DrainUploadBurst();
     RENDERER_TRACE;
     Gow3Stats::draws.fetch_add(1, std::memory_order_relaxed);
 
@@ -1188,6 +1307,9 @@ void Rasterizer::DiagPassBoundary(bool force) {
 
 void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw* used_prepared,
                             bool is_indexed, u32 index_offset) {
+    ZoneScopedN("DrawRecord");
+    // Submission must precede all resource bindings and dynamic-state preparation.
+    if (occlusion_used == OcclusionCapacity) CollectOcclusionQueries();
     if (DrawPipe::OnStageB()) {
         FrameCapture::Poll();
         scheduler.PopPendingOperations();
@@ -1213,7 +1335,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         if (upscaler->Enabled()) {
             upscaler->OnDisplayPass();
         }
-        camera_motion->OnDisplayPass(cb_descs[0].first);
+        camera_motion->OnDisplayPass(cb_descs[0].first, regs.color_buffers[0].Address());
         if (upscaler->OnFrameStart()) {
             object_motion->InvalidateHistory();
             camera_motion->InvalidateHistory();
@@ -1370,6 +1492,8 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     }
     UpdateDynamicState(pipeline, is_indexed);
     MarkPass(pipeline, state);
+    const u32 visibility_query = AllocateOcclusionQuery();
+    const vk::QueryPool visibility_pool = occlusion_pool && occlusion_collecting ? *occlusion_pool : vk::QueryPool{};
     scheduler.BeginRendering(state);
 
     const auto& vs_info = pipeline->GetStage(Shader::SwStage::Vertex);
@@ -1383,6 +1507,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     const u32 first_vertex = vertex_offset;
     const u32 first_instance = instance_offset;
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        if (visibility_pool) cmdbuf.beginQuery(visibility_pool, visibility_query, vk::QueryControlFlagBits::ePrecise);
         const auto draw = [&] {
             if (is_indexed) {
                 cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex),
@@ -1397,6 +1522,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, square);
             draw();
         }
+        if (visibility_pool) cmdbuf.endQuery(visibility_pool, visibility_query);
     });
     if (FrameCapture::Active()) {
         const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
@@ -1420,6 +1546,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
 void Rasterizer::DrawIndirect(bool is_indexed, VAddr arg_address, u32 offset, u32 stride,
                               u32 max_count, VAddr count_address, u16 vertex_sgpr_offset,
                               u16 instance_sgpr_offset) {
+    DrainUploadBurst();
     RENDERER_TRACE;
     // gow3: like direct draws, handed to the recording thread after the pipeline selection
     // (else the GPU thread waited here for a whole frame of queued draws).
@@ -1453,6 +1580,7 @@ void Rasterizer::DrawIndirect(bool is_indexed, VAddr arg_address, u32 offset, u3
 
 void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_indexed,
                                     const IndirectDraw& indirect) {
+    if (occlusion_used == OcclusionCapacity) CollectOcclusionQueries();
     if (DrawPipe::OnStageB()) {
         FrameCapture::Poll();
         scheduler.PopPendingOperations();
@@ -1508,6 +1636,8 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     }
     UpdateDynamicState(pipeline, is_indexed);
     MarkPass(pipeline, state);
+    const u32 visibility_query = AllocateOcclusionQuery();
+    const vk::QueryPool visibility_pool = occlusion_pool && occlusion_collecting ? *occlusion_pool : vk::QueryPool{};
     scheduler.BeginRendering(state);
 
     ASSERT(stride == (is_indexed ? sizeof(VkDrawIndexedIndirectCommand)
@@ -1519,6 +1649,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
     const vk::Buffer counts = count_address != 0 ? count_buffer->Handle() : vk::Buffer{};
     const u64 counts_offset = count_address != 0 ? count_offset : 0;
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+        if (visibility_pool) cmdbuf.beginQuery(visibility_pool, visibility_query, vk::QueryControlFlagBits::ePrecise);
         for (const vk::Pipeline bound : {handle, square}) {
             if (!bound) {
                 break;
@@ -1537,6 +1668,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
                 cmdbuf.drawIndirect(args, args_offset, max_count, stride);
             }
         }
+        if (visibility_pool) cmdbuf.endQuery(visibility_pool, visibility_query);
     });
     DebugState.IncDrawCall();
 
@@ -1545,6 +1677,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
 }
 
 void Rasterizer::DispatchDirect() {
+    DrainUploadBurst();
     RENDERER_TRACE;
     Gow3Stats::dispatches.fetch_add(1, std::memory_order_relaxed);
     // gow3: like draws, handed to the draw recording thread after the pipeline selection.
@@ -1563,7 +1696,10 @@ void Rasterizer::DispatchDirect() {
     DispatchRecord(pipeline);
 }
 
+static thread_local u64 idle_binding_id;
+
 void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
+    idle_binding_id = 0;
     FrameCapture::Poll();
     gbuffer_draw = false;
 
@@ -1621,6 +1757,11 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
             Scheduler::RecordFullBarrier(cmdbuf);
         }
     });
+    if (idle_binding_id) {
+        if (auto* profiler = GpuProfiler::Get()) {
+            profiler->EndIdleDispatch(idle_binding_id, cs.pgm_hash ^ 0xD15Aull);
+        }
+    }
     DebugState.IncDispatch();
 
     // gow3 diagnostics: GOW3_DIAG_IMAGES=1 writes the images a dispatch read and wrote, after
@@ -1643,6 +1784,7 @@ void Rasterizer::DispatchRecord(const ComputePipeline* pipeline) {
 }
 
 void Rasterizer::DispatchIndirect(VAddr address, u32 offset, u32 size) {
+    DrainUploadBurst();
     RENDERER_TRACE;
     // gow3: handed to the recording thread like direct dispatches.
     const bool pipelined = UseDrawPipe() && !Gow3Toggle::Disabled(Gow3Toggle::PipelinedIndirectDraws);
@@ -1719,8 +1861,11 @@ void Rasterizer::OnSubmit() {
         buffer_cache.ProcessFaultBuffer();
     }
     texture_cache.ProcessDownloadImages();
+    texture_cache.PrepareReadyTextures();
     texture_cache.RunGarbageCollector();
     runtime.TickFrame();
+    upload_half_submitted = false;
+    upload_checkpoint_bytes = Gow3Stats::image_upload_bytes.load(std::memory_order_relaxed);
 }
 
 const PreparedStage* Rasterizer::FindPreparedStage(const Shader::Info& stage) const {
@@ -1857,6 +2002,7 @@ bool Rasterizer::SetWritePool() {
 }
 
 bool Rasterizer::BindResources(const Pipeline* pipeline) {
+    ZoneScopedN("DrawBindResources");
     if (IsComputeImageCopy(pipeline) || IsComputeMetaClear(pipeline) ||
         IsComputeImageClear(pipeline)) {
         return false;
@@ -2042,6 +2188,7 @@ void Rasterizer::EmitVertexBuffers() {
 
 void Rasterizer::ResolveVertexBuffers(const GraphicsPipeline* pipeline,
                                       const PreparedDraw* prepared) {
+    ZoneScopedN("DrawResolveVertexBuffers");
     const auto& regs = Regs();
     auto& v = vertex_binds;
     v.num_buffers = 0;
@@ -2187,6 +2334,7 @@ void Rasterizer::EmitIndexBuffer() {
 }
 
 void Rasterizer::ResolveIndexBuffer(u32 index_offset) {
+    ZoneScopedN("DrawResolveIndexBuffer");
     const auto& regs = Regs();
 
     // Figure out index type and size.
@@ -2389,6 +2537,15 @@ static void CameraDebug(bool gbuffer_draw, const Shader::Info& stage, u32 index,
 void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* prepared,
                              Shader::Backend::Bindings& binding,
                              Shader::PushData& push_data, u32& write_index) {
+    ZoneScopedN("DrawBindBuffers");
+    static const bool trace_timer = [] {
+        const char* setting = std::getenv("KZSF_TRACE_IDLE_COPIES");
+        return setting && setting[0] == '1';
+    }();
+    static std::atomic<u64> timer_dispatches{};
+    const u64 timer_id = trace_timer && stage.pgm_hash == 0xfbf186b147497c6cULL
+                             ? timer_dispatches.fetch_add(1, std::memory_order_relaxed) + 1 : 0;
+    if (timer_id) idle_binding_id = timer_id;
     const u64 alignment = instance.StorageMinAlignment();
     for (u32 buffer_index = 0; buffer_index < stage.buffers.size(); ++buffer_index) {
         const auto& desc = stage.buffers[buffer_index];
@@ -2414,6 +2571,13 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 }
                 CameraDebug(gbuffer_draw, stage, buffer_index, "ring", ring->size);
                 push_data.AddOffset(binding.buffer, 0);
+            }
+            if (timer_id && ring->size >= sizeof(u32)) {
+                u32 word;
+                std::memcpy(&word, constant_ring->Data(ring->offset), sizeof(word));
+                std::printf("Idle ring id=%llu slot=%u guest=%#llx offset=%llu word=%08x\n",
+                            (unsigned long long)timer_id, buffer_index, (unsigned long long)ring->address,
+                            (unsigned long long)ring->offset, word);
             }
             buffer_infos.emplace_back(constant_ring->Handle(), ring->offset, ring->size);
         } else if (desc.IsSpecial()) {
@@ -2524,6 +2688,12 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
                 VideoCore::written_binding_source = {"shader", stage.pgm_hash};
                 const auto [buffer, offset] = buffer_cache.ObtainBuffer(
                     vsharp.base_address, size, desc.is_written, desc.is_formatted);
+                if (timer_id) {
+                    const bool stream = buffer == &buffer_cache.GetStreamBuffer();
+                    std::printf("Idle binding id=%llu slot=%u guest=%#llx offset=%llu stream=%u\n",
+                                (unsigned long long)timer_id, buffer_index, (unsigned long long)vsharp.base_address,
+                                (unsigned long long)offset, unsigned(stream));
+                }
                 const u64 offset_aligned = Common::AlignDown(offset, alignment);
                 const u64 adjust = offset - offset_aligned;
                 if (adjust % 4 != 0) {
@@ -2599,6 +2769,61 @@ Rasterizer::ImageDescCacheEntry& Rasterizer::CachedImageDescEntry(const AmdGpu::
 void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* prepared,
                               Shader::Backend::Bindings& binding, u32& write_index,
                               bool& barrier, bool on_helper) {
+    ZoneScopedN("BindTextures");
+    // Empty shader stages need no image descriptors or texture-set scratch arrays.
+    // Preserve the scratch reset/epoch and sampler handling of the general path.
+    // Opt-in until same-scene A/B and image checks establish a useful improvement.
+    static const bool skip_empty_images = [] {
+        const char* env = std::getenv("GOW3_EMPTY_TEXTURE_STAGE");
+        return env && std::strcmp(env, "1") == 0;
+    }();
+    if (skip_empty_images && stage.images.empty()) {
+        ZoneScopedN("BindTexturesEmptyStage");
+        image_bindings.clear();
+        image_binding_entries.clear();
+        image_desc_overflow.clear();
+        image_desc_storage.clear();
+        ++bind_epoch;
+        BindSamplers(stage, prepared, binding, write_index, nullptr);
+        return;
+    }
+    // The Deck normally runs without asynchronous draw-preparation workers. In that
+    // path `prepared` is null, which used to disable the texture/sampler set memo
+    // even for repeated, unchanged material bindings. Snapshot only this call's
+    // sharps on the owning thread; the existing memo still validates generations,
+    // backing, dirtiness, render-target aliases and transitions on every use.
+    static const bool sync_sets = [] {
+        const char* env = std::getenv("GOW3_SYNC_TEXTURE_SETS");
+        const bool enabled = env && env[0] == '1';
+        std::printf("GPU: synchronous texture set preparation %s\n", enabled ? "on" : "off");
+        return enabled;
+    }();
+    std::array<AmdGpu::Image, TextureSet::MaxImages> local_images;
+    std::array<u64, TextureSet::MaxImages> local_hashes;
+    std::array<AmdGpu::Sampler, Shader::NUM_SAMPLERS> local_samplers;
+    PreparedStage local_stage{};
+    if (sync_sets && !prepared && !on_helper && !stage.images.empty() &&
+        stage.images.size() <= local_images.size() &&
+        stage.samplers.size() <= local_samplers.size() &&
+        !Gow3Toggle::Disabled(Gow3Toggle::TextureSetMemo) && !FrameCapture::Active() &&
+        std::ranges::all_of(stage.images, [](const auto& image) {
+            return !image.is_written &&
+                   image.mip_fallback_mode == Shader::MipStorageFallbackMode::None;
+        })) {
+        for (u32 i = 0; i < stage.images.size(); ++i) {
+            local_images[i] = stage.images[i].GetSharp(stage);
+            local_hashes[i] = ImageDescHash(local_images[i], stage.images[i]);
+        }
+        for (u32 i = 0; i < stage.samplers.size(); ++i) {
+            local_samplers[i] = stage.samplers[i].GetSharp(stage);
+        }
+        local_stage.image_sharps = local_images.data();
+        local_stage.image_hashes = local_hashes.data();
+        local_stage.sampler_sharps = local_samplers.data();
+        local_stage.num_images = stage.images.size();
+        local_stage.num_samplers = stage.samplers.size();
+        prepared = &local_stage; // valid only until this BindTextures call returns
+    }
     const u32 first_image_idx = image_infos.size();
     TextureSet* set_slot = nullptr;
     if (!on_helper && BindTexturesFromSet(stage, prepared, first_image_idx, barrier, set_slot)) {
@@ -3069,6 +3294,7 @@ bool Rasterizer::BindTexturesFromSet(const Shader::Info& stage, const PreparedSt
 }
 
 RenderState Rasterizer::BeginRendering(const GraphicsPipeline* pipeline) {
+    ZoneScopedN("DrawPrepareRendering");
     // gow3: RenderStateMemo (see BeginMemo).
     const bool memo_on = !Gow3Toggle::Disabled(Gow3Toggle::RenderStateMemo) && !FrameCapture::Active();
     if (Gow3Stats::enabled && ((begin_memo_hits + begin_memo_misses) & 0x3FFFF) == 0x3FFFF) {
@@ -3489,7 +3715,8 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
                   !regs.viewport_control.yscale_enable));
             // Outputs other than 16:9 (ultrawide): native-coordinate UI in a centred 16:9 area.
             const auto fit = UiComposition::Fit(guest_extent.first, guest_extent.second,
-                                                redirect.width, redirect.height, native_coordinates);
+                                                redirect.width, redirect.height, native_coordinates,
+                                                redirect.native_ui);
             target_scale = {fit[0], fit[1]};
             target_offset = {fit[2], fit[3]};
             // GOW3_UI_DEBUG=N: the first N redirected passes (UI composition diagnosis).
@@ -3680,6 +3907,27 @@ bool Rasterizer::InvalidateMemory(VAddr addr, u64 size, bool assume_locks) {
     return true;
 }
 
+bool Rasterizer::WriteDisjointTimerLabel(VAddr address, u64 value) {
+    if (IsGpuSideThread()) {
+        return false;
+    }
+    ZoneScopedN("WriteDisjointTimerLabel");
+    bool completed = false;
+    liverpool->SendCommand<true>([&] {
+        // The draw recorder can modify the buffer-cache ranges. Quiesce it
+        // before testing byte ownership, without waiting for the GPU timer.
+        DrainDrawPipe();
+        if (IsMapped(address, sizeof(value))) {
+            texture_cache.ResolveReadbacks(address, sizeof(value), true, VideoCore::ReadbackSource::CpuWrite);
+            completed = buffer_cache.WriteDisjointTimerLabel(address, value);
+            if (completed) {
+                texture_cache.InvalidateMemory(address, sizeof(value));
+            }
+        }
+    });
+    return completed;
+}
+
 bool Rasterizer::OnWriteFault(VAddr addr, bool assume_locks, bool nowait) {
     // gow3: a no-wait write takes the page over at once (BufferCache::NoWaitWrite): no draw pipe
     // drain, no GPU wait. Images there are still invalidated.
@@ -3752,6 +4000,7 @@ void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
 }
 
 void Rasterizer::UpdateDynamicState(const GraphicsPipeline* pipeline, const bool is_indexed) const {
+    ZoneScopedN("DrawUpdateDynamicState");
     UpdateViewportScissorState();
     UpdateDepthStencilState();
     UpdatePrimitiveState(is_indexed);
@@ -4272,7 +4521,7 @@ void Rasterizer::NoteFrameStart() {
     }
     const u64 frame = Gow3Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed) + 1;
     // GOW3_BUFFER_STATS=1: how many earlier frames the GPU has not finished when the GPU thread
-    // starts a frame — the lag that decides whether guest memory can be read in place.
+    // starts a frame РІР‚вЂќ the lag that decides whether guest memory can be read in place.
     static const bool stats = [] {
         const char* value = std::getenv("GOW3_BUFFER_STATS");
         return value && value[0] == '1';

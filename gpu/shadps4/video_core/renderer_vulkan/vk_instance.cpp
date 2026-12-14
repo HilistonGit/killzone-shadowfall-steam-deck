@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "gow3_streaming_diag.h"
 #include <cstdio>
 #include <cstdlib>
 #include <boost/container/static_vector.hpp>
@@ -22,6 +23,8 @@
 #include "video_core/renderer_vulkan/vk_platform.h"
 
 #include <vk_mem_alloc.h>
+#include "gow3_vma_diag.h"
+#include "video_core/texture_cache/image.h"
 
 namespace Vulkan {
 
@@ -201,6 +204,7 @@ Instance::Instance(const Frontend::WindowSystemInfo& window_info, s32 physical_d
 
 Instance::~Instance() {
     ImGui::Core::Shutdown(GetDevice());
+    VideoCore::DestroyImageReserve(allocator);
     vmaDestroyAllocator(allocator);
 }
 
@@ -262,6 +266,8 @@ bool InitializePipelineBinaryCache(vk::Device device, bool supported,
     return true;
 }
 
+bool g_gow3_gpl_enabled = false;
+
 bool Instance::CreateDevice() {
     const vk::StructureChain feature_chain = physical_device.getFeatures2<
         vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan11Features,
@@ -310,6 +316,22 @@ bool Instance::CreateDevice() {
         return false;
     };
 
+    // Opt-in diagnostics/queue experiment. Never require these extensions for normal play.
+    const char* present_diag = std::getenv("GOW3_PRESENT_FEEDBACK");
+    if (present_diag && present_diag[0] == '1' &&
+        std::ranges::find(available_extensions, VK_KHR_PRESENT_ID_EXTENSION_NAME) != available_extensions.end() &&
+        std::ranges::find(available_extensions, VK_KHR_PRESENT_WAIT_EXTENSION_NAME) != available_extensions.end()) {
+        const auto f = physical_device.getFeatures2<vk::PhysicalDeviceFeatures2,
+            vk::PhysicalDevicePresentIdFeaturesKHR, vk::PhysicalDevicePresentWaitFeaturesKHR>();
+        present_wait = f.get<vk::PhysicalDevicePresentIdFeaturesKHR>().presentId &&
+                       f.get<vk::PhysicalDevicePresentWaitFeaturesKHR>().presentWait;
+        if (present_wait) {
+            add_extension(VK_KHR_PRESENT_ID_EXTENSION_NAME);
+            add_extension(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
+        }
+    }
+    std::printf("Present feedback: enabled=%d\n", int(present_wait));
+
     // Required
     ASSERT_MSG(add_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME),
                "Required Vulkan extension unavailable: {}", VK_KHR_SWAPCHAIN_EXTENSION_NAME);
@@ -328,6 +350,9 @@ bool Instance::CreateDevice() {
                "Required Vulkan feature unavailable: robustImageAccess2");
     ASSERT_MSG(robustness2_features.nullDescriptor,
                "Required Vulkan feature unavailable: nullDescriptor");
+
+    // HDR10 presentation still works on devices that expose only the colorspace.
+    hdr_metadata = add_extension(VK_EXT_HDR_METADATA_EXTENSION_NAME);
 
     // Optional
     maintenance_5 = add_extension(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
@@ -571,6 +596,25 @@ bool Instance::CreateDevice() {
             }
         }
     }
+    // Experimental fast linking, enabled only when the complete required feature
+    // and interpolation contract are available. Ordinary profiles are unchanged.
+    const char* gpl_env = std::getenv("GOW3_PIPELINE_LIBRARY");
+    g_gow3_gpl_enabled = false;
+    if (gpl_env && *gpl_env == '1' &&
+        std::ranges::find(available_extensions, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) != available_extensions.end() &&
+        std::ranges::find(available_extensions, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME) != available_extensions.end()) {
+        const auto f = physical_device.getFeatures2<vk::PhysicalDeviceFeatures2,
+            vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
+        const auto p = physical_device.getProperties2<vk::PhysicalDeviceProperties2,
+            vk::PhysicalDeviceGraphicsPipelineLibraryPropertiesEXT>();
+        const auto& props = p.get<vk::PhysicalDeviceGraphicsPipelineLibraryPropertiesEXT>();
+        if (f.get<vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>().graphicsPipelineLibrary &&
+            props.graphicsPipelineLibraryFastLinking && props.graphicsPipelineLibraryIndependentInterpolationDecoration) {
+            g_gow3_gpl_enabled = add_extension(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME) &&
+                add_extension(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
+        }
+    }
+    std::printf("GPU: graphics pipeline library %s\n", g_gow3_gpl_enabled ? "on" : "off");
     vk::StructureChain device_chain = {
         vk::DeviceCreateInfo{
             .queueCreateInfoCount = queue_family_index == sparse_queue_family_index ? 1u : 2u,
@@ -596,6 +640,7 @@ bool Instance::CreateDevice() {
                 .wideLines = features.wideLines,
                 .multiViewport = features.multiViewport,
                 .samplerAnisotropy = features.samplerAnisotropy,
+                .occlusionQueryPrecise = features.occlusionQueryPrecise,
                 .vertexPipelineStoresAndAtomics = features.vertexPipelineStoresAndAtomics,
                 .fragmentStoresAndAtomics = features.fragmentStoresAndAtomics,
                 .shaderImageGatherExtended = features.shaderImageGatherExtended,
@@ -641,6 +686,9 @@ bool Instance::CreateDevice() {
             .shaderIntegerDotProduct = vk13_features.shaderIntegerDotProduct,
             .maintenance4 = vk13_features.maintenance4,
         },
+        vk::PhysicalDevicePresentIdFeaturesKHR{.presentId = present_wait},
+        vk::PhysicalDevicePresentWaitFeaturesKHR{.presentWait = present_wait},
+        vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT{.graphicsPipelineLibrary = true},
         // Extensions
         vk::PhysicalDeviceCustomBorderColorFeaturesEXT{
             .customBorderColors = true,
@@ -740,6 +788,13 @@ bool Instance::CreateDevice() {
             .pipelineExecutableInfo = pipeline_executable_features.pipelineExecutableInfo,
         },
     };
+    if (!g_gow3_gpl_enabled) {
+        device_chain.unlink<vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
+    }
+    if (!present_wait) {
+        device_chain.unlink<vk::PhysicalDevicePresentIdFeaturesKHR>();
+        device_chain.unlink<vk::PhysicalDevicePresentWaitFeaturesKHR>();
+    }
     if (!pipeline_executable_properties) {
         device_chain.unlink<vk::PhysicalDevicePipelineExecutablePropertiesFeaturesKHR>();
     }
@@ -867,12 +922,31 @@ void Instance::CreateAllocator() {
     const VmaVulkanFunctions functions = {
         .vkGetInstanceProcAddr = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetInstanceProcAddr,
         .vkGetDeviceProcAddr = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetDeviceProcAddr,
+        .vkAllocateMemory = VmaDiag::Allocate,
+        .vkBindImageMemory = VmaDiag::Bind,
+        .vkGetImageMemoryRequirements = VmaDiag::Requirements,
+        .vkCreateImage = VmaDiag::Create,
+        .vkGetImageMemoryRequirements2KHR = VmaDiag::Requirements2,
+        .vkBindImageMemory2KHR = VmaDiag::Bind2,
     };
+
+    // Keep the original VMA policy by default. Smaller blocks bound individual
+    // driver allocation stalls on UMA; this applies to both buffers and images.
+    VkDeviceSize preferred_block_bytes = 0;
+    if (const char* value = std::getenv("GOW3_VMA_BLOCK_MB")) {
+        char* end{};
+        const auto mib = std::strtoul(value, &end, 10);
+        if (end != value && *end == '\0' && mib >= 16 && mib <= 256 && (mib & (mib - 1)) == 0) {
+            preferred_block_bytes = VkDeviceSize(mib) << 20;
+            std::printf("GPU: VMA preferred block size %lu MiB\n", mib);
+        }
+    }
 
     const VmaAllocatorCreateInfo allocator_info = {
         .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
         .physicalDevice = physical_device,
         .device = *device,
+        .preferredLargeHeapBlockSize = preferred_block_bytes,
         .pVulkanFunctions = &functions,
         .instance = *instance,
         .vulkanApiVersion = TargetVulkanApiVersion,
@@ -883,6 +957,7 @@ void Instance::CreateAllocator() {
         UNREACHABLE_MSG("Failed to initialize VMA with error {}",
                         vk::to_string(vk::Result{result}));
     }
+    VideoCore::InitializeImageReserve(allocator);
 }
 
 void Instance::CollectDeviceParameters() {
@@ -1019,6 +1094,7 @@ void Instance::CollectToolingInfo() const {
 }
 
 u64 Instance::GetDeviceMemoryUsage() const {
+    StreamingDiag::Scope timing{StreamingDiag::MemoryBudget};
     vk::PhysicalDeviceMemoryBudgetPropertiesEXT memory_budget_props{};
     vk::PhysicalDeviceMemoryProperties2 props = {
         .pNext = &memory_budget_props,

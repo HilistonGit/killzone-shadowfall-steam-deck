@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#include <errno.h>
+#include <time.h>
 #include "runtime.h"
 #include "cpu_check.h"
 #include "isa_rewrite.h"
@@ -18,6 +20,8 @@
 #include "postfx_hook.h"
 #include "scene_res_hook.h"
 #include "ultrawide_hook.h"
+#include "draw_distance_hook.h"
+#include "static_distance_hook.h"
 #include "prompt_hook.h"
 #include "free_camera_hook.h"
 #include "gpu/gow3gpu.h"
@@ -28,6 +32,7 @@
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <malloc.h>
 #include <unistd.h>
 #include <signal.h>
@@ -37,6 +42,7 @@
 #include <execinfo.h>
 #include <sys/syscall.h>
 #include <sys/uio.h>
+#include <pthread.h>
 #endif
 
 typedef struct { uint64_t address, size, flags; } Segment;
@@ -541,6 +547,126 @@ static DWORD WINAPI debug_cheats_thread(void *unused) {
 }
 #endif
 
+#ifndef _WIN32
+/* Opt-in benchmark navigation only. No guest code patch and no save-data modification.
+ * Read/write through the kernel so an absent/replaced guest object cannot fault the host. */
+/* Benchmark-only survival uses the retail DebugSettings flag. Unlike the Windows
+ * cheat, this does not install hit/effect suppression hooks. It still changes damage
+ * handling: compare only runs with the same flag, never claim normal-play equivalence. */
+/* REA: GetActiveSectionName reads a manager and dispatches slot 3.
+ * Read the active section without running guest code on this thread. */
+static uintptr_t bench_section_pointer(uintptr_t address) {
+    uintptr_t result = 0;
+    struct iovec local = {&result, sizeof(result)}, remote = {(void *)address, sizeof(result)};
+    return address && process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == sizeof(result)
+        ? result : 0;
+}
+
+/* Verified REA accessor returns &object->name; caller loads its pointer and skips
+ * the 16-byte string header. Limit this decoder to the observed accessor. */
+static void bench_section_name(uintptr_t object, uintptr_t accessor, char name[128]) {
+    if (!object || accessor != (uintptr_t)image + 0x33b790) return;
+    uintptr_t string = bench_section_pointer(object + 0x10);
+    if (!string || string > UINTPTR_MAX - 16) return;
+    char bytes[128];
+    struct iovec local = {bytes, sizeof(bytes)}, remote = {(void *)(string + 16), sizeof(bytes)};
+    ssize_t count = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
+    if (count <= 0) return;
+    for (ssize_t i = 0; i < count; ++i) {
+        if (!bytes[i]) {
+            if (bench_section_pointer(object + 0x10) == string) memcpy(name, bytes, i + 1);
+            return;
+        }
+        if ((unsigned char)bytes[i] < 32 || (unsigned char)bytes[i] > 126) return;
+    }
+}
+static void *bench_section_observer(void *unused) {
+    (void)unused;
+    const char *trace_option = getenv("KZSF_BENCH_SECTION_TRACE");
+    const int trace_changes = trace_option && !strcmp(trace_option, "1");
+    char last_name[128] = {0};
+    uintptr_t last_object = UINTPTR_MAX, last_accessor = UINTPTR_MAX;
+    for (;;) {
+        uintptr_t manager = bench_section_pointer((uintptr_t)image + 0x3c38920);
+        uintptr_t scene = manager ? bench_section_pointer(manager + 0x1f0) : 0;
+        uintptr_t object = scene ? bench_section_pointer(scene + 0xa0) : 0;
+        uintptr_t table = bench_section_pointer(object);
+        uintptr_t accessor = table ? bench_section_pointer(table + 0x18) : 0;
+        char name[128] = {0};
+        bench_section_name(object, accessor, name);
+        if (name[0] && (scene != bench_section_pointer(manager + 0x1f0) ||
+                        object != bench_section_pointer(scene + 0xa0))) name[0] = 0;
+        if (object != last_object || accessor != last_accessor || strcmp(name, last_name)) {
+            gow3gpu_set_active_level(name);
+            if (trace_changes)
+            fprintf(stderr, "BenchSection: object=%" PRIxPTR " accessor_image_offset=%" PRIxPTR " name=%s\n",
+                    object, accessor ? accessor - (uintptr_t)image : 0, name);
+            memcpy(last_name, name, sizeof(name));
+            last_object = object;
+            last_accessor = accessor;
+        }
+        usleep(250000);
+    }
+    return NULL;
+}
+static uint64_t bench_survival_slot;
+static void *bench_survival_thread(void *unused) {
+    (void)unused;
+    uintptr_t reported_object = 0;
+    for (unsigned attempt = 0; attempt < 18000; ++attempt) {
+        usleep(100000);
+        uintptr_t object = 0, vtable = 0;
+        struct iovec local = {&object, sizeof(object)};
+        struct iovec remote = {image + bench_survival_slot, sizeof(object)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(object) || !object) continue;
+        local = (struct iovec){&vtable, sizeof(vtable)};
+        remote = (struct iovec){(void *)object, sizeof(vtable)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(vtable) ||
+            vtable - (uintptr_t)image > 0x20000000) continue;
+        const Gow3DebugCheat *cheat = &gow3_debug_cheats[0];
+        uint32_t current = 0;
+        local = (struct iovec){&current, sizeof(current)};
+        remote = (struct iovec){(void *)(object + cheat->field), sizeof(current)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(current)) continue;
+        if (current != 1) {
+            const uint32_t enabled = 1;
+            local = (struct iovec){(void *)&enabled, sizeof(enabled)};
+            if (process_vm_writev(getpid(), &local, 1, &remote, 1, 0) != sizeof(enabled)) continue;
+        }
+        if (reported_object != object) {
+            puts("Benchmark: survival enabled via game DebugSettings; not normal-play performance");
+            reported_object = object;
+        }
+    }
+    return NULL;
+}
+
+static uint64_t bench_chapters_slot;
+static void *bench_chapters_thread(void *unused) {
+    (void)unused;
+    for (unsigned attempt = 0; attempt < 300; ++attempt) {
+        usleep(100000);
+        uintptr_t object = 0, vtable = 0;
+        struct iovec local = {&object, sizeof(object)};
+        struct iovec remote = {image + bench_chapters_slot, sizeof(object)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(object) || !object) continue;
+        local = (struct iovec){&vtable, sizeof(vtable)};
+        remote = (struct iovec){(void *)object, sizeof(vtable)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(vtable) ||
+            vtable - (uintptr_t)image > 0x20000000) continue;
+        const unsigned char enabled = 1;
+        local = (struct iovec){(void *)&enabled, 1};
+        remote = (struct iovec){(void *)(object + 0x1c), 1};
+        if (process_vm_writev(getpid(), &local, 1, &remote, 1, 0) == 1) {
+            printf("Benchmark: chapter selection unlocked (runtime only)\n");
+            return NULL;
+        }
+    }
+    printf("Benchmark: chapter selection object unavailable\n");
+    return NULL;
+}
+#endif
+
 /* The hooks below find their sites by signature (src/signature.h), so they work in any region
  * and version of the game whose code matches; a site that is not found leaves its feature off. */
 static void install_cheats(Segment *segments, uint64_t count, uint64_t size) {
@@ -593,7 +719,45 @@ static void install_cheats(Segment *segments, uint64_t count, uint64_t size) {
     gow3_cheat_status(GOW3_CHEAT_ECHO);
     printf("Cheats: continuous Tactical Echo ready (live; use the Echo once after loading)\n");
 #else
-    (void)segments; (void)count; (void)size;
+    const char *section_trace = getenv("KZSF_BENCH_SECTION_TRACE");
+    static const unsigned char section_signature[] = {0x48,0x8d,0x05,0x65,0x2b,0xe1,0x02,0x48,0x8b,0x00};
+    const char *section_profile = getenv("KZSF_TIMER_LABEL_LEVEL");
+    if (!section_profile || !*section_profile) section_profile = getenv("GOW3_GUARDED_COPY_LEVEL");
+    if (((section_trace && !strcmp(section_trace, "1")) || (section_profile && *section_profile)) &&
+        mapped(segments, count, 0xe25db4, sizeof(section_signature)) &&
+        !memcmp(image + 0xe25db4, section_signature, sizeof(section_signature))) {
+        pthread_t observer;
+        if (pthread_create(&observer, NULL, bench_section_observer, NULL) == 0)
+            pthread_detach(observer);
+    }
+    const char *survival = getenv("GOW3_BENCH_SURVIVAL");
+    if (survival && strcmp(survival, "1") == 0) {
+        const Gow3DebugCheat *god = &gow3_debug_cheats[0];
+        const uint64_t at = gow3_signature_find(image, size, &god->site);
+        if (god->size == sizeof(uint32_t) && at != UINT64_MAX && mapped(segments, count, at, 14)) {
+            const uint64_t slot = gow3_debug_settings_slot(image, at);
+            if (slot <= size && size - slot >= 8 && mapped(segments, count, slot, 8)) {
+                bench_survival_slot = slot;
+                pthread_t thread;
+                if (pthread_create(&thread, NULL, bench_survival_thread, NULL) == 0)
+                    pthread_detach(thread);
+                else puts("Benchmark: survival thread unavailable");
+            } else puts("Benchmark: survival settings slot unavailable");
+        } else puts("Benchmark: survival signature unavailable");
+    }
+    const char *bench = getenv("GOW3_BENCH_CHAPTERS");
+    if (bench && strcmp(bench, "1") == 0) {
+        const Gow3DebugCheat *chapter = &gow3_debug_cheats[GOW3_DEBUG_CHEAT_COUNT - 1];
+        const uint64_t at = gow3_signature_find(image, size, &chapter->site);
+        if (at != UINT64_MAX && mapped(segments, count, at, 14)) {
+            uint64_t slot = gow3_debug_settings_slot(image, at);
+            if (slot <= size && size - slot >= 8 && mapped(segments, count, slot, 8)) {
+                bench_chapters_slot = slot;
+                pthread_t thread;
+                if (pthread_create(&thread, NULL, bench_chapters_thread, NULL) == 0) pthread_detach(thread);
+            }
+        }
+    }
     printf("Cheats: unavailable on this platform\n");
 #endif
 }
@@ -667,6 +831,107 @@ static int install_jump(uint64_t at, unsigned length, unsigned char *stub) {
     return 1;
 }
 
+
+/* The CPU updates labels 0 and 5 while compute writes label 10. Place the
+ * latter on the next tracked page without changing guest indexing or barriers. */
+static unsigned char *ABI allocate_frame_labels(unsigned size, unsigned alignment) {
+    typedef unsigned char *(ABI *Allocate)(unsigned, unsigned);
+    (void)alignment;
+    unsigned char *base = ((Allocate)(image + 0x303610))(size + 0xfb0, 4096);
+    return base ? base + 0xfb0 : NULL;
+}
+
+static void ABI release_frame_labels(unsigned char *labels) {
+    typedef void (ABI *Release)(void *);
+    ((Release)(image + 0x303660))(labels - 0xfb0);
+}
+
+#ifndef _WIN32
+static ABI void (*native_frame_end_original)(uintptr_t, unsigned);
+
+// Let the completed frame submit first. Wait before the guest advances to
+// the next frame, so input for the completed frame never sits behind our timer.
+static ABI void native_frame_end(uintptr_t device, unsigned mode) {
+    static _Thread_local uint64_t next_frame_ns;
+    const int target_fps = *(const int *)(device + 0xc28);
+    native_frame_end_original(device, mode);
+    if (target_fps != 30) {
+        next_frame_ns = 0;
+        return;
+    }
+    struct timespec now;
+    const uint64_t frame_ns = 33333334;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const uint64_t finished = (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+    if (!next_frame_ns || finished >= next_frame_ns + frame_ns) {
+        next_frame_ns = finished + frame_ns;
+        return;
+    }
+    if (finished < next_frame_ns) {
+        const struct timespec deadline = {
+            .tv_sec = next_frame_ns / 1000000000,
+            .tv_nsec = next_frame_ns % 1000000000,
+        };
+        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline, NULL) == EINTR) {}
+    }
+    next_frame_ns += frame_ns;
+}
+
+static void install_native_frame_pacing(Segment *segments, uint64_t count) {
+    const char *enabled = getenv("KZSF_GUEST_FRAME_DEADLINE");
+    if (!enabled || strcmp(enabled, "1")) return;
+    const uint64_t site = 0x2fdec9, target = 0x2fd870;
+    const unsigned char caller[] = {0x48,0x89,0xdf,0x31,0xf6,0xe8,0xa2,0xf9,0xff,0xff,
+                                    0x48,0x8b,0xbb,0x80,0x00,0x00,0x00};
+    if (!mapped(segments, count, site - 5, sizeof(caller)) ||
+        !mapped(segments, count, target, 1) ||
+        memcmp(image + site - 5, caller, sizeof(caller))) {
+        fprintf(stderr, "Native frame pacing: guest signature mismatch\n");
+        return;
+    }
+    unsigned char *stub = hook_page();
+    const int64_t displacement = (int64_t)(uintptr_t)stub - (int64_t)(uintptr_t)(image + site + 5);
+    if (displacement < INT32_MIN || displacement > INT32_MAX) return;
+    // Tail jump preserves the return address and the guest ABI at the call site.
+    const unsigned char jump[] = {0xff, 0x25, 0, 0, 0, 0};
+    const uintptr_t callback = (uintptr_t)native_frame_end;
+    memcpy(stub, jump, sizeof(jump));
+    memcpy(stub + sizeof(jump), &callback, sizeof(callback));
+    protect(stub, page_size, 5);
+    native_frame_end_original = (ABI void (*)(uintptr_t, unsigned))(image + target);
+    const int32_t relative = (int32_t)displacement;
+    memcpy(image + site + 1, &relative, sizeof(relative));
+    puts("Native frame pacing: post-submit guest frame deadline enabled");
+}
+#endif
+
+static void install_frame_labels(Segment *segments, uint64_t count, uint64_t size) {
+    const char *enabled = getenv("GOW3_SPLIT_FRAME_LABELS");
+    if (!enabled || strcmp(enabled, "1")) return;
+    const uint64_t sites[] = {0x2fb52a, 0x2fc5e0};
+    const Gow3Signature signatures[] = {
+        {"bf 00 02 00 00 be 10 00 00 00 e8 e1 80 00 00 48 89 83 c0 73 0f 00",10},
+        {"49 8b bf c0 73 0f 00 48 85 ff 74 10 e8 7b 70 00 00 49 c7 87 c0 73 0f 00",12}
+    };
+    for (unsigned i = 0; i < 2; ++i)
+        if (gow3_signature_find(image,size,&signatures[i]) != sites[i] ||
+            !mapped(segments,count,sites[i],5)) return;
+    unsigned char *stubs = hook_page();
+    const uintptr_t targets[] = {(uintptr_t)allocate_frame_labels,(uintptr_t)release_frame_labels};
+    int32_t relative[2];
+    for (unsigned i = 0; i < 2; ++i) {
+        unsigned char *stub = stubs + 16*i;
+        const int64_t delta = (int64_t)(uintptr_t)stub - (int64_t)(uintptr_t)(image + sites[i] + 5);
+        if (delta < INT32_MIN || delta > INT32_MAX) return;
+        relative[i] = (int32_t)delta;
+        memcpy(stub,"\xff\x25\0\0\0\0",6);
+        memcpy(stub+6,&targets[i],8);
+    }
+    protect(stubs,page_size,5);
+    for (unsigned i = 0; i < 2; ++i) memcpy(image+sites[i]+1,&relative[i],4);
+    printf("Frame labels: separate CPU/GPU pages enabled\n");
+}
+
 /* Direct mouse look (src/mouse_hook.h): wraps the game's look input routine so the mouse turns
  * the camera linearly instead of through an emulated, saturating right stick. */
 static void install_mouse_look(Segment *segments, uint64_t count, uint64_t size) {
@@ -733,6 +998,102 @@ static const unsigned char gow3_lod_code[GOW3_LOD_LENGTH] = {
     0xc5, 0xfa, 0x11, 0x45, 0xd0,                         /* vmovss [rbp-0x30],xmm0 */
     0xc4, 0xc1, 0x7a, 0x10, 0x87, 0x8c, 0x1f, 0x00, 0x00, /* vmovss xmm0,[r15+0x1f8c] */
     0xc5, 0xfa, 0x11, 0x45, 0xd4};                        /* vmovss [rbp-0x2c],xmm0 */
+/* Only the static Umbra result-list submission call is wrapped. Auxiliary
+ * shadow views and dynamic-object paths retain their original behavior. */
+typedef void (ABI *KzsfStaticSubmit)(unsigned char *, unsigned char *, void *, void *);
+static KzsfStaticSubmit kzsf_static_submit_original;
+static float kzsf_static_distance;
+static float kzsf_static_max_extent = 32.0f;
+typedef int (ABI *KzsfTestBounds)(void *, const float *, const float *, unsigned);
+static KzsfTestBounds kzsf_static_test_bounds;
+static unsigned kzsf_static_hidden_logged;
+static ABI void kzsf_static_submit(unsigned char *object, unsigned char *view, void *visibility, void *output, void *occlusion_buffer) {
+    const int32_t index = *(int32_t *)(object+0x10);
+    if (index >= 0) {
+        const uintptr_t owner = *(uintptr_t *)(object+8);
+        const uintptr_t storage = *(uintptr_t *)(owner+0x10) & ~(uintptr_t)3;
+        const float *bounds = (const float *)(storage + (uintptr_t)index*48);
+        if (kzsf_static_distance_reject(bounds,bounds+4,(const float *)(view+0x660),kzsf_static_distance,kzsf_static_max_extent))
+            return;
+        /* Match the dynamic-list path's exemptions and its testAABB flags=0.
+         * The static payload's +0x28 and dynamic payload's +0x18 receive the
+         * same per-view occlusion buffer from dispatch context+0x48. */
+        if (kzsf_static_test_bounds && occlusion_buffer && !(*(uint32_t *)(object+0x14) & 0x204)) {
+            int valid = 1;
+            for (unsigned axis=0; axis<3; ++axis)
+                if (!isfinite(bounds[axis]) || !isfinite(bounds[axis+4]) || bounds[axis]>bounds[axis+4]) valid=0;
+            if (valid && !kzsf_static_test_bounds(occlusion_buffer,bounds,bounds+4,0)) {
+                if (__atomic_fetch_add(&kzsf_static_hidden_logged,1,__ATOMIC_RELAXED)<3)
+                    printf("Native static occlusion: hidden AABB rejected\n");
+                return;
+            }
+        }
+    }
+    kzsf_static_submit_original(object,view,visibility,output);
+}
+static void install_static_distance(Segment *segments, uint64_t count, uint64_t size) {
+    const char *value = getenv("GOW3_STATIC_DISTANCE");
+    const char *occlusion = getenv("GOW3_STATIC_OCCLUSION");
+    const int occlusion_enabled = occlusion && !strcmp(occlusion,"1");
+    if (occlusion && strcmp(occlusion,"0") && strcmp(occlusion,"1")) fail("GOW3_STATIC_OCCLUSION must be 0 or 1");
+    const int distance_enabled = value && *value && strcmp(value,"0");
+    if (!distance_enabled && !occlusion_enabled) return;
+    char *end = NULL;
+    if (distance_enabled) {
+        kzsf_static_distance = strtof(value,&end);
+        if (*end || !isfinite(kzsf_static_distance) || kzsf_static_distance < 25 || kzsf_static_distance > 5000)
+            fail("GOW3_STATIC_DISTANCE must be 0 (original), or 25..5000 world units");
+    }
+    if (occlusion_enabled) {
+        const Gow3Signature test_signature = {"55 48 89 e5 41 57 41 56 41 55 41 54 53 48 83 ec 18 89 4d c8 49 89 d6 49 89 f4 48 8b 05 97 4f 83 01 48 8b 00 48 89 45 d0 45 31 ed 48 85 ff 74 0b",0};
+        const uint64_t test_at = gow3_signature_find(image,size,&test_signature);
+        if (test_at == UINT64_MAX || !mapped(segments,count,test_at,48)) fail("native occlusion AABB signature not found");
+        kzsf_static_test_bounds = (KzsfTestBounds)(image+test_at);
+        printf("Native static occlusion: existing game testAABB at image+0x%" PRIx64 "\n",test_at);
+    }
+    const char *extent_value = getenv("GOW3_STATIC_MAX_EXTENT");
+    if (extent_value && *extent_value) {
+        kzsf_static_max_extent = strtof(extent_value,&end);
+        if (*end || !isfinite(kzsf_static_max_extent) || kzsf_static_max_extent < 1 || kzsf_static_max_extent > 128)
+            fail("GOW3_STATIC_MAX_EXTENT must be 1..128 world units");
+    }
+    const Gow3Signature signature = {"49 8b 56 20 49 8b 76 30 48 8d 8d 40 fd ff ff e8 7e f7 ff ff",15};
+    const uint64_t at = gow3_signature_find(image,size,&signature);
+    if (at == UINT64_MAX || !mapped(segments,count,at,5)) fail("static visibility submission signature not found");
+    int32_t displacement;
+    memcpy(&displacement,image+at+1,4);
+    const int64_t target = (int64_t)at+5+displacement;
+    if (target < 0 || (uint64_t)target >= size || !mapped(segments,count,target,16)) fail("static visibility target invalid");
+    kzsf_static_submit_original = (KzsfStaticSubmit)(image+target);
+    unsigned char *stub = hook_page();
+    /* r14 is this static job's payload at the validated CALL site. */
+    const unsigned char jump[] = {0x4d,0x8b,0x46,0x28,0xff,0x25,0,0,0,0};
+    const uintptr_t function = (uintptr_t)&kzsf_static_submit;
+    memcpy(stub,jump,10); memcpy(stub+10,&function,8);
+    protect(stub,page_size,5);
+    if (!install_jump(at,5,stub)) fail("static distance hook outside relative range");
+    image[at] = 0xe8; /* preserve the original CALL/RET pairing */
+    printf("Static distance: small static AABBs beyond %.1f units rejected; max extent %.1f; image+0x%" PRIx64 "\n",kzsf_static_distance,kzsf_static_max_extent,at);
+}
+
+static void install_draw_distance(Segment *segments, uint64_t count, uint64_t size) {
+    const char *value = getenv("GOW3_DRAW_DISTANCE");
+    if (!value || !*value || !strcmp(value,"0")) return;
+    char *end = NULL;
+    float limit = strtof(value,&end);
+    if (*end || !isfinite(limit) || limit < 25.0f || limit > 10000.0f)
+        fail("GOW3_DRAW_DISTANCE must be 0 (original), or 25..10000 world units");
+    const uint64_t at = gow3_signature_find(image,size,&kzsf_draw_distance_site);
+    if (at == UINT64_MAX || !mapped(segments,count,at,5))
+        fail("draw-distance camera signature not found");
+    unsigned char *stub = hook_page();
+    if (!kzsf_draw_distance_stub(stub,(uintptr_t)stub,(uintptr_t)(image+at),limit))
+        fail("draw-distance hook is outside relative jump range");
+    protect(stub,page_size,5);
+    if (!install_jump(at,5,stub)) fail("draw-distance hook installation failed");
+    printf("Draw distance: camera far plane capped at %.1f world units (image+0x%" PRIx64 ")\n",limit,at);
+}
+
 static void install_lod_distance(Segment *segments, uint64_t count, uint64_t size) {
     if (GOW3_LOD_SITE + GOW3_LOD_LENGTH > size || !mapped(segments, count, GOW3_LOD_SITE, GOW3_LOD_LENGTH) ||
         memcmp(image + GOW3_LOD_SITE, gow3_lod_code, GOW3_LOD_LENGTH)) {
@@ -941,6 +1302,259 @@ static ABI void free_camera_visit(uintptr_t view, uintptr_t refresh) {
 }
 #endif
 
+#ifndef _WIN32
+#include "bench_camera.h"
+static Gow3BenchFlight bench_flights[32];
+static unsigned bench_flight_count;
+static double bench_camera_origin, bench_camera_last, bench_camera_log;
+static uintptr_t bench_camera_view;
+static int bench_camera_aborted;
+static Gow3FreeCamera bench_camera;
+static int bench_camera_trace;
+static const char *bench_camera_start_file;
+static float bench_camera_pitch;
+static int bench_camera_pitch_override;
+static float bench_look[4];
+static int bench_look_enabled;
+static void bench_camera_update(uintptr_t view, double now) {
+    if (!bench_flight_count || bench_camera_aborted) return;
+    if (bench_camera_start_file) {
+        if (access(bench_camera_start_file,F_OK)) return;
+        bench_camera_origin=now; bench_camera_start_file=NULL;
+        fprintf(stderr,"BenchFlight capture origin ts_us=%.0f\n",now*1000000.);
+    }
+    const double elapsed=now-bench_camera_origin;
+    if (elapsed < bench_flights[0].start) return;
+    if (elapsed >= bench_flights[bench_flight_count-1].start+bench_flights[bench_flight_count-1].duration) {
+        if(bench_camera.active) fprintf(stderr,"BenchFlight finished elapsed=%.3f; native camera restored\n",elapsed);
+        bench_camera.active=0; bench_camera_aborted=1; return;
+    }
+    float *pose=(float *)(view+0x10);
+    if(!bench_camera.active) {
+        if(!gow3_free_camera_start(&bench_camera,pose)) return;
+        if(bench_camera_pitch_override) { bench_camera.pitch=bench_camera_pitch; gow3_free_camera_basis(&bench_camera); }
+        bench_camera_view=view; bench_camera_last=now;
+        fprintf(stderr,"BenchFlight started elapsed=%.3f view=%llx (render camera only)\n",elapsed,(unsigned long long)view);
+    }
+    if(view!=bench_camera_view) {
+        bench_camera.active=0; bench_camera_aborted=1;
+        fprintf(stderr,"BenchFlight aborted: view changed\n"); return;
+    }
+    const double previous=bench_camera_last-bench_camera_origin;
+    if(now<bench_camera_last || now-bench_camera_last>5.) {
+        bench_camera.active=0; bench_camera_aborted=1;
+        fprintf(stderr,"BenchFlight aborted: camera update gap exceeded five seconds\n"); return;
+    }
+    bench_camera_last=now;
+    // Integrate every crossed leg, including time spent in a hitch. Clamping dt
+    // would make the slower A/B variant cover less distance and miss resources.
+    for(unsigned i=0;i<bench_flight_count;++i) {
+        const double begin=fmax(previous,bench_flights[i].start);
+        const double end=fmin(elapsed,bench_flights[i].start+bench_flights[i].duration);
+        double remaining=end-begin;
+        while(remaining>0.000001) {
+            float dt=(float)fmin(remaining,.05);
+            Gow3FreeCameraInput move=bench_flights[i].input;
+            if(bench_camera_pitch_override) {
+                move.forward/=cosf(bench_camera.pitch);
+                move.up-=sinf(bench_camera.pitch)*move.forward;
+            }
+            if(!gow3_free_camera_step(&bench_camera,&move,dt)) {
+                bench_camera.active=0; bench_camera_aborted=1;
+                fprintf(stderr,"BenchFlight aborted: invalid integrated pose\n"); return;
+            }
+            remaining-=dt;
+        }
+    }
+    Gow3FreeCamera shown=bench_camera;
+    if(bench_look_enabled) {
+        shown.heading += bench_look[0]*sinf((float)elapsed*6.28318530718f/bench_look[1]);
+        shown.pitch=fmaxf(-1.2f,fminf(1.2f,shown.pitch+bench_look[2]*sinf((float)elapsed*6.28318530718f/bench_look[3])));
+        gow3_free_camera_basis(&shown);
+    }
+    memcpy(pose,shown.matrix,sizeof(shown.matrix));
+    if(now-bench_camera_log>=.25) {
+        bench_camera_log=now;
+        fprintf(stderr,"BenchFlight pose elapsed=%.3f xyz=%.3f,%.3f,%.3f heading=%.4f pitch=%.4f\n",elapsed,pose[12],pose[13],pose[14],shown.heading,shown.pitch);
+    }
+}
+/* Read-only camera timestamp at the game's final transform, before derived matrices.
+ * Same call ABI and refresh as the existing Windows hook. Never changes camera/input. */
+static ABI void latency_camera_visit(uintptr_t view, uintptr_t refresh) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    bench_camera_update(view, now.tv_sec+now.tv_nsec/1e9);
+    static unsigned count;
+    const unsigned seq = __atomic_fetch_add(&count, 1, __ATOMIC_RELAXED);
+    if (bench_camera_trace && seq < 20000) {
+        const float *m = (const float *)(view + 0x10);
+        char line[768];
+        int n = snprintf(line, sizeof(line), "LatencyGuestCamera seq=%u ts_us=%llu view=%llx matrix=",
+                         seq, (unsigned long long)now.tv_sec * 1000000 + now.tv_nsec / 1000,
+                         (unsigned long long)view);
+        for (unsigned i = 0; i < 16 && n > 0 && n < (int)sizeof(line); ++i)
+            n += snprintf(line+n, sizeof(line)-n, "%s%.9g", i ? "," : "", m[i]);
+        if (n > 0 && n < (int)sizeof(line)-1) { line[n++]='\n'; fwrite(line, 1, n, stderr); }
+    }
+    ((ABI void (*)(uintptr_t))refresh)(view);
+}
+#endif
+
+
+#ifndef _WIN32
+static ABI void (*texture_mip10_original)(uintptr_t,uintptr_t);
+static ABI uintptr_t (*texture_mip50_original)(uintptr_t,uint32_t);
+static ABI uintptr_t (*texture_mip58_original)(uintptr_t,uint32_t,uintptr_t);
+static int texture_mip_prepare;
+static int trace_mip_commit;
+static void texture_mip_address(uintptr_t texture, uint64_t before, unsigned method) {
+    const uint64_t address=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+    static unsigned reports;
+    // Small textures dominate allocator relocation traffic. Keep the bounded
+    // diagnostic budget for the large mip chains under investigation.
+    const uint32_t dimensions=*(uint32_t *)(texture+0x98);
+    if (address!=before && (dimensions&0x3fff)>=2047 && ((dimensions>>14)&0x3fff)>=1023 &&
+        __atomic_fetch_add(&reports,1,__ATOMIC_RELAXED)<16384) {
+        struct timespec now; clock_gettime(CLOCK_MONOTONIC,&now);
+        fprintf(stderr,"TextureMipAddress ts_us=%llu texture=%#llx vtable=%#llx method=%x old=%#llx address=%#llx pixels=%#llx bytes=%llu pending=%#llx lock=%u\n",
+            (unsigned long long)now.tv_sec*1000000+now.tv_nsec/1000,(unsigned long long)texture,*(unsigned long long*)texture,method,
+            (unsigned long long)before,(unsigned long long)address,*(unsigned long long *)(texture+0x30),
+            *(unsigned long long *)(texture+0x28)&UINT64_C(0x0fffffffffffffff),
+            *(unsigned long long *)(texture+0x68),*(uint32_t *)(texture+0x50));
+    }
+    if (texture_mip_prepare == 1 ||
+        (texture_mip_prepare == 2 && address != before && address &&
+         address == *(uint64_t *)(texture+0x30) && !*(uintptr_t *)(texture+0x68) &&
+         !*(uint32_t *)(texture+0x50))) {
+        gow3gpu_texture_mip_address((void *)(texture+0x90));
+    }
+}
+static ABI void texture_mip10(uintptr_t texture,uintptr_t address) {
+    uint64_t before=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+    texture_mip10_original(texture,address);
+    texture_mip_address(texture,before,0x10);
+}
+static ABI uintptr_t texture_mip50(uintptr_t texture,uint32_t mip) {
+    uint64_t before=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+    uintptr_t result=texture_mip50_original(texture,mip);
+    texture_mip_address(texture,before,0x50); return result;
+}
+static ABI uintptr_t texture_mip58(uintptr_t texture,uint32_t mode,uintptr_t source) {
+    uint64_t before=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+    uintptr_t result=texture_mip58_original(texture,mode,source);
+    if (trace_mip_commit) {
+        const uint32_t dimensions=*(uint32_t *)(texture+0x98);
+        if ((dimensions&0x3fff)==4095 && ((dimensions>>14)&0x3fff)==4095) {
+            const uint64_t address=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC,&now);
+            fprintf(stderr,"TextureMipCommit ts_us=%llu texture=%#llx before=%#llx address=%#llx "
+                    "source=%#llx mode=%u success=%u pixels=%#llx bytes=%llu pending=%#llx lock=%u\n",
+                    (unsigned long long)now.tv_sec*1000000+now.tv_nsec/1000,
+                    (unsigned long long)texture,(unsigned long long)before,(unsigned long long)address,
+                    (unsigned long long)source,mode,(unsigned)(uint8_t)result,
+                    *(unsigned long long *)(texture+0x30),
+                    *(unsigned long long *)(texture+0x28)&UINT64_C(0x0fffffffffffffff),
+                    *(unsigned long long *)(texture+0x68),*(uint32_t *)(texture+0x50));
+        }
+    }
+    texture_mip_address(texture,before,0x58); return result;
+}
+static ABI void (*texture_sync_read_original)(uintptr_t,uintptr_t);
+static int texture_sync_prepare;
+static ABI void texture_sync_read(uintptr_t texture, uintptr_t reader) {
+    texture_sync_read_original(texture,reader);
+    // REA 0x2cf010: the original method performs the synchronous read, unlocks
+    // the writer and publishes any tail job in +0x68 before returning here.
+    // Only no-pending-job snapshots enter preparation; adoption still checks the hash.
+    const uintptr_t pixels=*(uintptr_t *)(texture+0x30), pending=*(uintptr_t *)(texture+0x68);
+    const uint64_t bytes=*(uint64_t *)(texture+0x28)&UINT64_C(0x0fffffffffffffff);
+    const uint64_t address=(*(uint64_t *)(texture+0x90)&UINT64_C(0x3fffffffff))<<8;
+    static unsigned reports;
+    if(__atomic_fetch_add(&reports,1,__ATOMIC_RELAXED)<4096) {
+        struct timespec now; clock_gettime(CLOCK_MONOTONIC,&now);
+        fprintf(stderr,"TextureSyncReady ts_us=%llu address=%#llx pixels=%#llx bytes=%llu pending=%#llx lock=%u\n",
+                (unsigned long long)now.tv_sec*1000000+now.tv_nsec/1000,(unsigned long long)address,
+                (unsigned long long)pixels,(unsigned long long)bytes,(unsigned long long)pending,
+                *(uint32_t *)(texture+0x50));
+    }
+    if(texture_sync_prepare && !pending && !*(uint32_t *)(texture+0x50) && pixels && bytes)
+        gow3gpu_texture_sync_ready((void *)(texture+0x90),(void *)pixels,bytes);
+}
+static ABI uintptr_t (*texture_read_complete_original)(uintptr_t);
+static ABI uintptr_t texture_read_complete(uintptr_t job) {
+    // REA: job+0x38 owns the texture until this callback releases its writer lock.
+    // No guest pointer survives gow3gpu_texture_ready. The original always runs.
+    uintptr_t texture = *(uintptr_t *)(job + 0x38);
+    if (texture && *(uint8_t *)(job + 0x30))
+        gow3gpu_texture_ready((void *)(texture + 0x90),
+                             *(void **)(texture + 0x30), *(uint64_t *)(job + 0x20));
+    return texture_read_complete_original(job);
+}
+#endif
+static void install_texture_ready(Segment *segments, uint64_t count, uint64_t size) {
+#ifndef _WIN32
+    const char *enabled = getenv("GOW3_TEXTURE_PRELOAD");
+    if (!enabled || strcmp(enabled, "1")) return;
+    const uint64_t vt = 0x14e1b90, complete = 0x2f09d0;
+    const unsigned char signature[] = {0x48,0x8b,0x4f,0x38,0x8a,0x41,0x22,0x24,
+                                      0x03,0x3c,0x03,0x74,0x10,0x31,0xd2,0xb8};
+    if (vt + 0x28 > size || complete + sizeof(signature) > size ||
+        !mapped(segments,count,vt,0x28) || !mapped(segments,count,complete,sizeof(signature)) ||
+        memcmp(image+complete,signature,sizeof(signature)) ||
+        *(uintptr_t *)(image+vt+0x10) != (uintptr_t)(image+0x2f0950) ||
+        *(uintptr_t *)(image+vt+0x18) != (uintptr_t)(image+complete) ||
+        *(uintptr_t *)(image+vt+0x20) != (uintptr_t)(image+0x2f0a00)) {
+        fprintf(stderr,"Texture preload: disabled, texture read vtable/signature mismatch\n");
+        return;
+    }
+    texture_read_complete_original = (ABI uintptr_t (*)(uintptr_t))(image+complete);
+    *(uintptr_t *)(image+vt+0x18) = (uintptr_t)texture_read_complete;
+    printf("Texture preload: completed-read hook installed (bounded owned snapshots)\n");
+    const char *commit_trace=getenv("GOW3_TRACE_MIP_COMMIT");
+    trace_mip_commit=commit_trace && !strcmp(commit_trace,"1");
+    const char *mip=getenv("GOW3_TEXTURE_MIP_PREALLOC");
+    if (mip && (!strcmp(mip,"1") || !strcmp(mip,"trace"))) {
+        const uint64_t at10=0x2d08d0, at50=0x2cf560, at58=0x2cfdb0;
+        const uint64_t mip_tables[]={0x14e0420,0x16214b0};
+        for(unsigned table_index=0;table_index<2;++table_index) {
+        const uint64_t table=mip_tables[table_index];
+        const unsigned char sig10[]={0x8a,0x47,0x22,0x24,0x03,0x3c,0x01,0x75,0x1a,0x48,0xb8,0xff,0xff,0xff,0xff,0xff};
+        const unsigned char sig[]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x48,0x83,0xec};
+        if (mapped(segments,count,table,0x60) && mapped(segments,count,at10,sizeof(sig10)) && !memcmp(image+at10,sig10,sizeof(sig10)) &&
+            *(uintptr_t *)(image+table+0x10)==(uintptr_t)(image+at10) && mapped(segments,count,at50,sizeof(sig)) && mapped(segments,count,at58,sizeof(sig)) &&
+            !memcmp(image+at50,sig,sizeof(sig)) && !memcmp(image+at58,sig,sizeof(sig)) &&
+            *(uintptr_t *)(image+table+0x50)==(uintptr_t)(image+at50) && *(uintptr_t *)(image+table+0x58)==(uintptr_t)(image+at58)) {
+            texture_mip_prepare=!strcmp(mip,"1") ? 1 : (getenv("GOW3_TEXTURE_FINGERPRINT") && !strcmp(getenv("GOW3_TEXTURE_FINGERPRINT"),"1") ? 2 : 0);
+            texture_mip10_original=(ABI void (*)(uintptr_t,uintptr_t))(image+at10);
+            *(uintptr_t *)(image+table+0x10)=(uintptr_t)texture_mip10;
+            texture_mip50_original=(ABI uintptr_t (*)(uintptr_t,uint32_t))(image+at50);
+            texture_mip58_original=(ABI uintptr_t (*)(uintptr_t,uint32_t,uintptr_t))(image+at58);
+            *(uintptr_t *)(image+table+0x50)=(uintptr_t)texture_mip50;
+            *(uintptr_t *)(image+table+0x58)=(uintptr_t)texture_mip58;
+            fprintf(stderr,"TextureMipAddress hooks enabled table=%#llx prepare=%d\n",(unsigned long long)table,texture_mip_prepare);
+        } else fprintf(stderr,"TextureMipAddress unavailable: signature/vtable mismatch\n");
+        }
+    }
+    const char *sync=getenv("GOW3_TEXTURE_SYNC_READY");
+    if(sync && (!strcmp(sync,"1") || !strcmp(sync,"trace"))) {
+        const uint64_t sync_vt=0x14e0420, sync_at=0x2cf010;
+        const unsigned char sig[]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x48,0x81,0xe4};
+        if(sync_vt+0x20<=size && mapped(segments,count,sync_vt,0x20) &&
+           mapped(segments,count,sync_at,sizeof(sig)) && !memcmp(image+sync_at,sig,sizeof(sig)) &&
+           *(uintptr_t *)(image+sync_vt+0x18)==(uintptr_t)(image+sync_at)) {
+            texture_sync_prepare=!strcmp(sync,"1");
+            texture_sync_read_original=(ABI void (*)(uintptr_t,uintptr_t))(image+sync_at);
+            *(uintptr_t *)(image+sync_vt+0x18)=(uintptr_t)texture_sync_read;
+            fprintf(stderr,"TextureSyncReady hook enabled prepare=%d\n",texture_sync_prepare);
+        } else fprintf(stderr,"TextureSyncReady unavailable: signature/vtable mismatch\n");
+    }
+
+#else
+    (void)segments; (void)count; (void)size;
+#endif
+}
+
 static void install_free_camera(Segment *segments, uint64_t count, uint64_t size) {
 #ifdef _WIN32
     const uint64_t at = gow3_signature_find(image, size, &gow3_free_camera_site);
@@ -963,7 +1577,48 @@ static void install_free_camera(Segment *segments, uint64_t count, uint64_t size
     gow3_cheat_status(GOW3_CHEAT_FREE_CAMERA);
     printf("Free camera: ready (F9 toggle, F10 recenter; camera at image+0x%" PRIx64 ")\n", at);
 #else
-    (void)segments; (void)count; (void)size;
+    const char *trace = getenv("GOW3_INPUT_LATENCY_TRACE");
+    bench_camera_trace=trace && !strcmp(trace,"1");
+    const char *flight=getenv("GOW3_BENCH_FLIGHT"), *survival=getenv("GOW3_BENCH_SURVIVAL");
+    if(flight && survival && !strcmp(survival,"1")) {
+        bench_flight_count=gow3_bench_flight_parse(flight,bench_flights,32);
+        bench_camera_start_file=getenv("GOW3_BENCH_FLIGHT_START_FILE");
+        const char *pitch=getenv("GOW3_BENCH_FLIGHT_PITCH");
+        if(pitch) {
+            char *end; bench_camera_pitch=strtof(pitch,&end);
+            if(end==pitch || *end || !isfinite(bench_camera_pitch) || fabsf(bench_camera_pitch)>1.2f) {
+                bench_flight_count=0; fprintf(stderr,"BenchFlight rejected invalid pitch\n");
+            } else bench_camera_pitch_override=1;
+        }
+        const char *look=getenv("GOW3_BENCH_LOOK");
+        if(look) {
+            int n=0;
+            bench_look_enabled=sscanf(look,"%f,%f,%f,%f%n",bench_look,bench_look+1,bench_look+2,bench_look+3,&n)==4 && !look[n];
+            for(int i=0;i<4;++i) if(!isfinite(bench_look[i])) bench_look_enabled=0;
+            if(bench_look[0]<0 || bench_look[0]>3.142f || bench_look[1]<2 || bench_look[1]>60 ||
+               bench_look[2]<0 || bench_look[2]>1 || bench_look[3]<2 || bench_look[3]>60) bench_look_enabled=0;
+            if(!bench_look_enabled) bench_flight_count=0;
+        }
+        if(!bench_flight_count) fprintf(stderr,"BenchFlight rejected invalid route\n");
+    }
+    if(!bench_camera_trace && !bench_flight_count) return;
+    struct timespec origin; clock_gettime(CLOCK_MONOTONIC,&origin);
+    bench_camera_origin=origin.tv_sec+origin.tv_nsec/1e9;
+    const uint64_t at = gow3_signature_find(image, size, &gow3_free_camera_site);
+    if (at == UINT64_MAX || !mapped(segments, count, at, GOW3_FREE_CAMERA_LENGTH) ||
+        memcmp(image + at, gow3_free_camera_original, GOW3_FREE_CAMERA_LENGTH)) {
+        fprintf(stderr, "LatencyGuestCamera unavailable: signature mismatch\n"); return;
+    }
+    unsigned char *stub = hook_page();
+    if (!gow3_free_camera_build_stub(stub, (uintptr_t)stub, (uintptr_t)latency_camera_visit,
+                                    (uintptr_t)(image + at + GOW3_FREE_CAMERA_LENGTH))) {
+        fprintf(stderr, "LatencyGuestCamera unavailable: stub range\n"); return;
+    }
+    protect(stub, page_size, 5);
+    if (!install_jump(at, GOW3_FREE_CAMERA_LENGTH, stub)) {
+        fprintf(stderr, "LatencyGuestCamera unavailable: jump range\n"); return;
+    }
+    fprintf(stderr, "LatencyGuestCamera enabled at image+0x%" PRIx64 "\n", at);
 #endif
 }
 
@@ -974,14 +1629,17 @@ static void install_ultrawide(Segment *segments, uint64_t count, uint64_t size) 
     unsigned width = 0, height = 0;
     if (!res || !*res || sscanf(res, "%ux%u", &width, &height) != 2 || !width || !height) return;
     const float k = ((float)width / (float)height) / (16.0f / 9.0f);
-    if (k <= 1.01f) return;
+    const int live = getenv("KZSF_MENU_DIR") != NULL;
+    if (!live && k <= 1.01f) return;
     const uint64_t at = gow3_signature_find(image, size, &gow3_ultrawide_frustum_site);
     if (at == UINT64_MAX || !mapped(segments, count, at, GOW3_ULTRAWIDE_HOOK_LENGTH)) {
         printf("Ultrawide: unavailable (camera frustum code not found in this eboot.bin)\n");
         return;
     }
+    float *factor = hook_page();
+    *factor = k;
     unsigned char *stub = hook_page();
-    if (!gow3_ultrawide_build_stub(stub, (uintptr_t)stub, (uintptr_t)(image + at), k)) {
+    if (!gow3_ultrawide_build_stub(stub, (uintptr_t)stub, (uintptr_t)(image + at), factor)) {
         printf("Ultrawide: unavailable (stub outside relative range)\n");
         return;
     }
@@ -990,6 +1648,7 @@ static void install_ultrawide(Segment *segments, uint64_t count, uint64_t size) 
         printf("Ultrawide: unavailable (hook outside relative-jump range)\n");
         return;
     }
+    if (live) gow3gpu_scene_aspect_register(factor);
     printf("Ultrawide: %ux%u, Hor+ field of view x%.4f (camera frustum at image+0x%" PRIx64 ")\n",
            width, height, k, at);
 }
@@ -1554,6 +2213,16 @@ int main(int argc, char **argv) {
     }
     (void)timeout_seconds; /* no watchdog on Windows */
 #else
+    /* Opt-in, per-process permission for the benchmark runner and its debugger children.
+     * Never changes the machine-wide ptrace policy. */
+    const char *debug_parent = getenv("GOW3_DEBUG_PTRACER");
+    if (debug_parent && *debug_parent) {
+        char *end = NULL;
+        long tracer = strtol(debug_parent, &end, 10);
+        if (*end || tracer <= 1 || tracer > INT32_MAX ||
+            prctl(PR_SET_PTRACER, (unsigned long)tracer, 0UL, 0UL, 0UL))
+            fail("cannot authorize benchmark debugger");
+    }
     page_size = (size_t)sysconf(_SC_PAGESIZE);
     struct sigaction sa = {0}; sa.sa_sigaction = fault; sa.sa_flags = SA_SIGINFO;
     sigemptyset(&sa.sa_mask);
@@ -1775,11 +2444,18 @@ int main(int argc, char **argv) {
     install_mouse_look(segments, ns, size);
     if (gpu_enabled) install_fov(segments, ns, size);
     if (gpu_enabled) install_lod_distance(segments, ns, size);
+    if (gpu_enabled) install_draw_distance(segments, ns, size);
+    if (gpu_enabled) install_static_distance(segments, ns, size);
     if (gpu_enabled) install_post_effects(segments, ns, size);
+    if (gpu_enabled) install_frame_labels(segments, ns, size);
+#ifndef _WIN32
+    if (gpu_enabled) install_native_frame_pacing(segments, ns);
+#endif
     if (gpu_enabled) install_scene_resolution(segments, ns, size);
     if (gpu_enabled) install_ultrawide(segments, ns, size);
     if (gpu_enabled) install_prompts(segments, ns, size);
     if (gpu_enabled) install_free_camera(segments, ns, size);
+    if (gpu_enabled) install_texture_ready(segments, ns, size);
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif

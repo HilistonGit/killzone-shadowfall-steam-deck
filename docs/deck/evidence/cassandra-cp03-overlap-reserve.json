@@ -1,0 +1,54 @@
+{
+  "runs": [
+    {
+      "archive": "environment/logs/deck-bench/overlap-reserve-ab-20261121-220756/20261121-220756-cassandra-cp03-overlap-reserve-A",
+      "frame_ms": 372.85,
+      "frame_end_s": 2.868813453,
+      "p99_ms": 51.8992,
+      "new_host_mib": 64.0,
+      "new_device_mib": 224.0,
+      "allocation_ms": 30.6,
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "scenario": "campaign-chapter-03-checkpoint-03"
+    },
+    {
+      "archive": "environment/logs/deck-bench/overlap-reserve-ab-20261121-220756/20261121-220756-cassandra-cp03-overlap-reserve-B",
+      "frame_ms": 335.72,
+      "frame_end_s": 2.839645623,
+      "p99_ms": 45.851,
+      "new_host_mib": 0.0,
+      "new_device_mib": 112.0,
+      "allocation_ms": 32.2,
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "scenario": "campaign-chapter-03-checkpoint-03"
+    },
+    {
+      "archive": "environment/logs/deck-bench/overlap-reserve-ba-retry-20261121-221634/20261121-221634-cassandra-cp03-overlap-reserve-B",
+      "frame_ms": 281.573,
+      "frame_end_s": 2.797876845,
+      "p99_ms": 48.0421,
+      "new_host_mib": 64.0,
+      "new_device_mib": 96.0,
+      "allocation_ms": 27.8,
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "scenario": "campaign-chapter-03-checkpoint-03"
+    },
+    {
+      "archive": "environment/logs/deck-bench/overlap-reserve-ba-retry-20261121-221634/20261121-221634-cassandra-cp03-overlap-reserve-A",
+      "frame_ms": 593.326,
+      "frame_end_s": 3.106233478,
+      "p99_ms": 49.6585,
+      "new_host_mib": 64.0,
+      "new_device_mib": 192.0,
+      "allocation_ms": 388.9,
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "scenario": "campaign-chapter-03-checkpoint-03"
+    }
+  ],
+  "method": "Compare A/B within each pair. Reverse pair used longer menu pauses after rejecting a different level. Coverage applies to the recorded flight.",
+  "scope": "Experimental; no campaign regression or player input comparison."
+}

@@ -1,0 +1,76 @@
+{
+  "source": "environment\\logs\\deck-bench\\deck-plan-campaign-playable-20261118-193242",
+  "scope": "Timed pipeline events with a recorded key, matched to source recipe filenames only",
+  "runs": [
+    {
+      "level": "chapter-01",
+      "run": "20261118-193242-chapter-01-checkpoint-02",
+      "gameplay_verified": false,
+      "timed_pipeline_keys": 285,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-02",
+      "run": "20261118-193242-chapter-02-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 107,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-03",
+      "run": "20261118-193242-chapter-03-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 104,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-04",
+      "run": "20261118-193242-chapter-04-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 125,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-05",
+      "run": "20261118-193242-chapter-05-checkpoint-02",
+      "gameplay_verified": false,
+      "timed_pipeline_keys": 186,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-06",
+      "run": "20261118-193242-chapter-06-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 447,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-07",
+      "run": "20261118-193242-chapter-07-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 633,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-08",
+      "run": "20261118-193242-chapter-08-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 181,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-09",
+      "run": "20261118-193242-chapter-09-checkpoint-02",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 243,
+      "missing_keys": []
+    },
+    {
+      "level": "chapter-10",
+      "run": "20261118-193242-chapter-10-checkpoint-01",
+      "gameplay_verified": true,
+      "timed_pipeline_keys": 352,
+      "missing_keys": []
+    }
+  ]
+}

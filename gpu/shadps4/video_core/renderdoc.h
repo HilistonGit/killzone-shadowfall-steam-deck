@@ -20,6 +20,7 @@ void EndCapture();
 
 /// Triggers capturing process.
 void TriggerCapture();
+void PollCaptureRequest();
 
 /// Sets output directory for captures
 void SetOutputDir(const std::filesystem::path& path, const std::string& prefix);

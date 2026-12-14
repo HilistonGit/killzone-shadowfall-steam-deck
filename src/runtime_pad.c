@@ -144,7 +144,13 @@ static SDL_Gamepad *current_gamepad(void) {
         SDL_JoystickID *ids=SDL_GetGamepads(&count);
         if (ids && count>0) {
             gamepad=SDL_OpenGamepad(ids[0]);
-            if (gamepad) { ++connected_count; printf("Runtime: gamepad connected: %s\n",SDL_GetGamepadName(gamepad)); }
+            if (gamepad) {
+                ++connected_count;
+                printf("Runtime: gamepad connected: %s path=%s vendor=%04x product=%04x rumble=%d\n",
+                    SDL_GetGamepadName(gamepad),SDL_GetGamepadPath(gamepad),
+                    SDL_GetGamepadVendor(gamepad),SDL_GetGamepadProduct(gamepad),
+                    SDL_GetBooleanProperty(SDL_GetGamepadProperties(gamepad),SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,false));
+            }
         }
         SDL_free(ids);
     }
@@ -388,11 +394,46 @@ static void key_axis(uint8_t *axis, bool negative, bool positive) {
  * that opened the menu, or a pad lost while holding, never reaches the game. */
 enum { QUICK_MENU_HOLD_US=1000000, QUICK_MENU_TAP_US=120000 };
 static struct { uint64_t since, tap_until; int opened; } back_hold;
+static int owl_dpad_enabled(void) {
+    static int enabled=-1;
+    if (enabled<0) {
+        const char *value=getenv("GOW3_OWL_DPAD");
+        enabled=value && !strcmp(value,"1");
+    }
+    return enabled;
+}
+/* Consume a direction until it is released, even when View is released first.
+ * Otherwise the tail of an OWL combo becomes a normal mission/D-pad action. */
+static uint32_t owl_consumed_dpad;
+static uint32_t owl_dpad_mask(SDL_Gamepad *g) {
+    if (!g || !owl_dpad_enabled()) return owl_consumed_dpad=0;
+    static const int directions[]={SDL_GAMEPAD_BUTTON_DPAD_UP,SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+        SDL_GAMEPAD_BUTTON_DPAD_LEFT,SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+    uint32_t down=0;
+    for (size_t i=0;i<sizeof(directions)/sizeof(*directions);++i)
+        if (SDL_GetGamepadButton(g,(SDL_GamepadButton)directions[i])) down|=1u<<directions[i];
+    owl_consumed_dpad&=down;
+    if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_BACK)) owl_consumed_dpad|=down;
+    return owl_consumed_dpad;
+}
 static uint32_t quick_menu_buttons(SDL_Gamepad *g, uint64_t now) {
     uint32_t ps=0;
     for (size_t i=0;i<pad_map.count;++i)
         if (pad_map.entries[i].source==SDL_GAMEPAD_BUTTON_BACK) ps|=pad_map.entries[i].ps;
-    if (!g || !input.quick_menu) { back_hold.since=0; back_hold.opened=0; return 0; }
+    const int owl=owl_dpad_enabled();
+    if (!g || (!input.quick_menu && !owl)) { back_hold.since=0; back_hold.opened=0; return 0; }
+    if (owl) {
+        /* View is exclusively a modifier in this mode: neither a lone tap nor
+         * releasing a combo may synthesize a touchpad click or open a menu. */
+        memset(&back_hold,0,sizeof(back_hold));
+        if (!SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_BACK)) return 0;
+        uint32_t direction=0;
+        if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_DPAD_UP)) direction|=SWIPE_UP;
+        if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_DPAD_DOWN)) direction|=SWIPE_DOWN;
+        if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_DPAD_LEFT)) direction|=SWIPE_LEFT;
+        if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) direction|=SWIPE_RIGHT;
+        return direction;
+    }
     if (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_BACK)) {
         if (!back_hold.since) back_hold.since=now;
         if (!back_hold.opened && now-back_hold.since>=QUICK_MENU_HOLD_US) {
@@ -507,7 +548,11 @@ int runtime_pad_prompt_xbox_binding(unsigned icon, char *label, size_t size) {
     return 4;
 }
 
+static unsigned host_touch_count;
+static PadTouch host_touch_first;
 static void sample_host(PadData *d) {
+    host_touch_count=0;
+    memset(&host_touch_first,0,sizeof(host_touch_first));
     memset(d,0,sizeof(*d));
     d->left_x=d->left_y=d->right_x=d->right_y=128;
     d->orientation[3]=1.0f;
@@ -521,11 +566,14 @@ static void sample_host(PadData *d) {
     }
     const bool *k=SDL_WasInit(SDL_INIT_VIDEO) ? SDL_GetKeyboardState(NULL) : NULL;
     load_button_maps();
+    const uint32_t consumed_dpad=owl_dpad_mask(g);
     if (!g) back_hold.since=0, back_hold.opened=0, back_hold.tap_until=0;
     if (g) {
         const uint32_t quick_tap=quick_menu_buttons(g,d->timestamp);
         for (size_t i=0;i<pad_map.count;++i) {
-            if (input.quick_menu && pad_map.entries[i].source==SDL_GAMEPAD_BUTTON_BACK) continue;
+            const int source=pad_map.entries[i].source;
+            if ((input.quick_menu || owl_dpad_enabled()) && source==SDL_GAMEPAD_BUTTON_BACK) continue;
+            if (source>=0 && source<32 && (consumed_dpad & (1u<<source))) continue;
             if (SDL_GetGamepadButton(g,(SDL_GamepadButton)pad_map.entries[i].source)) d->buttons|=pad_map.entries[i].ps;
         }
         d->buttons|=quick_tap;
@@ -553,8 +601,12 @@ static void sample_host(PadData *d) {
                 bool down=false;
                 float x=0, y=0;
                 if (SDL_GetGamepadTouchpadFinger(g,0,finger,&down,&x,&y,NULL) && down) {
-                    d->touches[d->touch_count++]=(PadTouch){.x=touch_axis(x,1919),
-                        .y=touch_axis(y,942),.id=(uint8_t)finger};
+                    PadTouch touch={.x=touch_axis(x,1919),.y=touch_axis(y,942),.id=(uint8_t)finger};
+                    if (!host_touch_count) host_touch_first=touch;
+                    ++host_touch_count;
+                    /* Deck pads remain available to Steam Input, but must not compete
+                     * with the explicit OWL gesture source, including after View release. */
+                    if (!owl_dpad_enabled()) d->touches[d->touch_count++]=touch;
                 }
             }
         }
@@ -577,7 +629,7 @@ static void sample_host(PadData *d) {
     static bool mouse_touch_down;
     static uint8_t mouse_touch_id;
     SDL_Window *w=SDL_GetKeyboardFocus();
-    if (k[SDL_SCANCODE_DELETE] && w && d->touch_count<2) {
+    if (!owl_dpad_enabled() && k[SDL_SCANCODE_DELETE] && w && d->touch_count<2) {
         if (!mouse_touch_down) mouse_touch_id=(uint8_t)((mouse_touch_id+1)&0x7f);
         mouse_touch_down=true;
         float mx=0, my=0;
@@ -807,6 +859,20 @@ static void replay_sample(PadData *d) {
 /* After the menu or the text dialog closes, buttons still held (the Cross that accepted a
  * name) stay hidden until released: the game would take them as a new press. */
 static int hold_after_capture;
+/* Bounded opt-in diagnostic, at most 50 samples/s and 15000 lines per process.
+ * Records raw touch presence and the exact synthesized data delivered to the game. */
+static void trace_pad(const PadData *d, uint32_t sources) {
+    static int enabled=-1;
+    static unsigned lines;
+    static uint64_t previous;
+    if (enabled<0) { const char *v=getenv("GOW3_PAD_TRACE"); enabled=v && !strcmp(v,"1"); }
+    if (!enabled || lines>=15000 || d->timestamp-previous<20000) return;
+    previous=d->timestamp; ++lines;
+    fprintf(stderr,"PadTrace t=%llu sources=%08x host=%u:%u,%u final=%08x touch=%u:%u,%u,%u;%u,%u,%u\n",
+        (unsigned long long)d->timestamp,sources,host_touch_count,host_touch_first.x,host_touch_first.y,
+        d->buttons,d->touch_count,d->touches[0].id,d->touches[0].x,d->touches[0].y,
+        d->touches[1].id,d->touches[1].x,d->touches[1].y);
+}
 static void sample(PadData *d) {
     sample_host(d);
     if (gow3gpu_overlay_captures_input()) { hold_after_capture=1; click.side=-1; return; }
@@ -823,12 +889,14 @@ static void sample(PadData *d) {
     d->buttons&=~MOVE_MASK;
     key_axis(&d->left_x,move & MOVE_LEFT,move & MOVE_RIGHT);
     key_axis(&d->left_y,move & MOVE_FORWARD,move & MOVE_BACK);
+    const uint32_t trace_sources=d->buttons;
     play_swipe(d);
     play_click(d);
     if (hold_after_capture) {
         if (d->buttons) d->buttons=0;
         else hold_after_capture=0;
     }
+    trace_pad(d,trace_sources);
 }
 
 static ABI int32_t pad_init(void) { pthread_mutex_lock(&lock); initialized=1; pthread_mutex_unlock(&lock); return 0; }
@@ -854,6 +922,23 @@ static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
     if (!data) return ERR_INVALID_ARG;
     pthread_mutex_lock(&lock);
     sample(data); ++reads;
+    /* Diagnostic return-time samples. The camera trace, not the latest read alone,
+     * must establish which rendered frame reacted to scripted input. */
+    static int latency_trace=-1;
+    static uint64_t latency_previous;
+    static unsigned latency_lines;
+    static uint32_t latency_buttons;
+    static uint8_t latency_axes[4];
+    if (latency_trace<0) { const char* v=getenv("GOW3_INPUT_LATENCY_TRACE"); latency_trace=v && !strcmp(v,"1"); }
+    if (latency_trace && latency_lines<20000) {
+        const uint64_t t=now_us();
+        const uint8_t axes[4]={data->left_x,data->left_y,data->right_x,data->right_y};
+        if (!latency_lines || data->buttons!=latency_buttons || memcmp(axes,latency_axes,4) || t-latency_previous>=100000) {
+            fprintf(stderr,"LatencyInput seq=%u ts_us=%llu buttons=%u lx=%u ly=%u rx=%u ry=%u\n",
+                ++latency_lines,(unsigned long long)t,data->buttons,axes[0],axes[1],axes[2],axes[3]);
+            latency_previous=t;latency_buttons=data->buttons;memcpy(latency_axes,axes,4);
+        }
+    }
     pthread_mutex_unlock(&lock);
     return 0;
 }
@@ -884,7 +969,23 @@ static ABI int32_t pad_vibration(int32_t handle, const uint8_t *param) {
     SDL_Gamepad *g=current_gamepad();
     /* The menu's vibration strength scales the game's motors (0: off). */
     const unsigned percent=(unsigned)gow3gpu_vibration_percent();
-    if (g) SDL_RumbleGamepad(g,(uint16_t)(param[0]*257u*percent/100u),(uint16_t)(param[1]*257u*percent/100u),1000);
+    /* Saturate boosted pulses before narrowing: never wrap a strong pulse. */
+    const unsigned low_scaled=param[0]*257u*percent/100u;
+    const unsigned high_scaled=param[1]*257u*percent/100u;
+    const uint16_t low=(uint16_t)(low_scaled>65535u ? 65535u : low_scaled);
+    const uint16_t high=(uint16_t)(high_scaled>65535u ? 65535u : high_scaled);
+    const bool ok=g && SDL_RumbleGamepad(g,low,high,1000);
+    static int trace=-1;
+    static unsigned trace_lines, failures;
+    static uint16_t previous_low, previous_high;
+    if (trace<0) { const char *v=getenv("GOW3_RUMBLE_TRACE"); trace=v && !strcmp(v,"1"); }
+    if ((trace && trace_lines<256 && (low!=previous_low || high!=previous_high)) || (!ok && failures++<3)) {
+        printf("Runtime: rumble seq=%u raw=%u,%u strength=%u output=%u,%u supported=%d ok=%d error=%s\n",
+            ++trace_lines,param[0],param[1],percent,low,high,
+            g ? SDL_GetBooleanProperty(SDL_GetGamepadProperties(g),SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,false) : 0,
+            ok,ok ? "none" : g ? SDL_GetError() : "no gamepad");
+    }
+    previous_low=low; previous_high=high;
     pthread_mutex_unlock(&lock);
     return 0;
 }

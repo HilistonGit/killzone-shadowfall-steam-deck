@@ -1,0 +1,106 @@
+{
+  "new_pipeline_keys": 126,
+  "conflicting_blobs": {
+    "0x00000cbd96747037.meta": {
+      "5cb5e25e2867546d476101535918e7c288f4dcfa2e298b53eeebc4275ff66647": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "22b4534655a714e547b2ee63b3b1e7df95c39b6edba82b9e9e5e6fef9f94defa": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x00000c5845be6cd0.meta": {
+      "92fcdcbe0ecad0e7a9bf8444caaceecba7f04ffe927be34db0acbac3507a0861": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "5cb3898b9d37acc9225b25d0fff4739a7a2519a31d6f169b1065cad66fcf499b": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x000006416f0608c3.meta": {
+      "4effc8ebbc688e6cb20694743ba32c2a1140bebea55cbc139636b5a108f72e2c": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "16445de4ae2f33b5151baa051e9e2c348f7f6701b0a183b380dd6734765af92c": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x00000804b46365d1.meta": {
+      "f4926bb04e7485eacf617e6cfa7641e5ef26cf32fe509f970dadc8e779ef87c8": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "54eb2e8fc010e89915286fc222dbe57e27ae1b9488acf38d43a890188ab7ea48": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x0000070af3a29869.meta": {
+      "d8f6fa63c8f0a5aad945309c32980dd29562e1455075749dced50a035b967fb3": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "a3586b9a35a70a255fb3240faf60bb1203486d96436d760b8fb07be4ac6d2222": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x000004da250fe773.meta": {
+      "0b66692da9faff3ef73848489c46b9c30f362461fddbcd2232b998ec43b77e9e": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "08ddc540299e84252dc5b1483010312381c1f1cc185d58f02e054ced3d105735": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x00000493301aa6f1.meta": {
+      "a1cdae9b16809a95ebe0b2dd6ebca95a87aa65292df582a9209c09e14a09a11c": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "cd7d8b267c9354287d87a3e75c81d920429bab897c0514bd77928272888e0fe9": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x000002c8a0b49975.meta": {
+      "628b82bfc31e7779c12fb40a092c000513682721ed75407e3b84394de0ac4e15": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "edb599b09e61ca0580068914a1a7d41c38a8c8888654242029cf30f6f9edaef5": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x00000e521ce15548.meta": {
+      "fb9f3d94617b36481d2d899a4907d1ecb6128a053e0f1c6bffc632ee129e9af5": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "92d85623b60eebd20c3f19b6677a67ee37811372ed5d1119f4d1b6e6e83d048a": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x00000b682372a3ee.meta": {
+      "dd35ad03ae04ae356bfa1d8d5804813729f2fa00752d42b3703dc3b7e4fda90c": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "5c315233b8279f3e3524bd5b87d49822380de4b19330a601c675f02a82cadab3": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x0000082e6dcc3e54.meta": {
+      "746ab5255b025e42ade0b5b8b6023f76005e5fa5a7fad91f6df2932d2a8954a2": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "2d39b6da3a885888b81fda2a9a10d84844966c37f255512d10b6b216d4c058c4": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    },
+    "0x000005d4aad055d8.meta": {
+      "5bce398e6adb7524ca22984ae9a5af186f4cddf8f06979f61c59f68973facbf9": [
+        "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar"
+      ],
+      "66c8ef1a3f1d12c69575d537cd49c6b26f0702e1dcb6268acd6d3c7d3dd29b7b": [
+        "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+      ]
+    }
+  },
+  "archives": [
+    "20261119-203752-campaign-chapter-03-checkpoint-03-private-cache.tar",
+    "20261119-204822-campaign-chapter-03-checkpoint-04-private-cache.tar"
+  ],
+  "note": "Conflicting metadata needs semantic validation before combining caches."
+}

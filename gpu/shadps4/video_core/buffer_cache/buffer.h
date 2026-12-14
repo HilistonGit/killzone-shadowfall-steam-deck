@@ -150,6 +150,19 @@ struct StreamBuffer : public Buffer {
         return last_tick;
     }
 
+    /// After an unsuccessful nonblocking reservation, identifies the first pending range.
+    [[nodiscard]] std::optional<u64> PendingRangeTick() const noexcept {
+        if (busy_wrap_tick) {
+            return busy_wrap_tick;
+        }
+        if (invalidation_mark && wait_cursor < *invalidation_mark) {
+            return previous_watches[wait_cursor].tick;
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] bool HasRejectedWrap() const noexcept { return busy_wrap_tick.has_value(); }
+
     /// Maps and commits a memory region with user provided data
     u64 Copy(auto src, size_t size, size_t alignment = 0) {
         const auto [data, offset] = Map(size, alignment);
@@ -183,6 +196,7 @@ private:
     vk::DeviceSize non_coherent_atom_size{};
     u64 offset{};
     u64 mapped_size{};
+    std::optional<u64> busy_wrap_tick;
     u64 last_tick{};
     std::vector<Watch> current_watches;
     std::size_t current_watch_cursor{};

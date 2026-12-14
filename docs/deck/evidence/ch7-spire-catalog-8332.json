@@ -1,0 +1,50 @@
+{
+  "checkpoint": "Chapter 7 Bring Me Massar",
+  "resolution": "1280x720",
+  "lod_percent": 50,
+  "port_cap": 0,
+  "cold_per_run": true,
+  "excluded": "141407-B2 did not reach expected level. Both confirmation runs got 5 extra seconds before menu navigation.",
+  "runs": [
+    {
+      "run": "20261120-140718-spire-cp03-cold-A",
+      "window_5_to_9_max_ms": 301.443,
+      "compile_stage_lines": 113,
+      "expensive_pipeline_in_capture": true,
+      "p95_ms": 33.7148,
+      "p99_ms": 40.9711,
+      "max_ms": 301.443,
+      "over_50ms_count": 9
+    },
+    {
+      "run": "20261120-140718-spire-cp03-cold-B",
+      "window_5_to_9_max_ms": 51.6598,
+      "compile_stage_lines": 7,
+      "expensive_pipeline_in_capture": false,
+      "p95_ms": 34.1991,
+      "p99_ms": 40.3776,
+      "max_ms": 123.595,
+      "over_50ms_count": 7
+    },
+    {
+      "run": "20261120-141801-spire-cp03-cold-B2",
+      "window_5_to_9_max_ms": 59.3901,
+      "compile_stage_lines": 7,
+      "expensive_pipeline_in_capture": false,
+      "p95_ms": 33.694,
+      "p99_ms": 39.245,
+      "max_ms": 59.3901,
+      "over_50ms_count": 7
+    },
+    {
+      "run": "20261120-141801-spire-cp03-cold-A2",
+      "window_5_to_9_max_ms": 266.422,
+      "compile_stage_lines": 111,
+      "expensive_pipeline_in_capture": true,
+      "p95_ms": 33.7195,
+      "p99_ms": 39.1737,
+      "max_ms": 266.422,
+      "over_50ms_count": 7
+    }
+  ]
+}

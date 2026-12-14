@@ -140,6 +140,7 @@ s32 PS4_SYSV_ABI sceVideoOutRegisterBuffers(s32 handle, s32 startIndex, void* co
 
 s32 PS4_SYSV_ABI sceVideoOutSetFlipRate(s32 handle, s32 rate) {
     LOG_TRACE(Lib_VideoOut, "called");
+    if (std::getenv("KZSF_NATIVE_FRAME_PACING")) std::printf("VideoOut: game requested flip rate %d\n", rate);
     driver->GetPort(handle)->flip_rate = rate;
     return ORBIS_OK;
 }

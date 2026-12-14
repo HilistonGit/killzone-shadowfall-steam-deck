@@ -343,6 +343,10 @@ def main():
         user_dir = Path(env.get('GOW3_USER_DIR', data / 'user')).resolve()
         user_dir.mkdir(parents=True, exist_ok=True)
         env.setdefault('GOW3_GPU_USER_DIR', str(user_dir))
+        # Every packaged first launch imports compatible supplied recipes and blocks on
+        # native compilation before the guest runs. No SSH or benchmark script is involved.
+        from shader_catalog import activate
+        activate(Path(env.get('KZSF_SHADER_CATALOG_DIR', PORT / 'shader-catalog')), game, env)
         from save_backup import backup
         try:
             if made := backup(user_dir):

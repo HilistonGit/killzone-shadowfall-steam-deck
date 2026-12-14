@@ -1,0 +1,122 @@
+{
+  "route": "Chapter 6 Escape checkpoint 3, 70 s, 720p, LOD 50%, warm cache, normal 60 Hz VBlank, port cap 0",
+  "finding": "CPU store at image+0x2f3835 to labels +0/+0x28 shared a tracked page with compute output +0x50. Diagnostic run counted 2156 DownloadMemory waits totalling 40.19 s. Splitting pages improved p99 but the native target still permits over 30 presents/s. Opt-in only.",
+  "series": {
+    "ch6-page-readback-abba-20261120-123952": [
+      {
+        "run": "A1",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 28.884532986920274,
+        "p95_ms": 43.413,
+        "p99_ms": 46.1528,
+        "over_40ms_pct": 22.277227722772277,
+        "over_50ms_count": 7,
+        "max_ms": 206.71
+      },
+      {
+        "run": "B1",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 28.877042357054446,
+        "p95_ms": 43.503,
+        "p99_ms": 46.6389,
+        "over_40ms_pct": 21.633663366336634,
+        "over_50ms_count": 6,
+        "max_ms": 260.115
+      },
+      {
+        "run": "B2",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 29.067406934931114,
+        "p95_ms": 43.2778,
+        "p99_ms": 46.553,
+        "over_40ms_pct": 20.265617314313822,
+        "over_50ms_count": 4,
+        "max_ms": 107.04
+      },
+      {
+        "run": "A2",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 28.881748497736943,
+        "p95_ms": 43.3811,
+        "p99_ms": 46.03,
+        "over_40ms_pct": 21.73267326732673,
+        "over_50ms_count": 2,
+        "max_ms": 113.937
+      }
+    ],
+    "ch6-split-labels-abba-20261120-124945": [
+      {
+        "run": "A1",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 28.82451586841428,
+        "p95_ms": 43.6684,
+        "p99_ms": 45.9982,
+        "over_40ms_pct": 21.924603174603174,
+        "over_50ms_count": 3,
+        "max_ms": 154.599
+      },
+      {
+        "run": "B1",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 33.27538546925493,
+        "p95_ms": 38.392,
+        "p99_ms": 41.8145,
+        "over_40ms_pct": 2.577319587628866,
+        "over_50ms_count": 4,
+        "max_ms": 98.5582
+      },
+      {
+        "run": "B2",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 33.16549548366078,
+        "p95_ms": 38.9147,
+        "p99_ms": 41.8992,
+        "over_40ms_pct": 3.4913793103448274,
+        "over_50ms_count": 2,
+        "max_ms": 107.443
+      },
+      {
+        "run": "A2",
+        "pacing": {
+          "profile_lock": 1,
+          "engine_target_fps": 30
+        },
+        "flight_completed": true,
+        "average_fps": 28.751106874723913,
+        "p95_ms": 43.5627,
+        "p99_ms": 45.947,
+        "over_40ms_pct": 21.680755842864247,
+        "over_50ms_count": 3,
+        "max_ms": 134.219
+      }
+    ]
+  }
+}

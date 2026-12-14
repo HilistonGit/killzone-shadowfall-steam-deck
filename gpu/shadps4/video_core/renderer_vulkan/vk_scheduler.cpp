@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2025 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "gow3_streaming_diag.h"
 #include <thread>
 #include <atomic>
 #include <mutex>
@@ -95,9 +96,6 @@ Scheduler::Scheduler(const Instance& instance, bool threaded_recording)
         recorder_thread = std::jthread(std::bind_front(&Scheduler::RecorderThread, this));
         recording_threaded = true;
     }
-#if TRACY_GPU_ENABLED
-    profiler_scope = reinterpret_cast<tracy::VkCtxScope*>(std::malloc(sizeof(tracy::VkCtxScope)));
-#endif
     AllocateWorkerCommandBuffers();
     priority_pending_ops_thread =
         std::jthread(std::bind_front(&Scheduler::PriorityPendingOpsThread, this));
@@ -110,9 +108,6 @@ Scheduler::~Scheduler() {
         recorder_cv.notify_all();
         recorder_thread.join();
     }
-#if TRACY_GPU_ENABLED
-    std::free(profiler_scope);
-#endif
 }
 
 bool Scheduler::FullBarriers() {
@@ -318,6 +313,7 @@ void Scheduler::WaitDeferredSignals() {
 }
 
 void Scheduler::WaitHostCopies() {
+    ZoneScopedN("WaitHostCopies");
     if (host_copies_done.load(std::memory_order_acquire) < host_copies_issued) {
         Gow3Stats::WaitTimer timer{Gow3Stats::host_copies_wait_ns};
         Gow3Stats::host_copy_waits.fetch_add(1, std::memory_order_relaxed);
@@ -408,7 +404,18 @@ void Scheduler::RecorderThread(std::stop_token stoken) {
             recorder_busy = true;
         }
         // current_cmdbuf only changes after SyncRecording(), which waits for this thread.
+#if TRACY_GPU_ENABLED
+        // Begin/end must run on the same CPU thread. A command buffer can migrate between
+        // producer/presenter threads; spanning its lifetime produced unmatched Tracy ends.
+        if (auto* ctx = instance.GetProfilerContext()) {
+            static const auto location = GPU_SCOPE_LOCATION("Deferred Vulkan batch", MarkersPalette::GpuMarkerColor);
+            tracy::VkCtxScope zone{ctx, &location, current_cmdbuf, true};
+            chunk->Execute(current_cmdbuf);
+        } else
+#endif
+        {
         chunk->Execute(current_cmdbuf);
+        }
         {
             std::scoped_lock lk{recorder_mutex};
             free_chunks.push_back(std::move(chunk));
@@ -450,6 +457,7 @@ void Scheduler::WaitSubmitted(std::source_location caller) {
 }
 
 void Scheduler::Wait(u64 tick, std::source_location caller, u64 submit_ns) {
+    ZoneScopedN("WaitGpuTimeline");
     const bool diagnose = WaitDiagnostics::Enabled();
     auto start = diagnose ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     if (tick >= work_semaphore.CurrentTick()) {
@@ -504,14 +512,6 @@ void Scheduler::AllocateWorkerCommandBuffers() {
     // Invalidate dynamic state so it gets applied to the new command buffer.
     dynamic_state.Invalidate();
 
-#if TRACY_GPU_ENABLED
-    auto* profiler_ctx = instance.GetProfilerContext();
-    if (profiler_ctx) {
-        static const auto scope_loc =
-            GPU_SCOPE_LOCATION("Guest Frame", MarkersPalette::GpuMarkerColor);
-        new (profiler_scope) tracy::VkCtxScope{profiler_ctx, &scope_loc, current_cmdbuf, true};
-    }
-#endif
 }
 
 void Scheduler::SubmitExecution(SubmitInfo& info) {
@@ -521,13 +521,6 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
     std::scoped_lock lk{submit_mutex};
     const u64 signal_value = work_semaphore.NextTick();
 
-#if TRACY_GPU_ENABLED
-    auto* profiler_ctx = instance.GetProfilerContext();
-    if (profiler_ctx) {
-        profiler_scope->~VkCtxScope();
-        TracyVkCollect(profiler_ctx, current_cmdbuf);
-    }
-#endif
 
     if (on_submit) {
         on_submit(info);
@@ -539,6 +532,11 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
         profiler->Mark(0x5B317ull, [] { return std::string{"(between submissions: GPU idle)"}; });
     }
     SyncRecording();
+#if TRACY_GPU_ENABLED
+    if (auto* ctx = instance.GetProfilerContext()) {
+        TracyVkCollect(ctx, current_cmdbuf);
+    }
+#endif
     // Guest memory copies into staging read by this submission (copy threads).
     WaitHostCopies();
     ResetRendering(current_cmdbuf, true);
@@ -571,7 +569,8 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
     };
 
     ImGui::Core::TextureManager::Submit();
-    auto submit_result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
+    auto submit_result = [&] { StreamingDiag::Scope timing{StreamingDiag::QueueSubmit};
+        return instance.GetGraphicsQueue().submit(submit_info, info.fence); }();
     ASSERT_MSG(submit_result != vk::Result::eErrorDeviceLost, "Device lost during submit");
 
     work_semaphore.Refresh();

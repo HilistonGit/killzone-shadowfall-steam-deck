@@ -31,6 +31,8 @@ extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "video_core/renderdoc.h"
+#include "video_core/host_shaders/overlay_hdr_frag.h"
+#include "video_core/renderer_vulkan/vk_shader_util.h"
 
 // DejaVu Sans (Cyrillic), embedded (third_party/fonts, Bitstream Vera license).
 #ifdef _WIN32
@@ -58,6 +60,15 @@ asm(".section .rodata\n"
     ".hidden gow3_font_ttf_end\n"
     ".global gow3_font_ttf_end\n"
     "gow3_font_ttf_end:\n"
+    // runtime_font.c lives in the executable. Export the system font from the
+    // ELF shared library as well as embedding it on Windows; the overlay font
+    // remains hidden and is not a usable fallback for the runtime's weak symbol.
+    ".balign 16\n"
+    ".global gow3_system_font_ttf\n"
+    ".type gow3_system_font_ttf, @object\n"
+    "gow3_system_font_ttf:\n"
+    ".incbin \"" GOW3_SYSTEM_FONT_PATH "\"\n"
+    ".size gow3_system_font_ttf, .-gow3_system_font_ttf\n"
     ".previous\n");
 #endif
 extern "C" const unsigned char gow3_font_ttf[];
@@ -85,6 +96,7 @@ std::atomic<int*> shake_cell{nullptr};
 // The upscaler quality modes' scene size (src/scene_res_hook.h Gow3SceneSize: requested width and
 // height, then the applied ones); null when the game started with the native scene size.
 std::atomic<uint32_t*> scene_size_cell{nullptr};
+std::atomic<float*> scene_aspect_cell{nullptr};
 // Startup reminder of the quick menu: shown for a few seconds once the game runs.
 std::chrono::steady_clock::time_point hint_start{};
 std::atomic<bool> hint_done{false};
@@ -367,8 +379,8 @@ void GameTab() {
     // signatures matched (Killzone Shadow Fall, whose cheats have a tab of their own).
     ImGui::SeparatorText("Controller");
     if (BeginRows("##controller")) {
-        SliderRow("Vibration", s.vibration, 0, 100, "%d%%",
-                  "Strength of the controller's vibration. 0% turns it off.");
+        SliderRow("Vibration", s.vibration, 0, 200, "%d%%",
+                  "0%: off. 100%: original strength. Above 100% boosts weaker pulses.");
         ImGui::EndTable();
     }
 
@@ -508,7 +520,7 @@ void ControlsTab() {
     }
     ImGui::SeparatorText("Controller");
     if (BeginRows("##controller")) {
-        SliderRow("Vibration", s.vibration, 0, 100, "%d%%", "0% turns vibration off.");
+        SliderRow("Vibration", s.vibration, 0, 200, "%d%%", "0%: off. Above 100% boosts weaker pulses.");
         SliderRow("Stick dead zone", s.pad_dead_zone, 0, 30, "%d%%",
                   "Raise it if the camera or character moves on its own (worn stick).");
         SliderRow("Controller speaker", s.pad_speaker, 0, 100, "%d%%",
@@ -815,12 +827,11 @@ void PerformanceTab() {
             } else {
                 std::snprintf(text, sizeof(text), "%d x %d (port; change it in the launcher)", w, h);
             }
-            InfoRow("Render resolution", text);
-        } else {
-        static const char* const resolution_labels[] = {"Native (1080p)", "480p", "720p", "1440p", "1800p", "4K"};
+            InfoRow("Current render size", text);
+        }
+        static const char* const resolution_labels[] = {"1920 x 1080 (native game)", "480p", "1280 x 720", "2560 x 1440", "3200 x 1800", "3840 x 2160", "960 x 540", "1280 x 800 (Deck)"};
         ChoiceRow("Render resolution", s.render_resolution, resolution_labels, nullptr, int(G::Resolutions.size()),
                   "The resolution the game draws at. Higher is sharper and slower.");
-        }
         static const bool fps_patches = [] {
             const char* env = std::getenv("GOW3_FPS_PATCHES");
             return !(env && env[0] == '0');
@@ -1365,7 +1376,7 @@ void ShowNotice(const std::string& text, int milliseconds) {
     notice_until.store(NowMs() + milliseconds, std::memory_order_relaxed);
 }
 
-void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) {
+void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count, float hdr_white_nits) {
     std::scoped_lock lock{imgui_mutex};
     if (initialized) {
         return;
@@ -1447,6 +1458,18 @@ void Init(const Vulkan::Instance& instance, vk::Format format, u32 image_count) 
         .colorAttachmentCount = 1,
         .pColorAttachmentFormats = &color_format,
     };
+    // HDR output: ImGui writes SDR values, which the HDR10 swapchain would read as PQ (white at
+    // 10000 nits): its own fragment shader converts them (overlay_hdr.frag). The code must outlive
+    // the backend.
+    static std::vector<u32> hdr_frag(std::begin(OVERLAY_HDR_FRAG), std::end(OVERLAY_HDR_FRAG));
+    if (hdr_white_nits > 0.0f) {
+        Vulkan::SetSpecConstantDefault(hdr_frag, 0, hdr_white_nits);
+        info.CustomShaderFragCreateInfo = {
+            .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+            .codeSize = hdr_frag.size() * sizeof(u32),
+            .pCode = hdr_frag.data(),
+        };
+    }
     if (!ImGui_ImplVulkan_Init(&info)) {
         std::printf("Overlay: ImGui Vulkan backend init failed\n");
         ImGui::DestroyContext();
@@ -1779,6 +1802,49 @@ void SetTextEntry(bool active, const std::string& prompt, const std::string& tex
     text_entry_text = text;
 }
 
+void RequestExit() {
+    ExitGame();
+}
+
+void RegisterSceneAspect(float* cell) {
+    scene_aspect_cell.store(cell);
+}
+
+void UpdateSceneResolution() {
+    if (float* cell = lod_cell.load()) {
+        const float scale = LodScale();
+        if (*cell != scale) {
+            *cell = scale;
+            std::printf("LOD distance: applied %d%%\n", Gow3Settings::Get().lod_distance.load());
+        }
+    }
+    if (uint32_t* cell = scene_size_cell.load()) {
+        auto& s = Gow3Settings::Get();
+        const int deck_mode = s.deck_scene_res.load();
+        const auto size = deck_mode >= 0
+            ? Gow3Settings::SceneSize{Gow3Settings::OutputWidths[deck_mode],
+                                      Gow3Settings::OutputHeights[deck_mode]}
+            : QualitySceneSize(s.upscale_quality.load());
+        if (deck_mode >= 0 || ReducedScene(size)) {
+            const uint64_t packed = uint64_t(uint32_t(size.width)) | uint64_t(uint32_t(size.height)) << 32;
+            __atomic_store_n(reinterpret_cast<uint64_t*>(cell), packed, __ATOMIC_RELAXED);
+        }
+        const uint64_t applied = __atomic_load_n(reinterpret_cast<uint64_t*>(cell + 2), __ATOMIC_RELAXED);
+        const int width = int(uint32_t(applied));
+        const int height = int(uint32_t(applied >> 32));
+        if (deck_mode >= 0 &&
+            (s.scene_applied_width.load() != width || s.scene_applied_height.load() != height)) {
+            std::printf("Scene resolution: guest targets applied %dx%d\n", width, height);
+        }
+        if (float* aspect = scene_aspect_cell.load(); deck_mode >= 0 && aspect && width > 0 && height > 0) {
+            const float factor = (float(width) / float(height)) / (16.0f / 9.0f);
+            __atomic_store(aspect, &factor, __ATOMIC_RELAXED);
+        }
+        s.scene_applied_width = width;
+        s.scene_applied_height = height;
+    }
+}
+
 void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     // Present interval for the FPS readout (measured also while nothing is drawn).
     const auto now = std::chrono::steady_clock::now();
@@ -1808,22 +1874,6 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (int* cell = shake_cell.load()) {
         *cell = Gow3Settings::Get().camera_shake.load() ? 1 : 0;
-    }
-    if (float* cell = lod_cell.load()) {
-        *cell = LodScale();
-    }
-    // Quality mode: a reduced size is requested in one store; the game's next frame makes the
-    // scene targets again (src/scene_res_hook.h). Native waits for a restart.
-    if (uint32_t* cell = scene_size_cell.load()) {
-        auto& s = Gow3Settings::Get();
-        const auto size = QualitySceneSize(s.upscale_quality.load());
-        if (ReducedScene(size)) {
-            const uint64_t packed = uint64_t(uint32_t(size.width)) | uint64_t(uint32_t(size.height)) << 32;
-            __atomic_store_n(reinterpret_cast<uint64_t*>(cell), packed, __ATOMIC_RELAXED);
-        }
-        const uint64_t applied = __atomic_load_n(reinterpret_cast<uint64_t*>(cell + 2), __ATOMIC_RELAXED);
-        s.scene_applied_width = int(uint32_t(applied));
-        s.scene_applied_height = int(uint32_t(applied >> 32));
     }
     if (!Visible()) {
         return;

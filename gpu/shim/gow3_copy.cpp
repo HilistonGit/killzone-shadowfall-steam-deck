@@ -57,8 +57,29 @@ public:
             ++epochs.back().pending;
             ++pending;
             async_tasks.push_back({std::move(task), epoch});
+            if (waiting_helpers) helper_cv.notify_one();
         }
         cv.notify_one();
+    }
+
+    bool TryTextureCopy(const Item& item) {
+        // A fixed 8 MiB budget bounds both staging references and task count (the
+        // texture caller uses >=64 KiB chunks). Do not wait while holding the lock.
+        constexpr u64 Budget = 8 * 1024 * 1024;
+        {
+            std::scoped_lock lk{mutex};
+            if (item.size > Budget || texture_bytes > Budget - item.size) {
+                return false;
+            }
+            const u64 epoch = epoch_base + epochs.size() - 1;
+            ++epochs.back().pending;
+            ++pending;
+            texture_bytes += item.size;
+            async_tasks.push_back({[item] { item.run(item); }, epoch, item.size});
+            if (waiting_helpers) helper_cv.notify_one();
+        }
+        cv.notify_one();
+        return true;
     }
 
     void AfterCopies(std::function<void()> callback) {
@@ -75,24 +96,21 @@ public:
     }
 
     void WaitAll() {
-        // The waiting thread helps instead of only spinning.
-        while (true) {
-            Task task;
-            {
-                std::scoped_lock lk{mutex};
-                if (pending == 0 && epochs.size() == 1 && !draining) {
-                    return;
-                }
-                if (!async_tasks.empty()) {
-                    task = std::move(async_tasks.front());
-                    async_tasks.pop_front();
-                }
+        std::unique_lock lk{mutex};
+        const auto finished = [&] { return pending == 0 && epochs.size() == 1 && !draining; };
+        while (!finished()) {
+            if (async_tasks.empty()) {
+                // Other workers own the remaining copies or their ordered callbacks.
+                ++waiting_helpers;
+                helper_cv.wait(lk, [&] { return finished() || !async_tasks.empty(); });
+                --waiting_helpers;
+                continue;
             }
-            if (task.run) {
-                RunAsync(task);
-            } else {
-                std::this_thread::yield();
-            }
+            Task task = std::move(async_tasks.front());
+            async_tasks.pop_front();
+            lk.unlock();
+            RunAsync(task);
+            lk.lock();
         }
     }
 
@@ -122,6 +140,7 @@ private:
     struct Task {
         std::function<void()> run;
         u64 epoch{};
+        u64 texture_bytes{};
     };
     /// Copies issued between two AfterCopies() calls, and the callbacks waiting for them.
     struct Epoch {
@@ -140,13 +159,14 @@ private:
         in_copy_thread = true;
         task.run();
         in_copy_thread = was;
-        Complete(task.epoch);
+        Complete(task.epoch, task.texture_bytes);
     }
 
     /// Retires a task and runs the callbacks of epochs with nothing left, oldest first. One
     /// thread drains at a time so the callbacks keep their order.
-    void Complete(u64 epoch) {
+    void Complete(u64 epoch, u64 bytes) {
         std::unique_lock lk{mutex};
+        texture_bytes -= bytes;
         --epochs[epoch - epoch_base].pending;
         --pending;
         if (draining) {
@@ -172,6 +192,7 @@ private:
             lk.lock();
         }
         draining = false;
+        if (waiting_helpers && pending == 0 && epochs.size() == 1) helper_cv.notify_all();
     }
 
     static void Work(Job& job) {
@@ -214,6 +235,8 @@ private:
     std::vector<std::thread> threads;
     std::mutex mutex;
     std::condition_variable cv;
+    std::condition_variable helper_cv;
+    unsigned waiting_helpers = 0;
     std::shared_ptr<Job> current;
     u64 generation = 0;
     bool stop = false;
@@ -221,6 +244,7 @@ private:
     std::deque<Epoch> epochs; ///< back() is open for new copies
     u64 epoch_base = 0;       ///< epoch number of epochs.front()
     std::size_t pending = 0;
+    u64 texture_bytes = 0;
     bool draining = false;
 };
 
@@ -247,6 +271,12 @@ void Async(std::function<void()> task) {
         return;
     }
     GetPool().Async(std::move(task));
+}
+
+void ReadyTextureCopy(const Item& item) {
+    if (!Enabled() || in_copy_thread || !GetPool().TryTextureCopy(item)) {
+        item.run(item);
+    }
 }
 
 void FlushBatch() {

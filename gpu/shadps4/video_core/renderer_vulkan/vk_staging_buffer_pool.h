@@ -58,6 +58,8 @@ private:
     struct Ring {
         std::vector<Block> blocks;
         size_t current = 0;
+        u64 tail_reuses = 0;
+        u64 tail_bytes = 0;
     };
 
     struct LargeBuffer {
@@ -65,6 +67,7 @@ private:
         u64 tick;
         u64 last_used_frame;
         bool held;
+        bool reserved = false;
     };
 
     static constexpr size_t NUM_TYPES = 3;
@@ -85,6 +88,7 @@ private:
     u64 keep_blocks = 0; ///< gow3: ring blocks never trimmed
     u64 keep_device_blocks = 0; ///< gow3: same for the device-local ring
     std::array<std::vector<LargeBuffer>, NUM_TYPES> large_caches;
+    bool unified_reserve = false;
     u64 frame = 0;
 };
 

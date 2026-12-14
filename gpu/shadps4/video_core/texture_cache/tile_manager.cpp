@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "common/debug.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
@@ -23,6 +24,10 @@
 #include "video_core/host_shaders/tiling_micro_8_comp.h"
 #include "video_core/host_shaders/tiling_micro_96_comp.h"
 
+#include "gow3_toggles.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <magic_enum/magic_enum.hpp>
 #include <vk_mem_alloc.h>
 
@@ -82,6 +87,34 @@ TileManager::TileManager(const Vulkan::Instance& instance_, Vulkan::Scheduler& s
     ASSERT_MSG(layout_result == vk::Result::eSuccess, "Failed to create pipeline layout: {}",
                vk::to_string(layout_result));
     pl_layout = std::move(layout);
+    if (const char* value = std::getenv("GOW3_DETILE_PREWARM"); value && value[0] == '1') {
+        const auto started = std::chrono::steady_clock::now();
+        prewarming = true;
+        // Common single-sample color/BC texture layouts; independent of guest pixels.
+        // Unknown layouts retain the ordinary synchronous fallback and are reported.
+        for (const auto mode : {AmdGpu::TileMode::Display1DThin, AmdGpu::TileMode::Display2DThin,
+                                AmdGpu::TileMode::Thin1DThin, AmdGpu::TileMode::Thin2DThin,
+                                AmdGpu::TileMode::Thick1DThick}) {
+            for (const u32 bits : {8u, 16u, 32u, 64u, 128u}) {
+                ImageInfo info{};
+                info.tile_mode = mode;
+                info.array_mode = AmdGpu::GetArrayMode(mode);
+                info.num_bits = bits;
+                info.num_samples = 1;
+                GetTilingPipeline(info, false);
+            }
+        }
+        ImageInfo depth{};
+        depth.tile_mode = AmdGpu::TileMode::Depth2DThin64;
+        depth.array_mode = AmdGpu::GetArrayMode(depth.tile_mode);
+        depth.num_bits = 32;
+        depth.num_samples = 1;
+        GetTilingPipeline(depth, false);
+        prewarming = false;
+        std::printf("Detile prewarm: %zu pipelines, %.2f ms before gameplay\n",
+                    tiling_pipelines.size(), std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - started).count());
+    }
 }
 
 TileManager::~TileManager() = default;
@@ -97,6 +130,7 @@ vk::Pipeline TileManager::GetTilingPipeline(const ImageInfo& info, bool is_tiler
         return *it->second;
     }
 
+    const auto compile_started = std::chrono::steady_clock::now();
     const auto device = instance.GetDevice();
     const auto micro_tile_mode = AmdGpu::GetMicroTileMode(info.tile_mode);
     const bool is_macro = AmdGpu::IsMacroTiled(info.array_mode);
@@ -189,6 +223,18 @@ vk::Pipeline TileManager::GetTilingPipeline(const ImageInfo& info, bool is_tiler
                vk::to_string(result));
     const auto handle = *pipeline;
     tiling_pipelines.emplace(key, std::move(pipeline));
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - compile_started).count();
+    if (!prewarming) {
+        Gow3Stats::t_detile_pipeline.fetch_add(ns, std::memory_order_relaxed);
+        Gow3Stats::detile_pipeline_count.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (Gow3Stats::enabled) {
+        std::printf("Service tiling pipeline: mode %u bits %u samples %u tiler %u phase %s %.2f ms\n",
+                    u32(info.tile_mode), info.num_bits, info.num_samples, u32(is_tiler),
+                    prewarming ? "prewarm" : "runtime", double(ns) / 1e6);
+    }
+
     device.destroyShaderModule(module);
     return handle;
 }
@@ -251,14 +297,23 @@ std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* 
 
     const vk::DescriptorBufferInfo params_buffer_info{
         .buffer = stream_buffer.Handle(),
-        .offset = stream_buffer.Copy(&params, sizeof(params), instance.UniformMinAlignment()),
+        .offset = [&] {
+            ZoneScopedN("DetileParameterStream");
+            return stream_buffer.Copy(&params, sizeof(params), instance.UniformMinAlignment());
+        }(),
         .range = sizeof(params),
     };
 
-    const auto staging = runtime.GetStagingPool().Request(info.guest_size, MemoryType::DeviceLocal);
+    const auto staging = [&] {
+        ZoneScopedN("DetileDeviceStaging");
+        return runtime.GetStagingPool().Request(info.guest_size, MemoryType::DeviceLocal);
+    }();
 
-    scheduler.EndRendering();
-    runtime.FlushBarriers();
+    {
+        ZoneScopedN("DetileEndRenderingAndFlushBarriers");
+        scheduler.EndRendering();
+        runtime.FlushBarriers();
+    }
 
     const vk::DescriptorBufferInfo tiled_buffer_info{
         .buffer = in_buffer->Handle(),
@@ -272,8 +327,15 @@ std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* 
     };
     const auto dim_x = static_cast<u32>((info.guest_size / (info.num_bits / 8)) / 64);
     // gow3: recorded with copies of the descriptor infos (threaded recording).
-    RecordTilingDispatch(GetTilingPipeline(info, false), tiled_buffer_info, linear_buffer_info,
-                         params_buffer_info, dim_x);
+    const auto pipeline = [&] {
+        ZoneScopedN("DetilePipelineLookup");
+        return GetTilingPipeline(info, false);
+    }();
+    {
+        ZoneScopedN("DetileRecordDispatch");
+        RecordTilingDispatch(pipeline, tiled_buffer_info, linear_buffer_info, params_buffer_info,
+                             dim_x);
+    }
 
     runtime.AccessBuffer(staging.buffer, staging.offset, info.guest_size,
                          vk::PipelineStageFlagBits2::eComputeShader,

@@ -14,8 +14,11 @@
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/host_shaders/buffer_multi_copy_comp.h"
 #include "gow3_toggles.h"
+#include "kzsf_level_profile.h"
 #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
 
+extern "C" int runtime_memory_move_unique_backing(uintptr_t dst, uintptr_t src, uint64_t size, int commit);
+extern "C" int runtime_memory_read_unique_backing(uintptr_t address, void* scratch, uint64_t size);
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
 
 namespace Vulkan {
@@ -280,6 +283,38 @@ static bool ExecuteStreamCopyHLE(const Shader::Info& info, const AmdGpu::Compute
         buffer_cache.IsRegionGpuModified(dst.base_address, size) ||
         texture_cache.HasGpuModifiedImage(src.base_address, size) ||
         texture_cache.HasGpuModifiedImage(dst.base_address, size)) {
+        static const bool copy_disjoint_source = [] {
+            const char* value = std::getenv("GOW3_COPY_DISJOINT_SOURCE");
+            return value && std::strcmp(value, "1") == 0;
+        }();
+        if ((copy_disjoint_source || KzsfLevelProfile::guarded_copy_section.load(std::memory_order_relaxed)) &&
+            (size <= 4_MB || KzsfLevelProfile::direct_copy_section.load(std::memory_order_relaxed)) &&
+            buffer_cache.IsRegionGpuModified(src.base_address, size)) {
+            rasterizer.DrainDrawPipe();
+            if (rasterizer.IsMapped(src.base_address, size) &&
+                rasterizer.IsMapped(dst.base_address, size) &&
+                !buffer_cache.HasRecordedGpuWrite(src.base_address, size) &&
+                !buffer_cache.HasRecordedGpuWrite(dst.base_address, size) &&
+                !buffer_cache.IsRegionGpuModified(dst.base_address, size) &&
+                !texture_cache.HasGpuModifiedImage(src.base_address, size) &&
+                !texture_cache.HasGpuModifiedImage(dst.base_address, size)) {
+                if (size > 4_MB) {
+                    if (runtime_memory_move_unique_backing(dst.base_address, src.base_address, size, 0) &&
+                        rasterizer.InvalidateMemory(dst.base_address, size) &&
+                        runtime_memory_move_unique_backing(dst.base_address, src.base_address, size, 1)) {
+                        return true;
+                    }
+                } else {
+                    thread_local std::vector<u8> snapshot;
+                    snapshot.resize(size);
+                    if (runtime_memory_read_unique_backing(src.base_address, snapshot.data(), size) &&
+                        rasterizer.InvalidateMemory(dst.base_address, size)) {
+                        std::memcpy(reinterpret_cast<void*>(dst.base_address), snapshot.data(), size);
+                        return true;
+                    }
+                }
+            }
+        }
         static std::atomic<int> logged{0};
         if (logged.fetch_add(1) < 10) {
             std::printf("GPU: stream copy %#llx -> %#llx (%llu KiB) runs on the GPU: GPU-written "

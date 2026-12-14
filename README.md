@@ -1,3 +1,51 @@
+# Killzone Shadow Fall · Steam Deck OLED
+
+![Steam Deck OLED](docs/images/deck-cover.png)
+
+Неофициальная сборка для SteamOS на базе [порта lesca-191204](https://github.com/lesca-191204/killzone-shadowfall-pc). **Предварительный релиз** для одиночной кампании. Игровые файлы в комплект не входят. Проверяли CUSA00190 версии 01.81. В тяжёлых сценах возможны просадки ниже 30 FPS.
+
+## Установка на Steam Deck без ПК
+
+1. Удерживайте питание → **Перейти в режим рабочего стола**. Откройте эту страницу в браузере Deck. Экранная клавиатура открывается через Steam + X.
+2. Скачайте [Install-Killzone.sh](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Killzone.sh). В Dolphin откройте «Загрузки», нажмите правой кнопкой на файл → Свойства → Права доступа → разрешите выполнение. Откройте файл и выберите «Выполнить в Konsole». Если браузер показывает текст, сохраните ссылку как файл.
+3. Установщик скачает около 180 МиБ, сверит SHA-256, откроет папку установки и лаунчер. Пароль администратора не нужен. Если уже есть распакованная игра, нажмите **Browse** и укажите папку, где рядом лежат `eboot.bin` и `sce_sys/param.sfo`. Папку можно оставить на microSD. Для отдельного обновления укажите вторую папку версии 01.81 того же региона.
+4. После проверки игры нажмите **Play**, затем выйдите из игры. В Dolphin откройте **Домашняя папка → Applications → Killzone**, нажмите правой кнопкой на **Killzone.AppImage** → **Добавить в Steam**.
+5. В библиотеке Steam откройте свойства ярлыка. В поле «Параметры запуска» впишите `--play` для пропуска лаунчера. Оставьте принудительный Proton выключенным. Вернитесь в Gaming Mode и откройте игру в разделе сторонних игр.
+
+### Если у вас только .pkg
+
+Сам лаунчер читает распакованные файлы. Для совместимого собственного пакета скачайте [PKGUnbox для Linux x86_64](https://github.com/dievo/PKGUnbox/releases) в формате AppImage. В Dolphin разрешите выполнение и откройте его двойным щелчком. Выберите базовый .pkg и пустую папку назначения, например `~/Games/Killzone`. Дождитесь распаковки. Обновление 01.81 можно извлечь отдельно. Оставьте место одновременно для пакетов и распакованных данных. Вернитесь к шагу 3 и выберите папку внутри результата, содержащую eboot.bin. Один пакет обновления не заменяет базовую игру. Если пакет зашифрован и не извлекается, потребуется собственная распакованная копия с доступным исполняемым файлом.
+
+### Обновление и восстановление
+
+Повторный запуск установщика этой версии проверит файл и откроет лаунчер. При замене прежняя сборка сохраняется как Killzone.AppImage.previous. Сохраните тот же ярлык Steam для раскладки. Настройки и сохранения лежат в `~/.local/share/kzsf` при стандартном запуске (Ctrl+H показывает скрытые папки). Для повторного выбора папки запустите AppImage из Dolphin. [Скачать AppImage вручную](../../releases/tag/deck-preview-1) можно и без скрипта. Разрешите выполнение и следуйте шагам 3–5.
+
+### Настройки Deck
+
+Начните с 1280×720, LOD 50% и штатного ограничения 30 FPS. В «Настройки → Экран» доступны 960×540, 1280×720 и 1280×800, масштабирование Выкл. / FSR 1 / FSR 3.1 и дальность LOD. На OLED в Gaming Mode доступен HDR10 с преобразованием SDR в PQ. Для OWL назначьте лепесткам сочетания Steam Input по схеме ниже. Установщик не меняет раскладку Steam.
+
+### Что изменилось на практике
+
+В третьей контрольной точке главы 6 первый пролёт прежде вызывал серию рывков. Добавление 452 рецептов во встроенный каталог позволило подготовить эти pipeline до начала прохождения. В двух холодных запусках с прежним каталогом 25 и 24 кадра заняли более 50 мс. С новым каталогом — по одному. p99 снизился с 52–56 до 33,5 мс. Цена в первой паре — 2,3 секунды дополнительного прогрева. Измерение относится к 70-секундному маршруту по этой точке. [Все шесть измерений](docs/deck/escape-catalog-results.json)
+
+### Управление OWL
+
+![Схема лепестков Steam Deck и реконструкция колеса режимов OWL](docs/images/deck-owl.png)
+
+В раскладке Steam Input верхний левый лепесток **L4** выбирает верхний сектор, **L5** — нижний, **R4** — левый, **R5** — правый. Каждое нажатие посылает View вместе с соответствующим направлением крестовины. Колесо на иллюстрации стилизовано.
+
+![Интерфейс OWL в игре, глава 4](docs/images/owl-game.png)
+
+[Открыть локальную презентацию](docs/deck/overview.html)
+
+### Как устроен порт
+
+Игровой x86-64 код исполняется на процессоре Deck. Системные вызовы обслуживает слой совместимости, графические команды и шейдеры проходят через компоненты shadPS4 и Vulkan. История Linux-сборки, ограничения замеров и направления дальнейшей оптимизации собраны в [техническом справочнике](docs/deck/ENGINE.md).
+
+Ниже сохранена документация исходного проекта и его авторов.
+
+---
+
 > 🎮 **Interested in my work? Check out my portfolio → [lesca-191204.github.io](https://lesca-191204.github.io)**<br>
 > ¿Te interesa mi trabajo? Mirá mi portfolio.
 
@@ -7,7 +55,7 @@
 
 [![Join the Ports Discord](https://img.shields.io/badge/Discord-Join%20the%20Ports%20Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/UYFcV5rbDw)
 [![Support the project and future ports](https://img.shields.io/badge/PayPal-Support%20the%20project%20%26%20future%20ports-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/SantiagoLescano577)
-[![Latest release](https://img.shields.io/github/v/release/lesca-191204/killzone-shadowfall-pc?label=Download&color=2ea44f)](../../releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/lesca-191204/killzone-shadowfall-pc?label=Download&color=2ea44f)](https://github.com/lesca-191204/killzone-shadowfall-pc/releases/latest)
 
 > 🆕 **New ports in development / Nuevos ports en desarrollo**
 >
@@ -38,7 +86,7 @@ and it keeps improving with every report.
 
 ## 📥 Download and play
 
-1. Download the latest zip from **[Releases](../../releases/latest)** and unzip it anywhere
+1. Download the latest zip from **[Releases](https://github.com/lesca-191204/killzone-shadowfall-pc/releases/latest)** and unzip it anywhere
    (outside "Program Files").
 2. Open **Killzone Shadow Fall.exe**, choose your dump's folder (the one holding `eboot.bin`).
 3. Press **PLAY**. The launcher updates itself when a new version comes out, keeping your saves.
@@ -401,7 +449,7 @@ build the bridge first with Visual Studio 2022 and the [NVIDIA DLSS SDK](https:/
 
 [![Unite al Discord de los Ports](https://img.shields.io/badge/Discord-Unite%20al%20Discord%20de%20los%20Ports-5865F2?logo=discord&logoColor=white)](https://discord.gg/UYFcV5rbDw)
 [![Apoyá el proyecto y futuros ports](https://img.shields.io/badge/PayPal-Apoy%C3%A1%20el%20proyecto%20y%20futuros%20ports-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/SantiagoLescano577)
-[![Última versión](https://img.shields.io/github/v/release/lesca-191204/killzone-shadowfall-pc?label=Descargar&color=2ea44f)](../../releases/latest)
+[![Última versión](https://img.shields.io/github/v/release/lesca-191204/killzone-shadowfall-pc?label=Descargar&color=2ea44f)](https://github.com/lesca-191204/killzone-shadowfall-pc/releases/latest)
 
 > 💬 **¡Tenemos Discord!** El servidor de la comunidad es el lugar para **reportar problemas**,
 > contarnos **qué te gustaría que agreguemos** y **enterarte antes que nadie de los nuevos ports**
@@ -427,7 +475,7 @@ campaña completa, y mejora con cada reporte.
 
 ## 📥 Descargar y jugar
 
-1. Bajá el zip de la última versión en **[Releases](../../releases/latest)** y descomprimilo donde
+1. Bajá el zip de la última versión en **[Releases](https://github.com/lesca-191204/killzone-shadowfall-pc/releases/latest)** y descomprimilo donde
    quieras (fuera de "Archivos de programa").
 2. Abrí **Killzone Shadow Fall.exe** y elegí la carpeta de tu dump (la que tiene `eboot.bin`).
 3. Dale a **JUGAR**. El launcher se actualiza solo cuando sale una versión nueva, conservando tus

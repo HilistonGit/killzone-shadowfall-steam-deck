@@ -55,6 +55,14 @@ struct Program {
     Shader::Info info;
     ModuleList modules{};
     size_t last_used = 0; ///< gow3: permutation of the previous lookup, compared first
+    // Fragment specialization depends on runtime/bindings and resource descriptor
+    // properties, not a constant buffer's address or length (except zero/valid).
+    // Owned exclusively by the GPU command thread; workers do not consult it.
+    bool input_memo_valid = false;
+    Shader::RuntimeInfo input_memo_runtime{};
+    Shader::Backend::Bindings input_memo_start{};
+    std::vector<u32> input_memo_resources;
+    size_t input_memo_permutation = 0;
     /// gow3: `info` as translated, for draw-preparation workers (they must not read `info`,
     /// whose user data the GPU thread rewrites every draw). Guarded by programs_mutex.
     std::unique_ptr<Shader::Info> info_template;
@@ -67,6 +75,7 @@ struct Program {
         : info{stage, l_stage, params} {}
 
     void AddPermut(vk::ShaderModule module, Shader::StageSpecialization&& spec) {
+        input_memo_valid = false;
         modules.emplace_back(module, std::move(spec));
     }
 
@@ -75,6 +84,7 @@ struct Program {
 
     void InsertPermut(vk::ShaderModule module, Shader::StageSpecialization&& spec,
                       size_t perm_idx) {
+        input_memo_valid = false;
         modules.resize(std::max(modules.size(), perm_idx + 1)); // <-- beware of realloc
         modules[perm_idx] = {module, std::move(spec)};
     }
@@ -143,6 +153,9 @@ public:
     /// the results a few at a time (PumpWarmUp). False when it cannot (zip archive store).
     bool StartBackgroundWarmUp();
     void StartOnDemand();
+    /// Startup-only: persist prepared pipelines before the standalone process exits.
+    bool FinishOfflinePreparation();
+    u32 warmup_expected = 0, warmup_ready = 0;
     void Sync();
     void ReportCompilerStats();
 

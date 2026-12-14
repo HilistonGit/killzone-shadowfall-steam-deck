@@ -1,2 +1,7 @@
 # git apply needs the patches byte-exact with the LF sources they change, on any core.autocrlf.
 *.patch text eol=lf
+
+# Shell entry points must also work in Linux/WSL after a Windows checkout.
+*.sh text eol=lf
+packaging/linux/AppRun text eol=lf
+*.desktop text eol=lf

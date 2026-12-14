@@ -1,3 +1,4 @@
+#include "video_core/amdgpu/occlusion_predicate.h"
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -775,6 +776,22 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 // They may write guest memory: not before fences deferred earlier.
                 rasterizer->WaitDeferredSignals();
             }
+            if (rasterizer && rasterizer->OcclusionEnabled() && occlusion_predicate_active &&
+                !occlusion_predicate_pass && header->type3.predicate == PM4Predicate::PredEnable) {
+                const bool direct = opcode == PM4ItOpcode::DrawIndex2 ||
+                    opcode == PM4ItOpcode::DrawIndexOffset2 || opcode == PM4ItOpcode::DrawIndexAuto;
+                const bool indirect = opcode == PM4ItOpcode::DrawIndirect ||
+                    opcode == PM4ItOpcode::DrawIndirectMulti || opcode == PM4ItOpcode::DrawIndexIndirect ||
+                    opcode == PM4ItOpcode::DrawIndexIndirectMulti;
+                if (direct || indirect) {
+                    if (direct && draw_prep) (void)draw_prep->NextDraw();
+                    ++occlusion_skipped;
+                    if (occlusion_skipped == 1 || occlusion_skipped % 10000 == 0)
+                        std::printf("Occlusion: skipped %llu predicated draws\n", (unsigned long long)occlusion_skipped);
+                    dcb = NextPacket(dcb, count + 1);
+                    continue;
+                }
+            }
             switch (opcode) {
             case PM4ItOpcode::Nop: {
                 const auto* nop = reinterpret_cast<const PM4CmdNop*>(header);
@@ -922,6 +939,33 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 break; // registers: ApplyGraphicsRegisterPacket
             }
             case PM4ItOpcode::SetPredication: {
+                if (rasterizer && rasterizer->OcclusionEnabled()) {
+                    const u32* words = reinterpret_cast<const u32*>(header);
+                    ASSERT_MSG(count == 2, "Unexpected SET_PREDICATION size");
+                    const u32 control = words[2];
+                    const u32 operation = (control >> 16) & 7;
+                    static u64 predicate_logs = 0;
+                    if (predicate_logs++ < 12) std::printf("Occlusion: predicate control 0x%08x\n", control);
+                    if (operation == 0) {
+                        occlusion_predicate_active = false;
+                        occlusion_predicate_pass = true;
+                    } else if (operation == 1) {
+                        rasterizer->DrainDrawPipe();
+                        rasterizer->WaitDeferredSignals();
+                        const u64 address = u64(words[1]) | (u64(control & 0xff) << 32);
+                        const auto* counters = reinterpret_cast<const u64*>(address);
+                        const bool pass = !address || OcclusionPass(
+                            {counters, num_counter_pairs * 2}, bool(control & (1u << 8)));
+                        occlusion_predicate_pass = ContinueOcclusion(occlusion_predicate_pass,
+                            pass, occlusion_predicate_active, bool(control & (1u << 31)));
+                        occlusion_predicate_active = true;
+                    } else {
+                        // Unsupported primitive-count predicates fail open.
+                        occlusion_predicate_active = false;
+                        occlusion_predicate_pass = true;
+                    }
+                    break;
+                }
                 // gow3: once; God of War III sets it around most draws (~1000 lines a frame).
                 static std::once_flag predication_logged;
                 std::call_once(predication_logged,
@@ -1133,7 +1177,13 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 if (event->event_type.Value() == EventType::SoVgtStreamoutFlush) {
                     // registers: ApplyGraphicsRegisterPacket
                 } else if (event->event_index.Value() == EventIndex::ZpassDone) {
-                    if (event->event_type.Value() == EventType::PixelPipeStatDump) {
+                    if (event->event_type.Value() == EventType::PixelPipeStatDump ||
+                        (event->event_type.Value() == EventType::ZpassDone &&
+                         rasterizer && rasterizer->OcclusionEnabled())) {
+                        if (rasterizer && rasterizer->OcclusionEnabled()) {
+                            rasterizer->WriteOcclusionSnapshot(event->Address<u64*>(), num_counter_pairs);
+                            break;
+                        }
                         static constexpr u64 OcclusionCounterValidMask = 0x8000000000000000ULL;
                         static constexpr u64 OcclusionCounterStep = 0x2FFFFFFULL;
                         u64* results = event->Address<u64*>();

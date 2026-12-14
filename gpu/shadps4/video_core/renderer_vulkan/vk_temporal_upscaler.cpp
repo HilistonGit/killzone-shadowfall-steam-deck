@@ -15,6 +15,7 @@
 #include <vk_mem_alloc.h>
 
 #include "gow3_settings.h"
+#include "gow3_overlay.h"
 #include "gow3_toggles.h"
 #include "ffx_vk_portable.h"
 #include "video_core/host_shaders/upscale_merge_comp.h"
@@ -295,6 +296,58 @@ bool TemporalUpscaler::OnFrameStart() {
             std::fclose(f);
         }
     }
+    // The native Screen menu journals the choice atomically. Keep it for the
+    // next launch as well, where the guest render-size patch can be reapplied.
+    static const std::string menu_resolution = [] {
+        const char* folder = std::getenv("KZSF_MENU_DIR");
+        return folder && *folder ? std::string(folder) + "/resolution" : std::string{};
+    }();
+    static const std::string menu_upscaler = menu_resolution.empty()
+        ? std::string{} : menu_resolution.substr(0, menu_resolution.rfind('/') + 1) + "upscaler";
+    if (!menu_resolution.empty() && ++menu_resolution_frames % 16 == 0) {
+        const auto menu_folder = menu_resolution.substr(0, menu_resolution.rfind('/') + 1);
+        if (FILE* file = std::fopen((menu_folder + "lod").c_str(), "r")) {
+            int lod = 0;
+            if (std::fscanf(file, "%d", &lod) == 1 && lod >= 50 && lod <= 100 && lod % 10 == 0) {
+                Gow3Settings::Get().lod_distance.store(lod);
+            }
+            std::fclose(file);
+        }
+        if (std::remove((menu_folder + "quit").c_str()) == 0) {
+            Gow3Overlay::RequestExit();
+        }
+        if (FILE* file = std::fopen(menu_upscaler.c_str(), "r")) {
+            char mode[8]{};
+            if (std::fscanf(file, "%7s", mode) == 1) {
+                const bool spatial = std::strcmp(mode, "fsr1") == 0;
+                const bool temporal = std::strcmp(mode, "fsr3") == 0;
+                if (spatial || temporal || std::strcmp(mode, "off") == 0) {
+                    auto& settings = Gow3Settings::Get();
+                    settings.fsr1.store(spatial);
+                    settings.jitter.store(temporal);
+                    settings.upscaler.store(temporal ? Gow3Settings::UpscalerFsr3
+                                                     : Gow3Settings::UpscalerOff);
+                }
+            }
+            std::fclose(file);
+        }
+        if (FILE* file = std::fopen(menu_resolution.c_str(), "r")) {
+            char mode[8]{};
+            if (std::fscanf(file, "%7s", mode) == 1) {
+                namespace Settings = Gow3Settings;
+                const int selected = std::strcmp(mode, "540p") == 0 ? Settings::DeckOutput540p
+                                   : std::strcmp(mode, "720p") == 0 ? Settings::DeckOutput720p
+                                   : std::strcmp(mode, "800p") == 0 ? Settings::DeckOutput800p : -1;
+                if (selected >= 0) {
+                    auto& settings = Settings::Get();
+                    settings.output_res.store(selected);
+                    settings.deck_scene_res.store(selected);
+                }
+            }
+            std::fclose(file);
+        }
+    }
+    Gow3Overlay::UpdateSceneResolution();
     const auto& settings = Gow3Settings::Get();
     // The guest's startup resolution patch remains in effect until restart. Keep the FSR
     // model at the applied preset while the menu saves the requested one for run.sh.
@@ -304,7 +357,8 @@ bool TemporalUpscaler::OnFrameStart() {
     const bool jitter_on = active && settings.jitter && !Gow3Toggle::Disabled(1u << 25);
     const int upscaler = settings.upscaler.load();
     const int output = settings.output_res.load();
-    const bool output_changed = !scaled_session && applied_output != output;
+    const bool output_changed =
+        (!scaled_session || settings.deck_scene_res.load() >= 0) && applied_output != output;
     if (output_changed) {
         target_width = Gow3Settings::OutputWidths[output];
         target_height = Gow3Settings::OutputHeights[output];

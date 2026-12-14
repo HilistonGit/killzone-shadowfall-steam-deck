@@ -1,14 +1,18 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "gow3_streaming_diag.h"
 #include "gow3_toggles.h"
+#include "gow3_staging_reserve.h"
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 
 #include "common/alignment.h"
 #include "common/assert.h"
+#include "common/debug.h"
 #include "common/types.h"
 #include "core/devtools/widget/gpu_memory.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -23,10 +27,9 @@ namespace {
 
 // gow3: staging memory is populated (allocated and cleared) by the kernel on first CPU access,
 // ~2 ms per 16 MiB block. Streaming bursts a few seconds apart re-created the blocks trimmed
-// in between and copies into them ran at 0.3 GB/s (stutter). Blocks now live 30 s idle, the
+// in between and copies into them ran at 0.3 GB/s (stutter). Blocks live 3000 ticks idle by default; the
 // upload ring keeps GOW3_STAGING_KEEP_MB (512) and is populated at startup.
 constexpr u64 RING_IDLE_FRAMES = 3000;
-constexpr u64 LARGE_IDLE_FRAMES = 3000;
 constexpr u64 PREWARM_BLOCKS = 8;
 constexpr u64 LARGE_MIN_GRANULARITY = 64_KB;
 constexpr u64 BLOCK_SIZE = 16_MB;
@@ -35,6 +38,14 @@ constexpr u64 BLOCK_SIZE = 16_MB;
 // the ring rotation kept them all recently used. That ring is now first-fit (the tail goes idle)
 // and keeps GOW3_STAGING_DEVICE_KEEP_MB (64) beyond 5 s idle; large device buffers also go at 5 s.
 constexpr u64 DEVICE_IDLE_FRAMES = 300;
+
+bool TraceStagingMisses() {
+    static const bool enabled = [] {
+        const char* value = std::getenv("GOW3_TRACE_STAGING_MISSES");
+        return value && std::strcmp(value, "1") == 0;
+    }();
+    return enabled;
+}
 
 u64 RoundAllocationSize(u64 size) {
     const u64 step = std::max(std::bit_floor(size) / 4, LARGE_MIN_GRANULARITY);
@@ -49,8 +60,57 @@ StagingBufferPool::StagingBufferPool(const Instance& instance_, Scheduler& sched
     keep_blocks = (env ? std::strtoull(env, nullptr, 10) : 512) * 1_MB / BLOCK_SIZE;
     const char* device_env = std::getenv("GOW3_STAGING_DEVICE_KEEP_MB");
     keep_device_blocks = (device_env ? std::strtoull(device_env, nullptr, 10) : 64) * 1_MB / BLOCK_SIZE;
+    // Opt-in unified reserve: host rings, device rings and dedicated size classes
+    // share a single <=512 MiB startup budget. Required live allocations may exceed
+    // it; they retain the existing GPU completion checks and idle reclamation.
+    if (const char* layout = std::getenv("GOW3_STAGING_RESERVE_LAYOUT")) {
+        const auto plan = Gow3Staging::ParseReserve(layout, 512);
+        if (plan.valid) {
+            unified_reserve = true;
+            keep_blocks = plan.ring_blocks[u32(MemoryType::HostUncached)];
+            keep_device_blocks = plan.ring_blocks[u32(MemoryType::DeviceLocal)];
+            for (u32 type = 0; type < NUM_TYPES; ++type) {
+                for (unsigned i = 0; i < plan.ring_blocks[type]; ++i) {
+                    auto& block = rings[type].blocks.emplace_back(Block{
+                        .buffer = std::make_unique<VideoCore::StreamBuffer>(
+                            instance, scheduler, MemoryType(type), BLOCK_SIZE),
+                        .last_used_frame = frame,
+                    });
+                    if (!block.buffer->mapped_data.empty()) {
+                        std::memset(block.buffer->mapped_data.data(), 0, block.buffer->mapped_data.size());
+                    }
+                }
+            }
+            for (const auto& entry : plan.dedicated) {
+                for (unsigned i = 0; i < entry.count; ++i) {
+                    auto& buffer = large_caches[entry.type].emplace_back(LargeBuffer{
+                        .buffer = std::make_unique<VideoCore::Buffer>(instance, 0,
+                            entry.mib * 1_MB, MemoryType(entry.type), "StagingBufferPool:Reserve"),
+                        .tick = 0, .last_used_frame = frame, .held = false, .reserved = true,
+                    });
+                    if (!buffer.buffer->mapped_data.empty()) {
+                        std::memset(buffer.buffer->mapped_data.data(), 0, buffer.buffer->mapped_data.size());
+                    }
+                }
+            }
+            std::printf("GPU: unified staging reserve %u MiB; layout %s (live demand may exceed reserve)\n",
+                        plan.total_mib, layout);
+            return;
+        }
+        std::fprintf(stderr, "GPU: invalid staging reserve layout; using legacy policy\n");
+    }
+    // Populate only the retained host reserve, before gameplay. GPU ownership and
+    // reuse rules remain unchanged; default preserves the prior 128 MiB behavior.
+    const char* prewarm_env = std::getenv("GOW3_STAGING_PREWARM_MB");
+    const u64 requested_blocks = prewarm_env
+        ? std::min<u64>(std::strtoull(prewarm_env, nullptr, 10), 512) * 1_MB / BLOCK_SIZE
+        : PREWARM_BLOCKS;
+    const u64 prewarm_blocks = std::min(requested_blocks, keep_blocks);
+    std::printf("GPU: host staging prewarm %llu MiB, retained reserve %llu MiB\n",
+                static_cast<unsigned long long>(prewarm_blocks * BLOCK_SIZE / 1_MB),
+                static_cast<unsigned long long>(keep_blocks * BLOCK_SIZE / 1_MB));
     Ring& ring = rings[u32(MemoryType::HostUncached)];
-    for (u64 i = 0; i < PREWARM_BLOCKS; ++i) {
+    for (u64 i = 0; i < prewarm_blocks; ++i) {
         auto& block = ring.blocks.emplace_back(Block{
             .buffer = std::make_unique<VideoCore::StreamBuffer>(
                 instance, scheduler, MemoryType::HostUncached, BLOCK_SIZE),
@@ -77,11 +137,24 @@ StagingBufferRef StagingBufferPool::RequestFromRing(Ring& ring, u64 size, u64 al
                                                     MemoryType type) {
     Block* best{};
     u64 best_offset{};
-    const size_t start = type == MemoryType::DeviceLocal ? 0 : ring.current;
+    // Compact host uploads too: rotating through surplus blocks renews every
+    // block's age and prevents TrimRing from releasing a streaming high-water mark.
+    // Reserve(false) still rejects GPU-owned ranges; no lifetime checks change.
+    static const bool compact_host = [] {
+        const char* v = std::getenv("GOW3_STAGING_HOST_COMPACT");
+        return v && v[0] == '1';
+    }();
+    const size_t start = (type == MemoryType::DeviceLocal ||
+                         (compact_host && type == MemoryType::HostUncached)) ? 0 : ring.current;
     for (size_t i = 0; i < ring.blocks.size(); ++i) {
         const size_t index = (start + i) % ring.blocks.size();
         Block* block = &ring.blocks[index];
+        const bool had_busy_prefix = block->buffer->HasRejectedWrap();
         if (const auto offset = block->buffer->Reserve(size, alignment, false)) {
+            if (had_busy_prefix && *offset != 0 && TraceStagingMisses()) {
+                ++ring.tail_reuses;
+                ring.tail_bytes += size;
+            }
             ring.current = index;
             best = block;
             best_offset = *offset;
@@ -90,6 +163,29 @@ StagingBufferRef StagingBufferPool::RequestFromRing(Ring& ring, u64 size, u64 al
     }
 
     if (!best) {
+        if (TraceStagingMisses()) {
+            const auto current = scheduler.CurrentTick();
+            const auto completed = scheduler.GetWorkSemaphore()->KnownGpuTick();
+            unsigned recording = 0, submitted = 0, retired = 0, unknown = 0;
+            for (const auto& block : ring.blocks) {
+                const auto tick = block.buffer->PendingRangeTick();
+                if (!tick) ++unknown;
+                else if (*tick == current) ++recording;
+                else if (*tick > completed) ++submitted;
+                else ++retired;
+            }
+            std::printf("Staging ring miss: frame=%llu type=%u request=%llu recording=%u "
+                        "submitted=%u retired=%u unknown=%u\n",
+                        (unsigned long long)frame, unsigned(type), (unsigned long long)size,
+                        recording, submitted, retired, unknown);
+        }
+        Gow3Stats::Timer allocation_timer{Gow3Stats::t_staging_alloc};
+        if (Gow3Stats::enabled) {
+            (type == MemoryType::DeviceLocal ? Gow3Stats::staging_new_device_bytes
+                                             : Gow3Stats::staging_new_host_bytes)
+                .fetch_add(BLOCK_SIZE, std::memory_order_relaxed);
+        }
+        ZoneScopedN("StagingRingAllocate");
         best = &ring.blocks.emplace_back(Block{
             .buffer =
                 std::make_unique<VideoCore::StreamBuffer>(instance, scheduler, type, BLOCK_SIZE),
@@ -118,10 +214,28 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
     auto& cache = large_caches[u32(type)];
     const u64 max_size = std::max(size + size / 4, RoundAllocationSize(size));
 
+    static const bool borrow_device_reserve = [] {
+        const char* value = std::getenv("GOW3_STAGING_BORROW_DEVICE_RESERVE");
+        return value && value[0] == '1' && value[1] == 0;
+    }();
+    static const bool borrow_host_reserve = [] {
+        const char* value = std::getenv("GOW3_STAGING_BORROW_HOST_RESERVE");
+        return value && value[0] == '1' && value[1] == 0;
+    }();
+    const bool borrow_reserve = (borrow_device_reserve && type == MemoryType::DeviceLocal) ||
+                                (borrow_host_reserve && type == MemoryType::HostUncached);
+    const auto fits = [&](const LargeBuffer& entry) {
+        const u64 bytes = entry.buffer->SizeBytes();
+        // Oversized borrowing is limited to preallocated, non-deferred buffers.
+        // The smallest free fit still wins and scheduler ticks still guard reuse.
+        const bool can_borrow = borrow_reserve && entry.reserved && !deferred;
+        return bytes >= size && (bytes <= max_size || can_borrow);
+    };
+
     LargeBuffer* best{};
     for (LargeBuffer& entry : cache) {
         const u64 entry_size = entry.buffer->SizeBytes();
-        if (entry.held || entry_size < size || entry_size > max_size ||
+        if (entry.held || !fits(entry) ||
             !scheduler.IsFree(entry.tick)) {
             continue;
         }
@@ -131,6 +245,34 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
     }
 
     if (!best) {
+        if (TraceStagingMisses()) {
+            const auto current = scheduler.CurrentTick();
+            const auto completed = scheduler.GetWorkSemaphore()->KnownGpuTick();
+            unsigned held = 0, recording = 0, submitted = 0, retired = 0, wrong_size = 0;
+            for (const auto& entry : cache) {
+                if (!fits(entry)) ++wrong_size;
+                else if (entry.held) ++held;
+                else if (entry.tick == current) ++recording;
+                else if (entry.tick > completed) ++submitted;
+                else ++retired;
+            }
+            std::printf("Staging dedicated miss: frame=%llu type=%u request=%llu held=%u "
+                        "recording=%u submitted=%u retired=%u wrong_size=%u\n",
+                        (unsigned long long)frame, unsigned(type), (unsigned long long)size,
+                        held, recording, submitted, retired, wrong_size);
+        }
+        if (StreamingDiag::Enabled()) {
+            static unsigned reports=0;
+            if (reports++<64) std::printf("Streaming large staging: type %u request %llu allocate %llu bytes deferred %u\n",
+                unsigned(type),(unsigned long long)size,(unsigned long long)RoundAllocationSize(size),unsigned(deferred));
+        }
+        Gow3Stats::Timer allocation_timer{Gow3Stats::t_staging_alloc};
+        if (Gow3Stats::enabled) {
+            (type == MemoryType::DeviceLocal ? Gow3Stats::staging_new_device_bytes
+                                             : Gow3Stats::staging_new_host_bytes)
+                .fetch_add(RoundAllocationSize(size), std::memory_order_relaxed);
+        }
+        ZoneScopedN("StagingDedicatedAllocate");
         best = &cache.emplace_back(LargeBuffer{
             .buffer = std::make_unique<VideoCore::Buffer>(instance, 0, RoundAllocationSize(size),
                                                           type, "StagingBufferPool:Dedicated"),
@@ -169,11 +311,28 @@ void StagingBufferPool::FreeDeferred(const StagingBufferRef& ref) {
 
 void StagingBufferPool::TickFrame() {
     ++frame;
+    static const u64 host_idle_frames = [] {
+        const char* v = std::getenv("GOW3_STAGING_HOST_IDLE_FRAMES");
+        return v ? std::clamp<u64>(std::strtoull(v, nullptr, 10), 1, 30000) : RING_IDLE_FRAMES;
+    }();
+    static const u64 device_ring_idle_frames = [] {
+        const char* v = std::getenv("GOW3_STAGING_DEVICE_RING_IDLE_FRAMES");
+        return v ? std::clamp<u64>(std::strtoull(v, nullptr, 10), 1, 30000) : DEVICE_IDLE_FRAMES;
+    }();
     for (size_t i = 0; i < NUM_TYPES; ++i) {
         const bool device = i == u32(MemoryType::DeviceLocal);
-        TrimRing(rings[i], device ? keep_device_blocks : keep_blocks,
-                 device ? DEVICE_IDLE_FRAMES : RING_IDLE_FRAMES);
-        TrimLarge(large_caches[i], device ? DEVICE_IDLE_FRAMES : LARGE_IDLE_FRAMES);
+        const u64 idle = i == u32(MemoryType::HostUncached) ? host_idle_frames : RING_IDLE_FRAMES;
+        const u64 keep = unified_reserve && i == u32(MemoryType::HostCached) ? 0 : keep_blocks;
+        if (rings[i].tail_reuses) {
+            std::printf("Staging tail reuse: frame=%llu type=%u requests=%llu bytes=%llu\n",
+                        (unsigned long long)frame, unsigned(i),
+                        (unsigned long long)rings[i].tail_reuses,
+                        (unsigned long long)rings[i].tail_bytes);
+            rings[i].tail_reuses = rings[i].tail_bytes = 0;
+        }
+        TrimRing(rings[i], device ? keep_device_blocks : keep,
+                 device ? device_ring_idle_frames : idle);
+        TrimLarge(large_caches[i], device ? DEVICE_IDLE_FRAMES : idle);
     }
     PublishStats();
 }
@@ -200,7 +359,7 @@ void StagingBufferPool::TrimRing(Ring& ring, u64 keep, u64 idle_frames) {
 
 void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_frames) {
     std::erase_if(cache, [this, idle_frames](const LargeBuffer& entry) {
-        return !entry.held && frame - entry.last_used_frame >= idle_frames &&
+        return !entry.reserved && !entry.held && frame - entry.last_used_frame >= idle_frames &&
                scheduler.IsFree(entry.tick);
     });
 }

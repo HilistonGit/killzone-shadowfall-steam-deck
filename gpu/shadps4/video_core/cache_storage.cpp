@@ -12,6 +12,7 @@
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 
 #include <miniz.h>
+#include <unordered_set>
 
 #include <algorithm>
 #include <atomic>
@@ -27,7 +28,7 @@
 namespace {
 
 std::mutex submit_mutex{};
-u32 num_requests{};
+std::atomic<u32> num_requests{};
 std::condition_variable_any request_cv{};
 std::queue<std::packaged_task<void()>> req_queue{};
 std::mutex m_request{};
@@ -45,7 +46,7 @@ void ProcessIO(const std::stop_token& stoken) {
     while (!stoken.stop_requested()) {
         {
             std::unique_lock lk{submit_mutex};
-            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests; });
+            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests.load(); });
         }
 
         if (stoken.stop_requested()) {
@@ -65,7 +66,7 @@ void ProcessIO(const std::stop_token& stoken) {
 
             if (request.valid()) {
                 request();
-                request.get_future().wait();
+                // packaged_task executes synchronously; its future may belong to Flush().
             }
 
             --num_requests;
@@ -125,11 +126,103 @@ void DataBase::Open() {
     opened = true;
 }
 
+// Catalogs contain device-independent recipes/SPIR-V, never another user's driver binaries.
+// Exact shader-profile and schema checks still apply: unsupported hardware is not called ready.
+bool DataBase::ImportCatalog(std::span<const u8> profile, u32 key_version, u32 shader_version) {
+    const char* directory = std::getenv("GOW3_SHADER_CATALOG_DIR");
+    if (!directory || !*directory || !opened || EmulatorSettings.IsPipelineCacheArchived()) return false;
+    try {
+        const std::filesystem::path root{directory};
+        const auto manifest_path = root / "catalog.index";
+        if (!std::filesystem::is_regular_file(manifest_path) || std::filesystem::file_size(manifest_path) > (32u << 20))
+            throw std::runtime_error("missing/oversized catalog manifest");
+        std::ifstream file{manifest_path};
+        std::string magic, serial, coverage;
+        u32 schema{}, stored_key{}, stored_shader{};
+        size_t pipeline_count{};
+        if (!(file >> magic >> schema >> serial >> stored_key >> stored_shader >> pipeline_count >> coverage) ||
+            magic != "KZSF_CATALOG" || schema != 1 || serial != Common::ElfInfo::Instance().GameSerial() ||
+            stored_key != key_version || stored_shader != shader_version || coverage != "partial-observed-recipes")
+            throw std::runtime_error("catalog game/schema mismatch");
+        const auto read = [](const std::filesystem::path& p) {
+            if (std::filesystem::is_symlink(p) || !std::filesystem::is_regular_file(p) ||
+                std::filesystem::file_size(p) > (16u << 20)) throw std::runtime_error("invalid catalog blob");
+            std::ifstream f{p, std::ios::binary};
+            return std::vector<u8>{std::istreambuf_iterator<char>{f}, {}};
+        };
+        const auto catalog_profile = read(root / "profile.bin");
+        if (catalog_profile.size() != profile.size() || !std::equal(profile.begin(), profile.end(), catalog_profile.begin()))
+            throw std::runtime_error("catalog shader profile unsupported on this device/settings");
+        if (std::filesystem::exists(cache_path / "profile.bin") && read(cache_path / "profile.bin") != catalog_profile)
+            throw std::runtime_error("local shader profile differs; refusing to merge generations");
+
+        // Validate the entire generation before publishing any blob. Never overwrite conflicting
+        // permutation indices: two independently recorded generations can reuse their names.
+        std::unordered_set<std::string> names;
+        std::vector<std::pair<std::filesystem::path, std::vector<u8>>> missing;
+        size_t total = 0, keys = 0;
+        std::string name;
+        size_t stored_bytes{};
+        u32 stored_crc{};
+        while (file >> name) {
+            if (!(file >> stored_bytes >> stored_crc) || names.size() >= 100000)
+                throw std::runtime_error("invalid catalog entry");
+            const std::filesystem::path leaf{name};
+            const auto ext = leaf.extension();
+            if (name.empty() || name.find_first_of("/\\:") != std::string::npos || name == "." || name == ".." ||
+                !names.insert(name).second || !(name == "profile.bin" || ext == ".key" || ext == ".meta" || ext == ".spv"))
+                throw std::runtime_error("invalid/duplicate catalog filename");
+            auto bytes = read(root / leaf);
+            total += bytes.size();
+            if (total > (512ull << 20) || bytes.size() != stored_bytes ||
+                mz_crc32(0, bytes.data(), bytes.size()) != stored_crc)
+                throw std::runtime_error("catalog integrity failure");
+            keys += ext == ".key";
+            const auto target = cache_path / leaf;
+            if (std::filesystem::exists(target)) {
+                if (read(target) != bytes) throw std::runtime_error("local permutation collision; catalog not merged");
+            } else missing.emplace_back(target, std::move(bytes));
+        }
+        if (!names.contains("profile.bin") || keys == 0 || keys != pipeline_count)
+            throw std::runtime_error("incomplete catalog");
+        for (const auto& [target, bytes] : missing) {
+            auto temporary = target; temporary += ".catalog-tmp";
+            { std::ofstream out{temporary, std::ios::binary | std::ios::trunc};
+              out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+              out.close(); if (!out) throw std::runtime_error("catalog write failed"); }
+            std::filesystem::rename(temporary, target);
+        }
+        std::printf("Shader catalog: accepted %zu pipeline recipes, imported %zu blobs; coverage=%s\n",
+                    keys, missing.size(), coverage.c_str());
+        return true;
+    } catch (const std::exception& e) {
+        std::printf("Shader catalog: NOT prepared (%s); using compatible local cache only\n", e.what());
+        return false;
+    }
+}
+
+void DataBase::Flush() {
+    if (!IsOpened()) return;
+    std::packaged_task<void()> fence{[] {}};
+    auto completed = fence.get_future();
+    {
+        std::scoped_lock lock{m_request};
+        req_queue.emplace(std::move(fence));
+    }
+    {
+        std::scoped_lock lock{submit_mutex};
+        ++num_requests;
+        request_cv.notify_one();
+    }
+    completed.get();
+}
+
 void DataBase::Close() {
     if (!IsOpened()) {
         return;
     }
 
+    Flush();
     io_worker.request_stop();
     io_worker.join();
 
@@ -414,3 +507,4 @@ void DataBase::FinishPreload() {
 }
 
 } // namespace Storage
+

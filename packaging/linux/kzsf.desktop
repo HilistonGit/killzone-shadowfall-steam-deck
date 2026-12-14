@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Killzone Shadow Fall
+Comment=Experimental Linux port (bring your own game dump)
+Exec=AppRun
+Icon=kzsf
+Categories=Game;
+Terminal=false
+StartupWMClass=kzsf

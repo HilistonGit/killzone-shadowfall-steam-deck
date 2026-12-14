@@ -1,0 +1,7 @@
+# The Destroyer checkpoint 1 canyon pauses
+
+The chapter 9 checkpoint 1 run in `campaign-deadline-resume-20261122-012750` selected the `pyrrhus_assault` canyon with the 720p, LOD 50% and guest 30 FPS profile. Its active-flight MangoHud intervals were 1508.84 ms at capture time 36.288 s, 2190.05 ms at 41.986 s, and 2386.36 ms at 49.636 s. Internal frame counters agree within 1 ms on duration. The nearest native counters show zero shader compiles in all three intervals and very little upload or measured GPU wait. All GPU activity samples inside the three intervals were 0%; there was no observed swap growth or process major-fault delta in the interior samples.
+
+During the interior of the 2386 ms pause, the game main, graphics command, draw recording and present threads gained no CPU ticks. The sound driver thread named brbDriver remained active at roughly its surrounding rate. This identifies a blocked or idle frame-production path, with no evidence yet for the primitive or owner that delayed it. An early 8 s Tracy window misses the pauses. The late replay records Tracy from 41 to 51 s, and a separate, same-build replay samples the main thread syscalls from 46.85 s. Use syscall stacks and Tracy together before attributing the delay to a specific subsystem. The screenshots show a path by a cliff; ordinary gameplay impact still needs independent confirmation.
+
+Full frame/counter alignment and GPU samples are in the run's `multi-second-pauses.json`. Follow-up plan is `environment/checkpoint-flights/campaign-deadline-full/ch09-cp01-late-wait-diagnosis.json`.

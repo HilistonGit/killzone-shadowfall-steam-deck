@@ -4,6 +4,8 @@
 #pragma once
 
 #include <mutex>
+#include <deque>
+#include <chrono>
 #include <vector>
 #include "common/types.h"
 #include "video_core/renderer_vulkan/vk_common.h"
@@ -16,6 +18,11 @@ namespace Vulkan {
 
 class Instance;
 class Scheduler;
+
+static constexpr vk::SurfaceFormatKHR SURFACE_FORMAT_HDR = {
+    .format = vk::Format::eA2B10G10R10UnormPack32,
+    .colorSpace = vk::ColorSpaceKHR::eHdr10St2084EXT,
+};
 
 class Swapchain {
 public:
@@ -33,7 +40,7 @@ public:
     bool AcquireNextImage();
 
     /// Presents the current image and move to the next one
-    bool Present();
+    bool Present(u64 frame_tick = 0, u64 display_address = 0);
 
     vk::SurfaceKHR GetSurface() const {
         return surface;
@@ -47,8 +54,10 @@ public:
         return image_index < images_view.size() ? images_view[image_index] : vk::ImageView{};
     }
 
+    /// The format of the swapchain images: HDR10 while the swapchain is in HDR (gow3: from the
+    /// start with HDR output).
     vk::SurfaceFormatKHR GetSurfaceFormat() const {
-        return surface_format;
+        return needs_hdr ? SURFACE_FORMAT_HDR : surface_format;
     }
 
     vk::SwapchainKHR GetHandle() const {
@@ -144,6 +153,9 @@ private:
     u32 image_count = 0;
     u32 image_index = 0;
     u32 frame_index = 0;
+    struct PendingPresent { u64 id; std::chrono::steady_clock::time_point submitted; u64 frame_tick; u64 display_address; u64 last_pending_us; };
+    std::deque<PendingPresent> pending_presents;
+    u64 next_present_id = 0;
     bool needs_recreation = true;
     bool needs_hdr = false;    // The game requested HDR swapchain
     bool supports_hdr = false; // SC supports HDR output

@@ -1,3 +1,4 @@
+#include "vk_compile_diag.h"
 // SPDX-FileCopyrightText: Copyright 2025-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -16,6 +17,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
+#elif defined(__linux__)
+#include <sys/resource.h>
 #endif
 #include "shader_recompiler/recompiler_toggles.h"
 #include "common/serdes.h"
@@ -271,20 +274,75 @@ void ReportPipelineBinaryCache() {
                 binary_load_ns.load() / 1e6 / std::max(u64{1}, hits + misses));
 }
 
+extern bool g_gow3_gpl_enabled;
+
+// Split shader compilation from the other stages and fast-link their executable.
+// The caller's per-worker VkPipelineCache retains reusable library compilation;
+// all shader code, layouts, render formats and dynamic-state declarations match
+// the monolithic path. No draw is dropped. Fast linking omits cross-library
+// optimization, so GPU throughput must be checked before enabling this path.
+static vk::ResultValue<vk::UniquePipeline> CreateLibraryGraphicsPipeline(
+    vk::Device device, vk::PipelineCache cache, const vk::GraphicsPipelineCreateInfo& info,
+    const GraphicsPipelineKey& key) {
+    CompileDiag diag{"pipeline", std::hash<GraphicsPipelineKey>{}(key)};
+    constexpr std::array parts = {
+        vk::GraphicsPipelineLibraryFlagBitsEXT::eVertexInputInterface,
+        vk::GraphicsPipelineLibraryFlagBitsEXT::ePreRasterizationShaders,
+        vk::GraphicsPipelineLibraryFlagBitsEXT::eFragmentShader,
+        vk::GraphicsPipelineLibraryFlagBitsEXT::eFragmentOutputInterface};
+    constexpr std::array names = {"gpl_vertex_input", "gpl_pre_raster", "gpl_fragment", "gpl_output"};
+    std::array<vk::UniquePipeline, 4> owners;
+    std::array<vk::Pipeline, 4> handles;
+    for (size_t i = 0; i < parts.size(); ++i) {
+        std::vector<vk::PipelineShaderStageCreateInfo> stages;
+        for (u32 n = 0; n < info.stageCount; ++n) {
+            const auto& stage = info.pStages[n];
+            if ((i == 1 && stage.stage != vk::ShaderStageFlagBits::eFragment) ||
+                (i == 2 && stage.stage == vk::ShaderStageFlagBits::eFragment)) stages.push_back(stage);
+        }
+        vk::GraphicsPipelineLibraryCreateInfoEXT part{.pNext = info.pNext, .flags = parts[i]};
+        auto ci = info;
+        ci.pNext = &part;
+        ci.flags |= vk::PipelineCreateFlagBits::eLibraryKHR;
+        ci.stageCount = u32(stages.size());
+        ci.pStages = stages.data();
+        auto result = device.createGraphicsPipelineUnique(cache, ci);
+        diag.Mark(names[i]);
+        if (result.result != vk::Result::eSuccess) return result;
+        owners[i] = std::move(result.value);
+        handles[i] = *owners[i];
+    }
+    const vk::PipelineLibraryCreateInfoKHR libraries{
+        .libraryCount = u32(handles.size()), .pLibraries = handles.data()};
+    const vk::GraphicsPipelineCreateInfo linked{
+        .pNext = &libraries, .flags = info.flags, .layout = info.layout};
+    auto result = device.createGraphicsPipelineUnique(cache, linked);
+    diag.Mark("gpl_link");
+    return result;
+}
+
 vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
     vk::Device device, vk::PipelineCache cache, const vk::GraphicsPipelineCreateInfo& info,
     const GraphicsPipelineKey& key, const vk::PipelineBinaryKeyKHR& global_key,
-    const std::filesystem::path& directory) {
+    const std::filesystem::path& directory, bool preloading) {
+    CompileDiag diag{"pipeline", std::hash<GraphicsPipelineKey>{}(key)};
+    const auto log_lookup = [&](const char* stage, u64 ns) {
+        if (CompileDiag::Enabled() && ns >= 1000000) {
+            CompileDiag::Log("pipeline_lookup", diag.key, stage, ns / 1e6, CompileDiag::Clock::now());
+        }
+    };
     using namespace PipelineBinaryCache;
     const auto& dispatch = VULKAN_HPP_DEFAULT_DISPATCHER;
     const bool enabled = global_key.keySize && EmulatorSettings.IsPipelineCacheEnabled();
     const auto create = [&](vk::PipelineCache used_cache, const auto& used_info, bool restored) {
         const auto started = std::chrono::steady_clock::now();
+        diag.Mark("lookup_prepare");
         auto result = device.createGraphicsPipelineUnique(used_cache, used_info);
         for (u32 attempt = 1;
              RetryPipelineCreation(result.result, attempt, "graphics", "(cached)"); ++attempt) {
             result = device.createGraphicsPipelineUnique(used_cache, used_info);
         }
+        diag.Mark(restored ? "driver_restore" : "driver_compile");
         const auto ns = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 std::chrono::steady_clock::now() - started)
                                 .count());
@@ -319,7 +377,9 @@ vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
     vk::PipelineBinaryKeyKHR pipeline_key;
     const auto key_started = std::chrono::steady_clock::now();
     const auto key_result = device.getPipelineKeyKHR(&key_info, &pipeline_key);
-    binary_key_ns += ElapsedNs(key_started);
+    const auto key_ns = ElapsedNs(key_started);
+    binary_key_ns += key_ns;
+    log_lookup("driver_key", key_ns);
     if (key_result != vk::Result::eSuccess ||
         !ValidKey(global) || !ValidKey(BinaryKey(pipeline_key))) {
         ++binary_errors;
@@ -342,7 +402,7 @@ vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
         }
         handles.clear();
     };
-    SCOPE_EXIT { destroy(); };
+    SCOPE_EXIT { destroy(); diag.Mark("binary_extract_save_cleanup"); };
     try {
         const auto load_started = std::chrono::steady_clock::now();
         auto binaries = Load(file, global, pipeline_id, 0);
@@ -352,7 +412,9 @@ vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
                 Save(file, Encode(global, pipeline_id, 0, *binaries));
             }
         }
-        binary_load_ns += ElapsedNs(load_started);
+        const auto load_ns = ElapsedNs(load_started);
+        binary_load_ns += load_ns;
+        log_lookup("disk_decode_migrate", load_ns);
         if (binaries) {
             std::vector<VkPipelineBinaryKeyKHR> keys(binaries->size());
             std::vector<VkPipelineBinaryDataKHR> data(binaries->size());
@@ -374,7 +436,9 @@ vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
             const auto handles_started = std::chrono::steady_clock::now();
             const auto handles_result =
                 dispatch.vkCreatePipelineBinariesKHR(device, &binary_info, nullptr, &output);
-            binary_handles_ns += ElapsedNs(handles_started);
+            const auto handles_ns = ElapsedNs(handles_started);
+            binary_handles_ns += handles_ns;
+            log_lookup("binary_handles", handles_ns);
             if (handles_result == VK_SUCCESS) {
                 VkPipelineBinaryInfoKHR restored{VK_STRUCTURE_TYPE_PIPELINE_BINARY_INFO_KHR};
                 restored.pNext = &flags;
@@ -399,6 +463,37 @@ vk::ResultValue<vk::UniquePipeline> CreateCachedGraphicsPipeline(
         destroy();
     }
     ++binary_misses;
+    // Known pipelines are built during loading with the original optimized
+    // monolithic path and saved as binaries. Fast linking is only for new
+    // runtime variants, where a synchronous compile would stall gameplay.
+    if (g_gow3_gpl_enabled && !preloading) {
+        diag.Mark("lookup_prepare");
+        const auto started = std::chrono::steady_clock::now();
+        auto result = CreateLibraryGraphicsPipeline(device, cache, info, key);
+        const auto ns = ElapsedNs(started);
+        diag.Mark("driver_gpl");
+        extern std::atomic<u64> g_gow3_pipeline_driver_ns;
+        g_gow3_pipeline_driver_ns += ns;
+        binary_compile_ns += ns;
+        ++binary_compile_calls;
+        if (result.result == vk::Result::eSuccess) {
+            extern std::atomic<u64> g_gow3_driver_pipelines_created;
+            g_gow3_driver_pipelines_created.fetch_add(1, std::memory_order_relaxed);
+            return result;
+        }
+        LOG_WARNING(Render_Vulkan, "GPL creation failed ({}), using monolithic pipeline", vk::to_string(result.result));
+    }
+    // Keep existing binary hits, but allow new variants to reuse the driver's
+    // pipeline cache. CAPTURE_DATA forbids a VkPipelineCache (VUID 09617), so
+    // this path deliberately leaves persistence to the existing driver saver.
+    // Opt-in until cold-cache A/B establishes a benefit on the target driver.
+    static const bool cache_misses = [] {
+        const char* v = std::getenv("GOW3_PIPELINE_MISS_DRIVER_CACHE");
+        return v && *v == '1';
+    }();
+    if (cache_misses) {
+        return create(cache, info, false);
+    }
     flags.flags = vk::PipelineCreateFlags2{static_cast<VkPipelineCreateFlags>(info.flags)} |
                   vk::PipelineCreateFlagBits2::eCaptureDataKHR;
     auto result = create(nullptr, captured_info, false);
@@ -531,7 +626,9 @@ struct PipelineCache::WarmupPool {
             return 0;
         }
         const u32 cores = std::max(1u, std::thread::hardware_concurrency());
-        return std::clamp(cores > 2 ? cores - 2 : 1u, 1u, 6u);
+        const u32 available = std::clamp(cores > 2 ? cores - 2 : 1u, 1u, 6u);
+        const char* limit = std::getenv("GOW3_WARMUP_THREADS");
+        return limit ? std::clamp(u32(std::clamp(std::atoi(limit), 1, 6)), 1u, available) : available;
     }
 
     std::atomic<u32> built{0};
@@ -902,6 +999,9 @@ bool PipelineCache::CheckCacheProfile() {
     }
 
     Storage::DataBase::Instance().Open();
+    Storage::DataBase::Instance().ImportCatalog(
+        {reinterpret_cast<const u8*>(&profile), sizeof(profile)},
+        Serialization::PipelineKeyVersion, CurrentShaderBinaryVersion());
 
     // Check if cache is compatible
     std::vector<u8> profile_data{};
@@ -981,6 +1081,7 @@ void PipelineCache::WarmUp(const std::function<void(u32, u32, const char*)>& pro
         Storage::DataBase::Instance().StopPrefetch();
     };
 
+    warmup_expected = warmup_ready = 0;
     u32 num_pipelines{};
     u32 num_total_pipelines{};
     const u32 expected =
@@ -1084,13 +1185,26 @@ void PipelineCache::WarmUp(const std::function<void(u32, u32, const char*)>& pro
     }
     // gow3: peak memory of the whole process (runtime and driver included), to judge whether
     // GOW3_PRECOMPILE fits on smaller PCs.
+    double peak_memory_mib = 0.0;
+#ifdef _WIN32
     PROCESS_MEMORY_COUNTERS memory{.cb = sizeof(memory)};
-    K32GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory))) {
+        peak_memory_mib = memory.PeakWorkingSetSize / 1048576.0;
+    }
+#elif defined(__linux__)
+    rusage memory{};
+    if (getrusage(RUSAGE_SELF, &memory) == 0) {
+        // Linux reports the peak resident set in KiB, rather than Windows' bytes.
+        peak_memory_mib = memory.ru_maxrss / 1024.0;
+    }
+#endif
     std::printf("Pipeline warm-up: %u of %u pipelines in %.2f s (%u threads), peak process memory "
                 "%.0f MiB\n",
                 num_pipelines, num_total_pipelines,
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(),
-                warmup_threads, memory.PeakWorkingSetSize / 1048576.0);
+                warmup_threads, peak_memory_mib);
+    warmup_expected = num_total_pipelines;
+    warmup_ready = num_pipelines;
     LOG_INFO(Render, "Preloaded {} pipelines", num_pipelines);
     ReportPipelineBinaryCache();
     if (num_total_pipelines > num_pipelines) {

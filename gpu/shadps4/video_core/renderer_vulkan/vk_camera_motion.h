@@ -43,7 +43,7 @@ public:
     }
 
     [[nodiscard]] bool Enabled() const noexcept {
-        return debug_overlay || for_upscaler;
+        return debug_overlay || for_upscaler || for_benchmark;
     }
 
     /// Both cameras and the scene depth of the current frame are known.
@@ -95,7 +95,7 @@ public:
 
     /// The pass copying the finished frame (`frame`, the last target drawn) to the display: the
     /// frame's depth and camera are complete. Records the debug overlay, starts a new frame.
-    void OnDisplayPass(VideoCore::ImageId frame);
+    void OnDisplayPass(VideoCore::ImageId frame, u64 display_address);
 
 private:
     struct Camera {
@@ -113,6 +113,7 @@ private:
     Runtime& runtime;
     bool debug_overlay = false;
     bool for_upscaler = false;
+    bool for_benchmark = false;
     vk::UniqueDescriptorSetLayout motion_desc_layout;
     vk::UniquePipelineLayout motion_pipeline_layout;
     vk::UniquePipeline motion_pipeline;

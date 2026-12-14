@@ -12,14 +12,14 @@
 #include <pthread.h>
 #include <stdatomic.h>
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-function"
-#pragma clang diagnostic ignored "-Wsign-compare"
-#pragma clang diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#pragma GCC diagnostic ignored "-Wunused-parameter"
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "../gpu/third_party/imgui/imstb_truetype.h"
-#pragma clang diagnostic pop
+#pragma GCC diagnostic pop
 
 #define FONT_INVALID_PARAMETER ((int32_t)0x80460002)
 #define FONT_INVALID_LIBRARY ((int32_t)0x80460004)

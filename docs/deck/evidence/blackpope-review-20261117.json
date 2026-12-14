@@ -1,0 +1,58 @@
+{
+  "fork": "https://github.com/BlackPope215/killzone-shadowfall-pc",
+  "fork_head": "524a5b1",
+  "local_head": "4ae4791b4f0264073589ef90459acc0229b262c1",
+  "merge_base": "5aa0d28996943e2ada2066a44587689605a436fe",
+  "comparison_warning": "Local working tree contains extensive uncommitted Deck changes; commit ancestry alone does not rank progress.",
+  "reviewed": [
+    {
+      "commit": "71e37e09cbe73e389a1340c60f4c51c21e1391f2",
+      "topic": "Separate draw-preparation worker condition variable, wake one and pass wake",
+      "status": "Not active in Deck profile: our DefaultWorkerCount returns zero on <=8 hardware threads. Fork wake optimization cannot fix this stall."
+    },
+    {
+      "commit": "7f92a02d5aecbe9200d83e8a5e1b2ac11c814871",
+      "topic": "Separate graphics submission ordering lock",
+      "status": "Current Enqueue under queue lock, but draw prep is disabled on Deck so this nested-lock issue is absent in target profile. No import."
+    },
+    {
+      "commit": "ac18cc59b8b697d82873f5a72c301ab97f707897",
+      "topic": "Compiler waiter claims queued job exactly once",
+      "status": "not target for measured resource-copy stall with no synchronous compiles; future cold shader test candidate"
+    },
+    {
+      "commit": "e2735539802fc7b4c3e085ada48d64575f7f688a",
+      "topic": "Stream-out capture ring",
+      "status": "different path: GPU captures back to guest, not our texture upload staging; do not conflate"
+    },
+    {
+      "commit": "f3c77aa",
+      "topic": "64 lane subgroup constraints",
+      "status": "AMD correctness fix, requires shader validation on Deck RDNA2; no blanket import from RDNA3 report"
+    },
+    {
+      "commit": "8cc38a94e8ee0079871a1cc402e8bf7aeb7069c6",
+      "topic": "Move found runtime objects to list front",
+      "status": "requires workload and lock contention check; no assumed gain"
+    },
+    {
+      "commit": "02ac186",
+      "topic": "Staging ring starts search at current block inside frame; resets device cursor at frame boundary",
+      "status": "Applicable bounded search optimization; ours restarts DeviceLocal scan from zero every request. Not bundled with copy test to preserve attribution."
+    },
+    {
+      "commit": "a03b68f",
+      "topic": "Skip dispatches for driver-rejected compute pipelines",
+      "status": "Not an optimization compatible with preserving output: skipping work can change rendering; not imported."
+    }
+  ],
+  "imported": [],
+  "local_deck_features_not_established_by_fork_review": [
+    "Bounded owned texture-ready preload",
+    "512 MiB shaped staging reserve and startup population",
+    "Internal 30 FPS and short submit/present queue profile",
+    "720p UI/movie scaling and Cyrillic packaged font",
+    "OLED OWL paddles and rumble integration",
+    "Bounded benchmark camera flight with completion evidence"
+  ]
+}

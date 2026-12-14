@@ -1,0 +1,49 @@
+{
+  "status": "experimental_not_promoted",
+  "candidate_sha256": "865c5fd1154b73c94d96369ea593061f904afaa2ee8c2eeb9379347139c37f1c",
+  "player_build_unchanged": "c46a66dd8930fad7da09409388a288b7edc1f040bd38a3feb87a6843e4d71af9",
+  "settings": {
+    "resolution": "720p",
+    "lod_percent": 50,
+    "internal_fps_limit": 30,
+    "gamescope_limit": 0,
+    "max_temperature_c": 80,
+    "god_mode": true
+  },
+  "manual_test_launched": false,
+  "implementation": [
+    "REA identified synchronous loader guest0x2cf010, vtable0x14e0420 slot0x18.",
+    "Original method returns before callback; skip pending jobs/writer lock; complete descriptor range required.",
+    "Owned snapshot, exact image matching and content hash before adoption; bounded64MiB total/32MiB resource.",
+    "Synchronous dimensions up to8192; optional large-only>=8MiB to reduce budget competition.",
+    "All added preparation opt-in; existing asynchronous path preserved."
+  ],
+  "outcome": {
+    "decision": "Not promoted: no reproducible hitch improvement; large-only A flight max47.601ms/>50ms0, B134.450ms/>50ms2.",
+    "remaining_bottleneck": "Native stall139.0ms: image creation123.5ms, GPU submission CPU kernel115.3ms, 2 registered images/11.3MB uploads, zero shader compiles. This path remains uncovered by preparation.",
+    "memory": "A RSS5096.0MiB, swap0; B RSS5107.7MiB, swap3.4MiB.",
+    "manual_test_launched": false
+  },
+  "limits": [
+    "6 large first-use addresses match synchronous callbacks; target11/22MiB streamed rebased images are not covered.",
+    "Broader preparations compete with existing async preloads; many expire unused.",
+    "No physical input-to-photon measurement; queue unchanged, no manual launch.",
+    "Automatic camera route moves view only, not player streaming origin."
+  ],
+  "evidence": [
+    "deck-plan-flight-ready-contract-20261117-235538",
+    "deck-plan-flight-sync-diagnostic-20261118-000354",
+    "deck-plan-flight-sync-abba-20261118-001232",
+    "deck-plan-flight-sync8192-diagnostic-20261118-002106",
+    "deck-plan-flight-sync-large-diagnostic-20261118-002646"
+  ],
+  "next_required": "Track texture identity across mip allocation/rebasing and completion of old-mip relocation; preallocate exact images without copying unread mip ranges. Avoid blind broad-cache expansion.",
+  "final_state": {
+    "game_closed": true,
+    "suite_closed": true,
+    "player_build_unchanged": true,
+    "snapshot": "/home/deck/Games/Killzone/bench/snapshots/player-20261117-russian",
+    "free_gib": 2.9866676330566406
+  },
+  "latest_mip_followup": "deck-mip-flight-latest.json"
+}

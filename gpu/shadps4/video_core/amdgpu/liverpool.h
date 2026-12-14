@@ -243,6 +243,9 @@ private:
     VAddr indirect_args_addr{};
     u32 num_counter_pairs{};
     u64 pixel_counter{};
+    bool occlusion_predicate_pass = true;
+    bool occlusion_predicate_active = false;
+    u64 occlusion_skipped = 0;
 
     struct ConstantEngine {
         void Reset() {

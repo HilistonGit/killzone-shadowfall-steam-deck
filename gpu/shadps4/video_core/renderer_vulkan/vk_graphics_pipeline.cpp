@@ -435,7 +435,7 @@ GraphicsPipeline::GraphicsPipeline(
         Common::ElfInfo::Instance().GameSerial() / "pipeline-binaries";
     auto [pipeline_result, pipe] =
         CreateCachedGraphicsPipeline(device, pipeline_cache, pipeline_info, key,
-                                     instance.GetPipelineBinaryGlobalKey(), binary_directory);
+                                     instance.GetPipelineBinaryGlobalKey(), binary_directory, preloading);
     ASSERT_MSG(pipeline_result == vk::Result::eSuccess, "Failed to create graphics pipeline: {}",
                vk::to_string(pipeline_result));
     pipeline = std::move(pipe);
@@ -450,7 +450,7 @@ GraphicsPipeline::GraphicsPipeline(
         square_info.pColorBlendState = &square_blending;
         auto [square_result, square] =
             CreateCachedGraphicsPipeline(device, pipeline_cache, square_info, key,
-                                         instance.GetPipelineBinaryGlobalKey(), binary_directory);
+                                         instance.GetPipelineBinaryGlobalKey(), binary_directory, preloading);
         ASSERT_MSG(square_result == vk::Result::eSuccess,
                    "Failed to create the squaring pipeline: {}", vk::to_string(square_result));
         square_pipeline = std::move(square);

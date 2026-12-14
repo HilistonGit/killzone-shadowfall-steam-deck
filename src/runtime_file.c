@@ -128,6 +128,23 @@ static int translate(const char *guest,char *out,size_t size) {
     else snprintf(buffer,sizeof(buffer),"%s",guest);
     for (const char *p=buffer;(p=strstr(p,".."));p+=2)
         if ((p==buffer || p[-1]=='/') && (p[2]==0 || p[2]=='/')) return EACCES;
+    const char *menu=getenv("KZSF_MENU_DIR");
+    const char *rel=buffer;
+    if (!strncmp(rel,"/app0/",6)) rel+=6;
+    else if (!strncmp(rel,"/hostapp/",9)) rel+=9;
+    static const char *const pages[]={
+        "interface/menu/view/mainmenu.gum","interface/menu/view/mainmenu_start.gum",
+        "interface/menu/view/mainmenu_continue.gum","interface/menu/view/settings/displaysettings.gum"};
+    if (menu && !strncmp(rel,"interface/menu/view/",20)) {
+        for (size_t i=0;i<sizeof(pages)/sizeof(*pages);i++) {
+            if (strcmp(rel,pages[i])) continue;
+            int n=snprintf(out,size,"%s/%s",menu,strrchr(rel,'/')+1);
+            if (n<0 || (size_t)n>=size) return ENAMETOOLONG;
+            HostStat st;
+            if (!host_stat(out,&st)) return 0;
+            break;
+        }
+    }
     pthread_mutex_lock(&lock);
     size_t best=0; const Mount *m=NULL;
     for (size_t i=0;i<mount_count;++i) {

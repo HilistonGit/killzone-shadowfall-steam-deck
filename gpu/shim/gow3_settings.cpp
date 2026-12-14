@@ -130,7 +130,7 @@ void Set(Values& v, const std::string& key, const std::string& value) {
     } else if (key == "anisotropy") {
         v.anisotropy = Gow3Graphics::ParseAnisotropy(i);
     } else if (key == "vibration") {
-        v.vibration = value.empty() ? 100 : std::clamp(i, 0, 100);
+        v.vibration = value.empty() ? 100 : std::clamp(i, 0, 200);
     } else if (key == "mip_lod_bias") {
         v.mip_lod_bias = std::isfinite(f) ? Clamp(f, -3.0f, 3.0f) : 0.0f;
     } else if (key == "mouse_sens") {
@@ -388,7 +388,7 @@ void Save() {
                  Gow3Graphics::DisplayModeKeys[std::clamp(v.display_mode.load(), 0, 2)].data(),
                  int(v.vsync.load()), v.fps_limit.load(), int(v.async_shaders.load()),
                  int(v.fsr1.load()), int(v.rcas.load()), v.rcas_strength.load(), v.frames_queued.load(),
-                 Gow3Graphics::Resolutions[std::clamp(v.render_resolution.load(), 0, 5)].data(),
+                 Gow3Graphics::Resolutions[std::clamp(v.render_resolution.load(), 0, int(Gow3Graphics::Resolutions.size()) - 1)].data(),
                  v.engine_fps.load(), int(v.deferred_readback.load()), int(v.stale_readback.load()),
                  int(v.restart_unconfirmed.load()));
     std::fprintf(file, "anisotropy=%d\nvibration=%d\nmip_lod_bias=%.3f\nlod_distance=%d\n",

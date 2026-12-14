@@ -1,3 +1,5 @@
+#include <unordered_map>
+#include "gow3_streaming_diag.h"
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -26,6 +28,211 @@
 #include "video_core/texture_cache/tile_manager.h"
 
 #include <vk_mem_alloc.h>
+
+
+#ifndef _WIN32
+#include <sys/uio.h>
+#include <unistd.h>
+#endif
+namespace {
+struct ReadyTexture {
+    VideoCore::ImageInfo info;
+    std::vector<u8> bytes;
+    bool allocation_only = false;
+};
+struct ReadyTextures {
+    std::mutex mutex;
+    std::deque<ReadyTexture> queue;
+    u64 bytes = 0; // Includes pending snapshots AND GPU-prepared images until adopted/retired.
+    u64 allocation_bytes = 0;
+    u32 allocation_entries = 0;
+    u32 allocation_large_entries = 0;
+    u32 entries = 0; // Includes uploaded and retiring entries, not just queued work.
+    std::atomic<u64> accepted{0}, rejected{0};
+};
+ReadyTextures& ReadyQueue() { static ReadyTextures q; return q; }
+// Keep capacity for a22MiB-class image instead of filling every slot with11MiB
+// descriptions. The total budget is unchanged, including pending and retiring work.
+bool HasMipAllocationRoom(const ReadyTextures& q, u64 size) {
+    constexpr u64 MiB=1024*1024;
+    if (size<8*MiB || size>24*MiB || q.allocation_entries>=4 ||
+        q.allocation_bytes+size>64*MiB) return false;
+    return size>=16*MiB || q.allocation_large_entries ||
+           (q.allocation_entries<3 && q.allocation_bytes+size<=40*MiB);
+}
+
+bool PreloadEnabled() {
+    static const bool enabled = [] { const char* e = std::getenv("GOW3_TEXTURE_PRELOAD");
+                                    return e && std::string_view(e) == "1"; }();
+    return enabled;
+}
+bool SafeTextureRead(void* dst, const void* src, size_t size) {
+#ifndef _WIN32
+    iovec local{dst,size}, remote{const_cast<void*>(src),size};
+    return process_vm_readv(getpid(),&local,1,&remote,1,0) == ssize_t(size);
+#else
+    return false;
+#endif
+}
+void ReleaseReadyBytes(u64 size, bool allocation_only = false) {
+    auto& q=ReadyQueue(); std::scoped_lock lock{q.mutex};
+    if (allocation_only) {
+        ASSERT(q.allocation_entries && size<=q.allocation_bytes);
+        if (size>=16*1024*1024) { ASSERT(q.allocation_large_entries); --q.allocation_large_entries; }
+        q.allocation_bytes-=size; --q.allocation_entries; return;
+    }
+    ASSERT(q.entries && size<=q.bytes); q.bytes-=size; --q.entries;
+}
+}
+// Optional per-run address filter for investigating synchronous texture uploads.
+static bool MatchesSyncPreloadTarget(uintptr_t address) {
+    const char* target = std::getenv("GOW3_TEXTURE_SYNC_TARGETS");
+    if (!target) return true;
+    while (*target) {
+        char* end = nullptr;
+        const auto parsed = std::strtoull(target, &end, 16);
+        if (end == target || (*end && *end != ',')) return false;
+        if (parsed == address) return true;
+        target = *end ? end + 1 : end;
+    }
+    return false;
+}
+
+static void TextureReady(const void* descriptor, const void* pixels, uint64_t bytes, bool synchronous) {
+    if (!PreloadEnabled()) return;
+    if (synchronous && !MatchesSyncPreloadTarget(reinterpret_cast<uintptr_t>(pixels))) return;
+    auto& q=ReadyQueue();
+    static const bool trace_ready=[] { const char* e=std::getenv("GOW3_TEXTURE_READY_TRACE"); return e && e[0]=='1'; }();
+    if(trace_ready) {
+        static std::atomic<unsigned> reports{0};
+        AmdGpu::Image traced{};
+        if(reports.fetch_add(1)<2048 && SafeTextureRead(&traced,descriptor,sizeof(traced)))
+            std::fprintf(stderr,"TextureReady ts_us=%llu descriptor=%#llx address=%#llx pixels=%#llx bytes=%llu width=%u height=%u levels=%u layers=%u tile=%u\n",
+              (unsigned long long)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+              (unsigned long long)reinterpret_cast<uintptr_t>(descriptor),(unsigned long long)traced.Address(),
+              (unsigned long long)reinterpret_cast<uintptr_t>(pixels),(unsigned long long)bytes,
+              unsigned(traced.width)+1,unsigned(traced.height)+1,traced.NumLevels(),traced.NumLayers(),unsigned(traced.GetTileMode()));
+    }
+    // Callback must not wait for the render thread. Keep only ordinary 2D, fully read textures.
+    std::unique_lock lock{q.mutex,std::try_to_lock};
+    if (!lock.owns_lock()) { ++q.rejected; return; }
+    try {
+        AmdGpu::Image sharp{};
+        static const u64 async_single_limit=[] {
+            const char* e=std::getenv("GOW3_TEXTURE_PRELOAD_SINGLE_MB");
+            // Two explicit test variants; total owned storage stays bounded at 64 MiB.
+            return u64(e && std::string_view(e)=="16" ? 16 : 8)*1024*1024;
+        }();
+        const u64 single_limit=synchronous ? 32*1024*1024 : async_single_limit;
+        // Keep the new path focused on expensive large image creation. Small
+        // synchronous snapshots otherwise evict useful completed async reads
+        // from the shared bounded budget; the normal upload remains unchanged.
+        static const bool large_sync_only=[] {
+            const char* e=std::getenv("GOW3_TEXTURE_SYNC_LARGE_ONLY");
+            return e && std::string_view(e)=="1";
+        }();
+        if (synchronous && large_sync_only && bytes<8*1024*1024) { ++q.rejected; return; }
+        if (bytes > single_limit) {
+            static std::atomic<unsigned> reported{0};
+            if(StreamingDiag::Enabled() && reported.fetch_add(1)<128)
+                std::fprintf(stderr,"Texture preload reject-size: address=%#llx bytes=%llu limit=%llu\n",
+                    (unsigned long long)reinterpret_cast<uintptr_t>(pixels),
+                    (unsigned long long)bytes,(unsigned long long)single_limit);
+            ++q.rejected; return;
+        }
+        if (!pixels || bytes < 4096 ||
+            !SafeTextureRead(&sharp,descriptor,sizeof(sharp)) || !sharp.Valid() ||
+            sharp.GetType()!=AmdGpu::ImageType::Color2D || sharp.GuestNumSamples()!=1 ||
+            sharp.Address()!=reinterpret_cast<uintptr_t>(pixels) ||
+            sharp.NumLevels()>16 || sharp.NumLayers()!=1 ||
+            sharp.width>(synchronous ? 8191u : 4095u) || sharp.height>(synchronous ? 8191u : 4095u) ||
+            (u32(sharp.GetTileMode())!=9 && u32(sharp.GetTileMode())!=10 &&
+             u32(sharp.GetTileMode())!=13 && u32(sharp.GetTileMode())!=14)) {
+            ++q.rejected; return;
+        }
+        VideoCore::ImageInfo info{sharp,Shader::ImageResource{}};
+        if (!info.guest_size || info.guest_size>bytes || q.entries>=128 ||
+            q.bytes+info.guest_size>(synchronous && std::getenv("GOW3_TEXTURE_SYNC_TARGETS") ? 128 : 64)*1024*1024) { ++q.rejected; return; }
+        ReadyTexture item{info,std::vector<u8>(info.guest_size)};
+        if (!SafeTextureRead(item.bytes.data(),pixels,item.bytes.size())) { ++q.rejected; return; }
+        q.queue.push_back(std::move(item)); q.bytes+=info.guest_size; ++q.entries; ++q.accepted;
+    } catch (...) { ++q.rejected; } // Optional preparation must never abort the guest read callback.
+}
+
+extern "C" void gow3gpu_texture_ready(const void* descriptor, const void* pixels, uint64_t bytes) {
+    TextureReady(descriptor,pixels,bytes,false);
+}
+extern "C" void gow3gpu_texture_sync_ready(const void* descriptor, const void* pixels, uint64_t bytes) {
+    TextureReady(descriptor,pixels,bytes,true);
+}
+
+// A changed mip descriptor is an allocation hint, NOT a pixel-readiness signal.
+// Never dereference its virtual base: missing mip bytes may not exist yet.
+// Empty reserves are interchangeable only for identical image/storage descriptions.
+static bool SameMipAllocation(const VideoCore::ImageInfo& a, const VideoCore::ImageInfo& info) {
+        return a.guest_size==info.guest_size &&
+                   a.size==info.size && a.pixel_format==info.pixel_format && a.type==info.type &&
+                   a.pitch==info.pitch && a.props.is_pow2==info.props.is_pow2 &&
+                   a.props.is_depth==info.props.is_depth && a.props.is_volume==info.props.is_volume &&
+                   a.props.is_tiled==info.props.is_tiled && a.props.is_block==info.props.is_block &&
+                   a.props.has_stencil==info.props.has_stencil && a.num_bits==info.num_bits &&
+                   a.tile_mode==info.tile_mode && a.bank_swizzle==info.bank_swizzle &&
+                   a.alt_tile==info.alt_tile && a.array_mode==info.array_mode &&
+                   a.guest_samples==info.guest_samples && a.resources.levels==info.resources.levels &&
+                   a.resources.layers==info.resources.layers && a.num_samples==info.num_samples;
+}
+
+extern "C" void gow3gpu_texture_mip_address(const void* descriptor) {
+    static const bool enabled=[] { const char* e=std::getenv("GOW3_TEXTURE_MIP_PREALLOC"); return e && std::string_view(e)=="1"; }();
+    static const bool fingerprint = [] {
+        const char* v = std::getenv("GOW3_TEXTURE_FINGERPRINT");
+        return v && std::string_view(v) == "1";
+    }();
+    if (fingerprint) {
+        AmdGpu::Image sharp{};
+        if (!SafeTextureRead(&sharp, descriptor, sizeof(sharp)) || !sharp.Valid() ||
+            sharp.GetType() != AmdGpu::ImageType::Color2D || sharp.NumLayers() != 1 ||
+            sharp.width != 4095 || sharp.height != 4095 || sharp.NumLevels() != 13)
+            return;
+        const VideoCore::ImageInfo info{sharp,Shader::ImageResource{}};
+        const auto addr = info.guest_address;
+        uint64_t bytes{};
+        // The game stores source span length at texture+0x28, descriptor at +0x90.
+        if (!SafeTextureRead(&bytes, static_cast<const u8*>(descriptor)-0x68, sizeof(bytes)) ||
+            (bytes & UINT64_C(0x0fffffffffffffff)) < info.guest_size ||
+            info.guest_size < 8*1024*1024 || info.guest_size > 24*1024*1024) return;
+        try {
+            std::vector<u8> snapshot(info.guest_size);
+            if (!SafeTextureRead(snapshot.data(),reinterpret_cast<const void*>(addr),snapshot.size())) return;
+            std::string chunks;
+            for (size_t off=0; off<snapshot.size(); off+=1024*1024) {
+                const auto n=std::min<size_t>(1024*1024,snapshot.size()-off);
+                chunks+=fmt::format(" {:016x}",XXH3_64bits(snapshot.data()+off,n));
+            }
+            std::fprintf(stderr,"MipFingerprint us=%lld addr=%llx bytes=%zu hashes=%s\n",
+                (long long)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                (unsigned long long)addr,snapshot.size(),chunks.c_str());
+        } catch (const std::bad_alloc&) {}
+        return;
+    }
+    if (!enabled || !PreloadEnabled()) return;
+    auto& q=ReadyQueue(); std::unique_lock lock{q.mutex,std::try_to_lock};
+    if (!lock.owns_lock()) return;
+    try {
+        AmdGpu::Image sharp{};
+        if (!SafeTextureRead(&sharp,descriptor,sizeof(sharp)) || !sharp.Valid() ||
+            sharp.GetType()!=AmdGpu::ImageType::Color2D || sharp.GuestNumSamples()!=1 ||
+            sharp.NumLayers()!=1 || sharp.NumLevels()<2 || sharp.NumLevels()>16 ||
+            sharp.width>4095 || sharp.height>4095 || u32(sharp.GetTileMode())!=13) return;
+        VideoCore::ImageInfo info{sharp,Shader::ImageResource{}};
+        if (!HasMipAllocationRoom(q,info.guest_size)) return;
+        for (const auto& p:q.queue)
+            if (p.allocation_only && (p.info.guest_address==info.guest_address || SameMipAllocation(p.info,info))) return;
+        q.queue.push_front(ReadyTexture{info,{},true});
+        q.allocation_bytes+=info.guest_size; ++q.allocation_entries;
+        if (info.guest_size>=16*1024*1024) ++q.allocation_large_entries;
+    } catch (...) { } // Optional metadata hint cannot fail a guest resource operation.
+}
 
 namespace VideoCore {
 
@@ -589,10 +796,61 @@ void TextureCache::InvalidateAlias(Image& image) {
 }
 
 void TextureCache::TraceImage(const char* event, const Image& image) {
+    // Diagnostic mode 3 follows one registration lifetime, even if its address is reused.
+    static const bool lifetime_trace = [] {
+        const char* value = std::getenv("GOW3_TRACE_IMAGES");
+        return value && std::strcmp(value, "3") == 0;
+    }();
+    if (lifetime_trace) {
+        if (image.info.guest_size < 8 * 1024 * 1024) return;
+        struct Lifetime { unsigned id; bool uploaded; bool bound; };
+        static std::mutex mutex;
+        static std::unordered_map<const Image*, Lifetime> live;
+        static unsigned registrations = 0;
+        const std::string_view kind(event);
+        std::scoped_lock lock(mutex);
+        if (kind == "freed") {
+            live.erase(&image);
+            return;
+        }
+        if (kind == "registered") {
+            if (registrations >= 8192) {
+                live.erase(&image);
+                return;
+            }
+            live.insert_or_assign(&image, Lifetime{++registrations, false, false});
+        } else {
+            const auto found = live.find(&image);
+            if (found == live.end()) return;
+            if (kind == "reuploaded from memory") {
+                if (found->second.uploaded) return;
+                found->second.uploaded = true;
+            } else if (kind == "sampled" || kind == "storage write" ||
+                       kind == "render target" || kind == "depth target") {
+                if (found->second.bound) return;
+                found->second.bound = true;
+            } else {
+                return;
+            }
+        }
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        std::fprintf(stderr, "Image lifetime: id=%u us=%lld bytes=%llu event=%s\n",
+                     live.at(&image).id, (long long)us,
+                     (unsigned long long)image.info.guest_size, event);
+        return;
+    }
     static const bool enabled = [] {
         const char* env = std::getenv("GOW3_TRACE_IMAGES");
-        return env && env[0] == '1';
+        return env && (env[0] == '1' || env[0] == '2');
     }();
+    static const bool large_registrations=[] {
+        const char* env=std::getenv("GOW3_TRACE_IMAGES");
+        return env && env[0]=='2';
+    }();
+    // Mode 2 cannot exhaust the log budget on sampled/render-target events
+    // before the benchmark flight: record only registrations of >=8 MiB images.
+    if(large_registrations && (std::strcmp(event,"registered") || image.info.guest_size<8*1024*1024)) return;
     static std::atomic<unsigned> logged{0};
     // GOW3_TRACE_ADDR=<hex>: every event of images at that guest address (uses that differ from
     // the previous logged one, so per-draw lookups do not flood).
@@ -622,12 +880,14 @@ void TextureCache::TraceImage(const char* event, const Image& image) {
         logged.fetch_add(1, std::memory_order_relaxed) >= 20000) {
         return;
     }
-    std::fprintf(stderr, "Image %s: %#llx size %#llx %ux%u %s tile %u mips %u flags %#x caller %p\n", event,
+    std::fprintf(stderr, "Image %s: %#llx size %#llx %ux%u %s tile %u mips %u flags %#x caller %p ts_us=%lld\n", event,
                  static_cast<unsigned long long>(image.info.guest_address),
                  static_cast<unsigned long long>(image.info.guest_size), image.info.size.width,
                  image.info.size.height, vk::to_string(image.info.pixel_format).c_str(),
                  static_cast<unsigned>(image.info.tile_mode), image.info.resources.levels,
-                 static_cast<unsigned>(image.flags), __builtin_return_address(0));
+                 static_cast<unsigned>(image.flags), __builtin_return_address(0),
+                 static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(
+                     std::chrono::steady_clock::now().time_since_epoch()).count()));
 }
 
 void TextureCache::MarkAsMaybeDirty(ImageId image_id, Image& image) {
@@ -782,7 +1042,7 @@ ImageId TextureCache::ResolveDepthOverlap(const ImageInfo& requested_info, Bindi
         auto new_info = requested_info;
         new_info.resources = std::max(requested_info.resources, cache_image.info.resources);
         new_info.UpdateSize();
-        const auto new_image_id = slot_images.insert(instance, runtime, slot_image_views, new_info);
+        const auto new_image_id = AllocateImage(new_info);
         RegisterImage(new_image_id);
 
         // Inherit image usage
@@ -1074,8 +1334,39 @@ std::tuple<ImageId, int, int> TextureCache::ResolveOverlap(const ImageInfo& imag
     return {merged_image_id, -1, -1};
 }
 
+// Reuse only never-submitted empty allocations. This also covers mip-chain
+// expansion and overlap recreation; callers retain their original upload/copy order.
+ImageId TextureCache::AllocateImage(const ImageInfo& info) {
+    static const bool trace=[] { const char* e=std::getenv("GOW3_TEXTURE_MIP_PREALLOC"); return e && std::string_view(e)!="0"; }();
+    static unsigned requests=0;
+    if (trace && info.guest_size>=8*1024*1024 && info.guest_size<=24*1024*1024 && requests++<128)
+        std::fprintf(stderr,"MipPool request us=%lld address=%llx bytes=%u shape=%ux%ux%u format=%u mips=%u pitch=%u tile=%u pow2=%u prepared=%zu\n",
+            (long long)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+            (unsigned long long)info.guest_address,info.guest_size,info.size.width,info.size.height,info.size.depth,
+            unsigned(info.pixel_format),info.resources.levels,info.pitch,unsigned(info.tile_mode),info.props.is_pow2,prepared_textures.size());
+    if (!mip_allocated)
+        return slot_images.insert(instance,runtime,slot_image_views,info);
+    auto prepared=std::ranges::find_if(prepared_textures,[&](const PreparedTexture& p) {
+        if (!p.allocation_only) return false;
+        const auto& a=slot_images[p.id].info;
+        return SameMipAllocation(a,info);
+    });
+    if (prepared==prepared_textures.end())
+        return slot_images.insert(instance,runtime,slot_image_views,info);
+    const auto id=prepared->id;
+    auto& image=slot_images[id];
+    ASSERT(False(image.flags & ImageFlagBits::Registered));
+    image.info=info;
+    image.guest_begin=info.guest_address;
+    image.guest_end=info.guest_address+info.guest_size;
+    ReleaseReadyBytes(info.guest_size,true);
+    prepared_textures.erase(prepared);
+    ++mip_adopted;
+    return id;
+}
+
 ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id) {
-    const auto new_image_id = slot_images.insert(instance, runtime, slot_image_views, info);
+    const auto new_image_id = AllocateImage(info);
     RegisterImage(new_image_id);
 
     auto& src_image = slot_images[image_id];
@@ -1091,6 +1382,79 @@ ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id) {
     FreeImage(image_id);
     TrackImage(new_image_id);
     return new_image_id;
+}
+
+
+void TextureCache::PrepareReadyTextures() {
+    if (!PreloadEnabled()) return;
+    const auto now=std::chrono::steady_clock::now();
+    if (now-preload_last<std::chrono::milliseconds(8)) return;
+    preload_last=now;
+    auto& q=ReadyQueue();
+    std::scoped_lock lock{mutex};
+    static const auto lifetime=std::chrono::seconds([] {
+        const char* v=std::getenv("GOW3_TEXTURE_PRELOAD_TTL_SECONDS");
+        return v ? std::clamp(std::atoi(v),1,120) : 30;
+    }());
+    // Unregistered images never protect guest pages or participate in alias resolution.
+    // Retirement is deferred until their submitted upload commands have completed.
+    for (auto p=prepared_textures.begin();p!=prepared_textures.end();) {
+        static const auto allocation_lifetime=std::chrono::seconds([] {
+            const char* v=std::getenv("GOW3_TEXTURE_MIP_PREALLOC_TTL_SECONDS");
+            return v ? std::clamp(std::atoi(v),1,120) : 30;
+        }());
+        const auto ttl=p->allocation_only ? allocation_lifetime : lifetime;
+        if (now-p->created<=ttl) { ++p; continue; }
+        const auto id=p->id; const bool allocation=p->allocation_only;
+        const auto bytes=slot_images[id].info.guest_size;
+        scheduler.DeferOperation([this,id,bytes,allocation] { slot_images.erase(id); ReleaseReadyBytes(bytes,allocation); });
+        p=prepared_textures.erase(p);
+        if (allocation) ++mip_expired; else ++preload_expired;
+    }
+    if (now-preload_report>std::chrono::seconds(1)) {
+        preload_report=now;
+        std::scoped_lock qlock{q.mutex};
+        std::printf("Texture preload: accepted %llu rejected %llu uploaded %llu hits %llu stale %llu expired %llu hit %.1f MiB retained %.1f MiB\n",
+          (unsigned long long)q.accepted.load(),(unsigned long long)q.rejected.load(),
+          (unsigned long long)preload_uploaded,(unsigned long long)preload_hits,
+          (unsigned long long)preload_stale,(unsigned long long)preload_expired,
+          double(preload_hit_bytes)/1048576.0,double(q.bytes)/1048576.0);
+        std::printf("Mip prealloc: created %llu adopted %llu expired %llu retained %.1f MiB\n",
+            (unsigned long long)mip_allocated,(unsigned long long)mip_adopted,
+            (unsigned long long)mip_expired,double(q.allocation_bytes)/1048576.0);
+    }
+    ReadyTexture item;
+    {
+        std::unique_lock qlock{q.mutex,std::try_to_lock};
+        if (!qlock.owns_lock() || q.queue.empty()) return;
+        item=std::move(q.queue.front()); q.queue.pop_front();
+    }
+    bool overlap=false;
+    // Empty reserves contain no guest pixels and can be rebased. Guest aliases
+    // constrain pixel snapshots only, not an unregistered Vulkan allocation.
+    if (!item.allocation_only)
+        ForEachImageInRegion(item.info.guest_address,item.info.guest_size,
+                            [&](ImageId,Image&) { overlap=true; });
+    for (const auto& p:prepared_textures) {
+        const auto& existing=slot_images[p.id].info;
+        if ((!item.allocation_only && existing.guest_address==item.info.guest_address) ||
+            (item.allocation_only && p.allocation_only && SameMipAllocation(existing,item.info))) overlap=true;
+    }
+    if (overlap || (!item.allocation_only && buffer_cache.IsRegionGpuModified(item.info.guest_address,item.info.guest_size))) {
+        ReleaseReadyBytes(item.info.guest_size,item.allocation_only); return;
+    }
+    const auto id=slot_images.insert(instance,runtime,slot_image_views,item.info);
+    if (!item.allocation_only) RefreshImage(slot_images[id],item.bytes);
+    prepared_textures.push_back({id,item.allocation_only ? 0 : XXH3_64bits(item.bytes.data(),item.bytes.size()),item.allocation_only,now});
+    if (item.allocation_only) {
+        ++mip_allocated;
+        const auto& a=item.info;
+        std::fprintf(stderr,"MipPool prepared us=%lld address=%llx bytes=%u shape=%ux%ux%u format=%u mips=%u pitch=%u tile=%u pow2=%u\n",
+            (long long)std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count(),
+            (unsigned long long)a.guest_address,a.guest_size,a.size.width,a.size.height,a.size.depth,
+            unsigned(a.pixel_format),a.resources.levels,a.pitch,unsigned(a.tile_mode),a.props.is_pow2);
+    } else ++preload_uploaded;
+
 }
 
 ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
@@ -1219,9 +1583,49 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
             created.reason = "fewer resources";
         }
     }
+
+    // Adopt only an exact, unaliased CPU texture. Track before checking current bytes so
+    // a later write invalidates it normally. A failed read/hash always falls back to upload.
+    if (!image_id && image_ids.empty() && desc.type==BindingType::Texture && PreloadEnabled()) {
+        const bool gpu_modified=buffer_cache.IsRegionGpuModified(info.guest_address,info.guest_size);
+        auto p=std::ranges::find_if(prepared_textures,[&](const PreparedTexture& p) {
+            // Pixel snapshots require an unaliased, unchanged CPU source.
+            if (p.allocation_only || gpu_modified) return false;
+            const auto& a=slot_images[p.id].info;
+            return a.guest_address==info.guest_address && a.guest_size==info.guest_size &&
+                   a.size==info.size && a.pixel_format==info.pixel_format && a.type==info.type &&
+                   a.pitch==info.pitch && a.props.is_pow2==info.props.is_pow2 &&
+                   a.props.is_depth==info.props.is_depth && a.props.is_volume==info.props.is_volume &&
+                   a.props.is_tiled==info.props.is_tiled && a.props.is_block==info.props.is_block &&
+                   a.props.has_stencil==info.props.has_stencil && a.num_bits==info.num_bits &&
+                   a.tile_mode==info.tile_mode && a.bank_swizzle==info.bank_swizzle &&
+                   a.alt_tile==info.alt_tile && a.array_mode==info.array_mode &&
+                   a.guest_samples==info.guest_samples && a.resources.levels==info.resources.levels &&
+                   a.resources.layers==info.resources.layers && a.num_samples==info.num_samples;
+        });
+        if (p!=prepared_textures.end()) {
+            image_id=p->id;
+            RegisterImage(image_id);
+            TrackImage(image_id);
+            std::vector<u8> current(info.guest_size);
+            const bool same=SafeTextureRead(current.data(),reinterpret_cast<void*>(info.guest_address),current.size()) &&
+                            XXH3_64bits(current.data(),current.size())==p->hash;
+            if (std::getenv("GOW3_TEXTURE_SYNC_TARGETS") &&
+                MatchesSyncPreloadTarget(info.guest_address)) {
+                std::fprintf(stderr, "Texture preload validation: address=%#llx bytes=%u match=%u\n",
+                             static_cast<unsigned long long>(info.guest_address),
+                             info.guest_size, unsigned(same));
+            }
+            if (!same) { slot_images[image_id].flags|=ImageFlagBits::CpuDirty; ++preload_stale; }
+            else { ++preload_hits; preload_hit_bytes+=info.guest_size; }
+            ReleaseReadyBytes(info.guest_size,p->allocation_only);
+            prepared_textures.erase(p);
+        }
+    }
+
     // Create and register a new image
     if (!image_id) {
-        image_id = slot_images.insert(instance, runtime, slot_image_views, info);
+        image_id = AllocateImage(info);
         RegisterImage(image_id);
         if (diag) {
             ++images_created;
@@ -1401,7 +1805,7 @@ ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc
             info.guest_address = desc.info.stencil_addr;
             info.guest_size = desc.info.stencil_size;
             info.size = desc.info.size;
-            stencil_id = slot_images.insert(instance, runtime, slot_image_views, info);
+            stencil_id = AllocateImage(info);
             RegisterImage(stencil_id);
         }
         Image& stencil_image = slot_images[stencil_id];
@@ -1412,15 +1816,15 @@ ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc
     return image.FindView(desc.view_info, false);
 }
 
-void TextureCache::RefreshImage(Image& image) {
+void TextureCache::RefreshImage(Image& image, std::span<const u8> owned) {
     if (False(image.flags & ImageFlagBits::Dirty) || image.info.guest_samples > 1) {
         return;
     }
-    ResolveReadbacks(image.info.guest_address, image.info.guest_size, true,
+    if (owned.empty()) ResolveReadbacks(image.info.guest_address, image.info.guest_size, true,
                      ReadbackSource::ImageRefresh);
     Gow3Stats::Timer timer{Gow3Stats::t_refresh};
 
-    RENDERER_TRACE;
+    ZoneScopedN("TextureRefreshUpload");
     TRACE_HINT(fmt::format("{:x}:{:x}", image.info.guest_address, image.info.guest_size));
 
     if (True(image.flags & ImageFlagBits::MaybeCpuDirty) &&
@@ -1448,7 +1852,6 @@ void TextureCache::RefreshImage(Image& image) {
     const bool is_gpu_modified = True(image.flags & ImageFlagBits::GpuModified);
     const bool is_gpu_dirty = True(image.flags & ImageFlagBits::GpuDirty);
 
-    Gow3Stats::image_upload_bytes.fetch_add(image.info.guest_size, std::memory_order_relaxed);
     boost::container::small_vector<vk::BufferImageCopy, 14> image_copies;
     for (u32 m = 0; m < num_mips; m++) {
         const u32 width = std::max(image.info.size.width >> m, 1u);
@@ -1492,14 +1895,34 @@ void TextureCache::RefreshImage(Image& image) {
 
     scheduler.EndRendering();
 
-    const auto [in_buffer, in_offset] =
-        buffer_cache.ObtainBufferForImage(image.info.guest_address, image.info.guest_size);
-    const auto [buffer, offset] = tile_manager.DetileImage(in_buffer, in_offset, image.info);
+    const auto [in_buffer, in_offset] = [&] {
+        Gow3Stats::Timer timer{Gow3Stats::t_upload_host_prepare};
+        ZoneScopedN("TextureUploadHostPrepare");
+        if (!owned.empty()) {
+            const auto staging = runtime.GetStagingPool().Request(owned.size(),
+                MemoryType::HostUncached, instance.StorageMinAlignment());
+            std::memcpy(staging.mapped, owned.data(), owned.size());
+            staging.Flush();
+            return std::pair<const Buffer*, u64>{staging.buffer, staging.offset};
+        }
+        return buffer_cache.ObtainBufferForImage(image.info.guest_address, image.info.guest_size);
+    }();
+    const auto [buffer, offset] = [&] {
+        Gow3Stats::Timer timer{Gow3Stats::t_upload_detile_prepare};
+        ZoneScopedN("TextureUploadDetilePrepare");
+        return tile_manager.DetileImage(in_buffer, in_offset, image.info);
+    }();
     for (auto& copy : image_copies) {
         copy.bufferOffset += offset;
     }
 
-    runtime.UploadImage(&image, buffer, image_copies);
+    {
+        Gow3Stats::Timer timer{Gow3Stats::t_upload_record};
+        ZoneScopedN("TextureUploadRecord");
+        runtime.UploadImage(&image, buffer, image_copies);
+        // The batch budget tracks the full source range prepared for a recorded upload.
+        Gow3Stats::image_upload_bytes.fetch_add(image.info.guest_size, std::memory_order_relaxed);
+    }
 }
 
 vk::Sampler TextureCache::GetSampler(const AmdGpu::Sampler& sampler,
@@ -1712,6 +2135,13 @@ void TextureCache::GarbageCollectImages() {
     Gow3Stats::Timer gc_timer{Gow3Stats::t_gc};
     if (instance.CanReportMemoryUsage()) {
         total_used_memory = instance.GetDeviceMemoryUsage();
+        // A fixed image pool retains its blocks when an image is evicted.
+        // Counting reusable space as occupied creates an eviction/reload loop:
+        // deleting textures cannot reduce the driver's committed pool bytes.
+        // This correction applies only to image GC, not to allocation budgets
+        // or the actual device-usage telemetry below.
+        const u64 reusable = ReusableImageReserveBytes(instance.GetAllocator());
+        total_used_memory -= std::min(total_used_memory, reusable);
         // gow3: on integrated GPUs (Steam Deck) the usage covers system-memory heaps holding
         // much more than images (buffers backing guest memory), and the startup budget left
         // ~1 GB after its 8 GB system reserve: usage stayed above the critical mark, so the
@@ -1967,6 +2397,7 @@ void TextureCache::DeleteImage(ImageId image_id) {
             for (const ImageViewId image_view_id : backing.image_view_ids) {
                 slot_image_views.erase(image_view_id);
             }
+            backing.image.RetireCompleted();
         }
         slot_images.erase(image_id);
     });

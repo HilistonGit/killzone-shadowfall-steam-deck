@@ -28,12 +28,14 @@
  * from it, and Killzone Shadow Fall keeps "all the rest" in 32 bits: more than 4 GiB of free
  * direct memory truncated its main heap. GOW3_DMEM_MB sets another size (resolution patches). */
 static uint64_t pool_size_bytes(void) {
-    static uint64_t size;
+    static uint64_t cached_size;
+    uint64_t size=__atomic_load_n(&cached_size,__ATOMIC_RELAXED);
     if (!size) {
         const char *env = getenv("GOW3_DMEM_MB");
         uint64_t mb = env ? strtoull(env, NULL, 10) : 0;
         if (mb < 4096 || mb > 16384) mb = 4608;
         size = mb * 1024 * 1024;
+        __atomic_store_n(&cached_size,size,__ATOMIC_RELAXED);
     }
     return size;
 }
@@ -84,6 +86,29 @@ static void write_unlock(void) {
 static void read_lock(void) { if (!exclusive_depth) pthread_rwlock_rdlock(&lock); }
 static void read_unlock(void) { if (!exclusive_depth) pthread_rwlock_unlock(&lock); }
 static Block blocks[LIMIT];
+/* Where both locks are needed, acquire the VMA lock first. Allocation may
+ * take only the physical lock because it does not change guest mappings. */
+static pthread_mutex_t physical_lock=PTHREAD_MUTEX_INITIALIZER;
+static int separate_physical_lock(void) {
+#ifdef __linux__
+    static int enabled=-1;
+    int value=__atomic_load_n(&enabled,__ATOMIC_RELAXED);
+    if (value<0) {
+        const char *option=getenv("GOW3_SEPARATE_PHYSICAL_LOCK");
+        value=option && strcmp(option,"1")==0;
+        __atomic_store_n(&enabled,value,__ATOMIC_RELAXED);
+    }
+    return value;
+#else
+    return 0;
+#endif
+}
+static void physical_lock_if_separate(int separate) {
+    if (separate) pthread_mutex_lock(&physical_lock);
+}
+static void physical_unlock_if_separate(int separate) {
+    if (separate) pthread_mutex_unlock(&physical_lock);
+}
 static Vma *vmas; static size_t vma_count, vma_capacity;
 #ifndef _WIN32
 static int pool_fd=-1;
@@ -435,13 +460,18 @@ static ABI int32_t direct_allocate(int64_t low, int64_t high, uint64_t size,
         return INVALID;
     uint64_t end = (uint64_t)high < POOL_SIZE ? (uint64_t)high : POOL_SIZE;
     if ((uint64_t)low >= end || size > end - (uint64_t)low) return NO_SPACE;
-    write_lock();
-    if (pool()) { write_unlock(); return NO_MEMORY; }
-    uint64_t start = align_up((uint64_t)low, alignment);
+    const int separate=separate_physical_lock();
+    if (separate) physical_lock_if_separate(separate);
+    else write_lock();
+    int32_t result=NO_SPACE;
+    uint64_t start=0;
+    if (pool()) { result=NO_MEMORY; goto done; }
+    start = align_up((uint64_t)low, alignment);
     int slot = -1;
     for (int i=0; i<LIMIT; ++i) if (!blocks[i].used) { slot=i; break; }
+    if (slot < 0) goto done;
     for (;;) {
-        if (slot<0 || start > end || size > end-start) { write_unlock(); return NO_SPACE; }
+        if (start > end || size > end-start) goto done;
         int overlap = 0;
         for (int i=0; i<LIMIT; ++i) {
             Block b = blocks[i];
@@ -451,9 +481,14 @@ static ABI int32_t direct_allocate(int64_t low, int64_t high, uint64_t size,
         }
         if (!overlap) break;
     }
-    blocks[slot] = (Block){start, size, type, 1}; *out = (int64_t)start;
+    blocks[slot] = (Block){start, size, type, 1};
     ++allocations; live_bytes += size;
-    write_unlock();
+    result=0;
+done:
+    if (separate) physical_unlock_if_separate(separate);
+    else write_unlock();
+    if (result) return result;
+    *out=(int64_t)start;
     printf("Runtime: direct allocation offset=0x%" PRIx64 ", size=%" PRIu64 " bytes, type=%d\n", start, size, type);
     return 0;
 }
@@ -461,8 +496,13 @@ static int32_t map_direct_locked(void **out, uint64_t size, int prot, int flags,
     if (!alignment) alignment=PAGE;
     if (!out || physical < 0 || (uint64_t)physical % PAGE || !size || size % PAGE || !valid_alignment(alignment) ||
         (prot & ~0x37)) return INVALID;
-    if (!direct_range_allocated((uint64_t)physical,size)) return INVALID;
-    int32_t result=place(out,size,prot,flags,alignment,KIND_DIRECT,block_type((uint64_t)physical),(uint64_t)physical);
+    const int separate=separate_physical_lock();
+    physical_lock_if_separate(separate);
+    const int allocated=direct_range_allocated((uint64_t)physical,size);
+    const int type=allocated ? block_type((uint64_t)physical) : -1;
+    physical_unlock_if_separate(separate);
+    if (!allocated) return INVALID;
+    int32_t result=place(out,size,prot,flags,alignment,KIND_DIRECT,type,(uint64_t)physical);
     if (!result) ++maps;
     return result;
 }
@@ -510,7 +550,13 @@ static ABI int32_t direct_release(uint64_t start, uint64_t size) {
     if (start % PAGE || size % PAGE) return INVALID;
     if (!size) return 0;
     write_lock();
-    if (!direct_range_allocated(start,size)) { write_unlock(); return INVALID; }
+    const int separate=separate_physical_lock();
+    physical_lock_if_separate(separate);
+    if (!direct_range_allocated(start,size)) {
+        physical_unlock_if_separate(separate);
+        write_unlock();
+        return INVALID;
+    }
     /* Mappings of released physical pages disappear with them. */
     for (size_t i=0; i<vma_count;) {
         Vma v=vmas[i];
@@ -535,13 +581,19 @@ static ABI int32_t direct_release(uint64_t start, uint64_t size) {
         live_bytes-=e-a;
     }
     host_discard(start,size); /* zero on reuse */
+    physical_unlock_if_separate(separate);
     write_unlock();
     flush_hooks();
     return 0;
 }
 static int32_t map_flexible_locked(void **inout, uint64_t size, int prot, int flags) {
     if (!inout || !size || size%PAGE || (prot & ~0x37)) return INVALID;
-    if (flexible_bytes+size>FLEXIBLE_SIZE || pool()) return NO_MEMORY;
+    if (flexible_bytes+size>FLEXIBLE_SIZE) return NO_MEMORY;
+    const int separate=separate_physical_lock();
+    physical_lock_if_separate(separate);
+    const int pool_error=pool();
+    physical_unlock_if_separate(separate);
+    if (pool_error) return NO_MEMORY;
     uint64_t phys=flex_alloc(size);
     if (phys==UINT64_MAX) return NO_MEMORY;
     int32_t result=place(inout,size,prot,flags,PAGE,KIND_FLEXIBLE,0,phys);
@@ -642,15 +694,21 @@ static ABI int32_t virtual_query(const void *address, int flags, VirtualQueryInf
     return 0;
 }
 static ABI int32_t direct_memory_type(uint64_t phys, int *type, void **start, void **end) {
-    read_lock();
+    const int separate=separate_physical_lock();
+    if (separate) physical_lock_if_separate(separate);
+    else read_lock();
+    Block match={0};
     for (int i=0;i<LIMIT;++i) if (blocks[i].used && phys>=blocks[i].start && phys-blocks[i].start<blocks[i].size) {
-        if (type) *type=blocks[i].type;
-        if (start) *start=(void *)(uintptr_t)blocks[i].start;
-        if (end) *end=(void *)(uintptr_t)(blocks[i].start+blocks[i].size);
-        read_unlock(); return 0;
+        match=blocks[i];
+        break;
     }
-    read_unlock();
-    return ACCESS;
+    if (separate) physical_unlock_if_separate(separate);
+    else read_unlock();
+    if (!match.used) return ACCESS;
+    if (type) *type=match.type;
+    if (start) *start=(void *)(uintptr_t)match.start;
+    if (end) *end=(void *)(uintptr_t)(match.start+match.size);
+    return 0;
 }
 static ABI int32_t batch_map2(BatchEntry *entries, int count, int *processed, int flags) {
     if (!entries || count<0) return INVALID;
@@ -771,6 +829,52 @@ void runtime_memory_set_gpu_hooks(GpuRange map, GpuRange unmap, GpuRange invalid
     write_unlock();
     flush_hooks();
 }
+/* Snapshot one mapped source into caller-owned scratch without touching the
+ * protected guest view. Reject physical aliases: GPU ownership is tracked by VA.
+ * The caller must verify GPU byte ownership and image state before using it. */
+/* Requires the VMA read lock until the returned span is no longer used. */
+static unsigned char *unique_backing_span(uintptr_t address, uint64_t size) {
+    if (!size || size > UINTPTR_MAX-address) return NULL;
+    int ok=0;
+    size_t i=vma_index(address);
+    if (backing_base && i<vma_count && vmas[i].kind!=KIND_RESERVED &&
+        vmas[i].start<=address && size<=vmas[i].end-address) {
+        uint64_t begin=vmas[i].phys+(address-vmas[i].start);
+        uint64_t end=begin+size;
+        ok=1;
+        for (size_t j=0; j<vma_count; ++j) {
+            if (i==j || vmas[j].kind==KIND_RESERVED) continue;
+            uint64_t other=vmas[j].phys;
+            if (other<end && begin<other+(vmas[j].end-vmas[j].start)) {
+                ok=0;
+                break;
+            }
+        }
+        if (ok) return backing_base+begin;
+    }
+    return NULL;
+}
+
+int runtime_memory_read_unique_backing(uintptr_t address, void *scratch, uint64_t size) {
+    if (!scratch) return 0;
+    read_lock();
+    unsigned char *src = unique_backing_span(address, size);
+    if (src) memcpy(scratch, src, size);
+    read_unlock();
+    return src != NULL;
+}
+
+/* The GPU caller checks ownership and invalidates dst before commit. */
+int runtime_memory_move_unique_backing(uintptr_t dst_addr, uintptr_t src_addr,
+                                       uint64_t size, int commit) {
+    read_lock();
+    unsigned char *src = unique_backing_span(src_addr, size);
+    unsigned char *dst = unique_backing_span(dst_addr, size);
+    int valid = src && dst;
+    if (valid && commit) memmove(dst, src, size);
+    read_unlock();
+    return valid;
+}
 /* Writes through the backing view; 0 when part of the range has no backing. */
 int runtime_memory_write_backing(uintptr_t address, const void *data, uint64_t size) {
     read_lock();
@@ -837,7 +941,22 @@ int runtime_memory_region(uintptr_t address, uintptr_t *start, uintptr_t *end, i
 }
 /* GPU page tracking: restrict host access, never beyond the guest's own protection. */
 void runtime_memory_gpu_protect(uintptr_t address, uint64_t size, int read, int write) {
+#ifdef __linux__
+    static _Thread_local int trace = -1;
+    static _Thread_local unsigned reported;
+    if (trace < 0) {
+        const char *value = getenv("GOW3_TRACE_SLOW_PROTECT");
+        trace = value && strcmp(value, "1") == 0;
+    }
+    const int measure = trace && reported < 128;
+    struct timespec begin, locked, finished;
+    unsigned calls = 0;
+    if (measure) clock_gettime(CLOCK_MONOTONIC, &begin);
+#endif
     read_lock();
+#ifdef __linux__
+    if (measure) clock_gettime(CLOCK_MONOTONIC, &locked);
+#endif
     for (size_t i=vma_index(address); i<vma_count && vmas[i].start<address+size; ++i) {
         if (vmas[i].kind==KIND_RESERVED) continue;
         uintptr_t a=vmas[i].start>address ? vmas[i].start : address;
@@ -845,8 +964,26 @@ void runtime_memory_gpu_protect(uintptr_t address, uint64_t size, int read, int 
         int guest=host_prot(vmas[i].prot);
         int want=(read ? PROT_READ : 0)|(write ? PROT_WRITE|PROT_READ : 0)|(guest & PROT_EXEC);
         host_protect(a,b-a,guest & want);
+#ifdef __linux__
+        if (measure) ++calls;
+#endif
     }
     read_unlock();
+#ifdef __linux__
+    if (measure) {
+        clock_gettime(CLOCK_MONOTONIC, &finished);
+        const int64_t lock_ns = (locked.tv_sec - begin.tv_sec) * INT64_C(1000000000)
+                              + locked.tv_nsec - begin.tv_nsec;
+        const int64_t apply_ns = (finished.tv_sec - locked.tv_sec) * INT64_C(1000000000)
+                               + finished.tv_nsec - locked.tv_nsec;
+        if (lock_ns + apply_ns >= 2000000) {
+            ++reported;
+            fprintf(stderr, "Slow GPU protect: bytes=%" PRIu64 " write=%d calls=%u "
+                    "read_lock_us=%" PRId64 " apply_unlock_us=%" PRId64 "\n",
+                    size, write, calls, lock_ns / 1000, apply_ns / 1000);
+        }
+    }
+#endif
 }
 /* Host view of a guest range, for the GPU backend: the range must be mapped. */
 int runtime_memory_is_mapped(uintptr_t address, uint64_t size) {

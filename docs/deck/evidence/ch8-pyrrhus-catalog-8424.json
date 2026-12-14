@@ -1,0 +1,62 @@
+{
+  "build": "7529c943a987f6ab319411cf9dce52aff14710b6167f6f280a55666c66abcffb",
+  "excluded": "First A2 had the falling intro spawn instead of checkpoint 4. Replacement checked within 2 units of reference before capture.",
+  "runs": [
+    {
+      "run": "20261120-144804-pyrrhus-cp04-cold-A1",
+      "xyz": [
+        56.7310486,
+        -520.483643,
+        35.1074562
+      ],
+      "stage_lines": 208,
+      "logged_pipeline_keys": 69,
+      "p95_ms": 33.8226,
+      "p99_ms": 40.0805,
+      "max_ms": 212.001,
+      "over_50ms_count": 8
+    },
+    {
+      "run": "20261120-144804-pyrrhus-cp04-cold-B1",
+      "xyz": [
+        56.7310486,
+        -520.483643,
+        35.1074562
+      ],
+      "stage_lines": 18,
+      "logged_pipeline_keys": 5,
+      "p95_ms": 33.9576,
+      "p99_ms": 38.094,
+      "max_ms": 108.997,
+      "over_50ms_count": 7
+    },
+    {
+      "run": "20261120-144804-pyrrhus-cp04-cold-B2",
+      "xyz": [
+        56.7310486,
+        -520.483704,
+        35.1074562
+      ],
+      "stage_lines": 18,
+      "logged_pipeline_keys": 5,
+      "p95_ms": 34.0115,
+      "p99_ms": 39.2424,
+      "max_ms": 110.472,
+      "over_50ms_count": 9
+    },
+    {
+      "run": "20261120-150120-pyrrhus-cp04-origin-A2",
+      "xyz": [
+        56.7310486,
+        -520.483643,
+        35.1074562
+      ],
+      "stage_lines": 207,
+      "logged_pipeline_keys": 69,
+      "p95_ms": 34.0868,
+      "p99_ms": 40.8243,
+      "max_ms": 273.118,
+      "over_50ms_count": 12
+    }
+  ]
+}

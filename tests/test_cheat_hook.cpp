@@ -47,12 +47,16 @@ int main() {
     // Tactical Echo: only the local player's active scan is kept going.
     static unsigned char base[0xc00000];
     const uintptr_t b = reinterpret_cast<uintptr_t>(base);
-    std::vector<unsigned char> vtable(0x200), entity(0x1000), ability(0x300);
+    std::vector<unsigned char> vtable(0x200), entity(0x1000), ability(0x300), controller(0x100);
     const uintptr_t is_player = b + 0xa7ab20;
     std::memcpy(vtable.data() + 0x140, &is_player, 8);
     const uintptr_t vt = reinterpret_cast<uintptr_t>(vtable.data());
     std::memcpy(entity.data(), &vt, 8);
-    entity[0x282] = 1;
+    const uintptr_t get_controller = b + 0xb67220;
+    const uintptr_t controller_address = reinterpret_cast<uintptr_t>(controller.data());
+    std::memcpy(vtable.data() + 0x138, &get_controller, 8);
+    std::memcpy(entity.data() + 0x948, &controller_address, 8);
+    controller[0xa0] = 1;
     const uintptr_t owner = reinterpret_cast<uintptr_t>(entity.data());
     std::memcpy(ability.data() + 0x1e0, &owner, 8);
     int state = 2, pulses = 0;
@@ -62,10 +66,14 @@ int main() {
     assert(gow3_echo_continue(a, b, Read, Write));
     std::memcpy(&pulses, ability.data() + 0x2c0, 4);
     assert(pulses == 2 && ability[0x2c6] == 1);
-    entity[0x282] = 0;  // not the player (no controller)
+    controller[0xa0] = 0;  // AI has a controller too, but is not the local player
     ability[0x2c6] = 0;
     assert(!gow3_echo_continue(a, b, Read, Write) && ability[0x2c6] == 0);
-    entity[0x282] = 1;
+    controller[0xa0] = 1;
+    controller[0xa1] = 1;  // remote controller must also remain vulnerable
+    assert(!gow3_player_entity(owner, b, Read, 0));
+    controller[0xa1] = 0;
+    assert(gow3_player_entity(owner, b, Read, 0));
     state = 0;  // idle: left to the game
     std::memcpy(ability.data() + 0x2b8, &state, 4);
     assert(!gow3_echo_continue(a, b, Read, Write));

@@ -119,6 +119,7 @@ public:
     /// dropped and the page is uploaded from the CPU copy. Only for pages the game refills while
     /// it never reads what the GPU wrote there. Guest threads.
     bool NoWaitWrite(VAddr device_addr);
+    bool WriteDisjointTimerLabel(VAddr address, u64 value);
 
     /// Flushes any GPU modified buffer in the logical page range back to CPU memory.
     void ReadMemory(VAddr device_addr, u64 size, bool is_write = false, bool assume_locks = false);
@@ -136,6 +137,9 @@ public:
 
     /// Return true when a region is modified from the GPU
     [[nodiscard]] bool IsRegionGpuModified(VAddr addr, size_t size);
+    [[nodiscard]] bool HasRecordedGpuWrite(VAddr addr, size_t size) {
+        return gpu_modified_ranges.Intersects(addr, size);
+    }
 
     /// Processes the fault buffer.
     void ProcessFaultBuffer();
@@ -163,6 +167,8 @@ private:
     const Buffer* GetArena(u64 first_block, u64 last_block);
 
     void EnsureResident(const Buffer* arena, u64 first_block, u64 last_block);
+    bool AddBdaTableBacking();
+    void BindBdaTablePages(std::span<const vk::BufferCopy> copies);
 
     void DownloadMemory(const Buffer* arena, VAddr device_addr, u64 size);
 
@@ -201,7 +207,12 @@ private:
     std::atomic<bool> pages_shared_with_gpu{false};
 
     std::unique_ptr<FaultManager> fault_manager;
+    std::vector<vk::UniqueDeviceMemory> bda_table_backing;
     std::unique_ptr<Buffer> bda_pagetable_buffer;
+    std::vector<u8> bda_table_pages;
+    u32 bda_table_memory_type{};
+    u64 bda_table_page_bytes{};
+    u64 bda_table_backing_used{};
 
     std::array<const Buffer*, MAX_ARENA_PAGES> address_space{};
     u64 arena_page_bits{MAX_ARENA_PAGE_BITS};
@@ -232,6 +243,7 @@ private:
     u64 resident_report_mark{};
     std::map<u64, u64> resident_by_region; ///< guest address >> 28 -> arena block bytes
     std::map<std::string, u64> resident_by_tag; ///< ResidencyTag -> arena block bytes
+    std::map<u64, u64> resident_shader_readonly_bytes;
     u32 block_size{};
     u32 block_shift{};
     u32 blocks_per_arena_page{};

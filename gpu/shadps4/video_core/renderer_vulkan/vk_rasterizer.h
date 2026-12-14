@@ -54,6 +54,10 @@ public:
         return texture_cache;
     }
 
+    bool OcclusionEnabled() const { return bool(occlusion_pool); }
+    // Reference implementation: complete preceding queries before publishing guest counters.
+    void WriteOcclusionSnapshot(u64* destination, u32 pairs);
+
     void Draw(bool is_indexed, u32 index_offset = 0, const PreparedDraw* prepared = nullptr);
 
     /// gow3: draw preparation workers (vk_draw_prep.h), fed and consumed by Liverpool.
@@ -148,6 +152,7 @@ public:
     /// A guest write hit a protected page.
     /// gow3: nowait: the fault comes from a GOW3_NOWAIT_WRITES instruction (page_manager.cpp).
     bool OnWriteFault(VAddr addr, bool assume_locks, bool nowait = false);
+    bool WriteDisjointTimerLabel(VAddr address, u64 value);
     bool ReadMemory(VAddr addr, u64 size, bool assume_locks = false);
     void ProcessDownloadImages();
     bool IsMapped(VAddr addr, u64 size);
@@ -219,6 +224,10 @@ private:
     void UpdateDepthStencilState() const;
     /// gow3: the squaring pipeline of a scaled MIN/MAX blend when this draw can use it.
     vk::Pipeline SquarePass(const GraphicsPipeline& pipeline) const;
+    void DrainUploadBurst();
+    u64 upload_checkpoint_bytes = 0;
+    u64 previous_upload_batch_tick = 0;
+    bool upload_half_submitted = false;
     void UpdatePrimitiveState(bool is_indexed) const;
     void UpdateRasterizationState() const;
     void UpdateColorBlendingState(const GraphicsPipeline* pipeline) const;
@@ -578,6 +587,13 @@ private:
     std::unique_ptr<ConstantRing> constant_ring;
     /// Submissions (prepared draws) kept alive until stage B reaches the position.
     std::deque<std::pair<u64, std::shared_ptr<const void>>> pipe_keepalive;
+    vk::UniqueQueryPool occlusion_pool;
+    static constexpr u32 OcclusionCapacity = 8192;
+    u32 occlusion_used = 0;
+    bool occlusion_collecting = false;
+    u64 occlusion_total = 0;
+    u32 AllocateOcclusionQuery();
+    void CollectOcclusionQueries();
     std::unique_ptr<DrawPipe> draw_pipe;
 };
 

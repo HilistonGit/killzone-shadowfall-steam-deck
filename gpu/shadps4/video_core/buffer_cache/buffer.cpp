@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "gow3_streaming_diag.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -167,6 +168,7 @@ void UniqueBuffer::Destroy() {
 
 void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
                           VmaAllocationInfo* out_alloc_info) {
+    StreamingDiag::Scope timing{StreamingDiag::BufferAlloc};
     const bool with_bda = bool(buffer_ci.usage & vk::BufferUsageFlagBits::eShaderDeviceAddress);
     if (mem_type != MemoryType::Sparse) {
         const VmaAllocationCreateFlags bda_flag =
@@ -300,11 +302,25 @@ bool StreamBuffer::PrepareMap(u64 size, u64 alignment, bool allow_wait) {
         return false;
     }
 
-    if (alignment > 0) {
-        offset = Common::AlignUp(offset, alignment);
+    const u64 aligned_offset = alignment > 0 ? Common::AlignUp(offset, alignment) : offset;
+    const bool wraps = aligned_offset > this->size_bytes - size;
+    if (wraps && !allow_wait && current_watch_cursor != 0) {
+        // Reject a busy prefix before wrapping. A later smaller allocation can
+        // still use the tail of this block in the same command buffer.
+        for (std::size_t i = 0; i < current_watch_cursor; ++i) {
+            const auto& watch = current_watches[i];
+            if (!scheduler.IsFree(watch.tick)) {
+                busy_wrap_tick = watch.tick;
+                return false;
+            }
+            if (watch.upper_bound >= size) {
+                break;
+            }
+        }
     }
 
-    if (offset + size > this->size_bytes) {
+    if (wraps) {
+        busy_wrap_tick.reset();
         // The buffer would overflow, save the amount of used watches and reset the state.
         invalidation_mark = current_watch_cursor;
         current_watch_cursor = 0;
@@ -316,10 +332,13 @@ bool StreamBuffer::PrepareMap(u64 size, u64 alignment, bool allow_wait) {
         wait_bound = 0;
     }
 
-    if (!WaitPendingOperations(offset + size, allow_wait)) {
+    const u64 start = wraps ? 0 : aligned_offset;
+    if (!WaitPendingOperations(start + size, allow_wait)) {
         return false;
     }
 
+    busy_wrap_tick.reset();
+    offset = start;
     mapped_size = size;
     return true;
 }

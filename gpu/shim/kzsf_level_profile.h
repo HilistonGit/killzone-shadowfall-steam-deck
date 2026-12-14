@@ -1,0 +1,56 @@
+#pragma once
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+namespace KzsfLevelProfile {
+inline std::atomic<bool> guarded_copy_section{false};
+inline std::atomic<bool> direct_copy_section{false};
+inline std::atomic<bool> small_upload_batch_section{false};
+inline std::atomic<bool> constant_writer_only{false};
+inline std::atomic<bool> level_timer_labels{false};
+static_assert(std::atomic<bool>::is_always_lock_free);
+
+inline bool MatchesSection(const char* sections, const char* active) {
+    if (!sections || !active || !*active) return false;
+    const auto active_size = std::strlen(active);
+    while (*sections) {
+        const auto size = std::strcspn(sections, ",");
+        if (size == active_size && std::memcmp(sections, active, size) == 0) return true;
+        sections += size;
+        if (*sections) ++sections;
+    }
+    return false;
+}
+// Called by GPU startup and the section observer, outside the fault handler.
+inline void Enter(const char* section) {
+    small_upload_batch_section.store(
+        MatchesSection(std::getenv("GOW3_SMALL_UPLOAD_BATCH_LEVEL"), section),
+        std::memory_order_relaxed);
+    const char* forced = std::getenv("GOW3_DISJOINT_TIMER_LABEL_WRITE");
+    const char* selected = std::getenv("KZSF_TIMER_LABEL_LEVEL");
+    const char* restrict_writer = std::getenv("GOW3_CONSTANT_LABEL_WRITER_ONLY");
+    const bool guarded = !forced && MatchesSection(std::getenv("GOW3_GUARDED_COPY_LEVEL"), section);
+    guarded_copy_section.store(guarded, std::memory_order_relaxed);
+    direct_copy_section.store(guarded && MatchesSection(std::getenv("GOW3_DIRECT_COPY_LEVEL"), section),
+                              std::memory_order_relaxed);
+    constant_writer_only.store(guarded || (restrict_writer && std::strcmp(restrict_writer, "1") == 0),
+                               std::memory_order_relaxed);
+    const bool enabled = forced ? std::strcmp(forced, "1") == 0 :
+                         (guarded || MatchesSection(selected, section));
+    level_timer_labels.store(enabled, std::memory_order_relaxed);
+}
+
+inline std::uint64_t TextureUploadBatchBytes(std::uint64_t default_bytes) {
+    constexpr std::uint64_t small_batch_bytes = 64ull * 1024 * 1024;
+    return default_bytes > small_batch_bytes &&
+                   small_upload_batch_section.load(std::memory_order_relaxed)
+               ? small_batch_bytes
+               : default_bytes;
+}
+
+inline bool TimerLabelsEnabled() {
+    return level_timer_labels.load(std::memory_order_relaxed);
+}
+}

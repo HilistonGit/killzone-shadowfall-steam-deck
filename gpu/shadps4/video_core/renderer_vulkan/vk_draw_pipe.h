@@ -13,6 +13,7 @@
 
 #include <cstdlib>
 #include "gow3_threads.h"
+#include "gow3_streaming_diag.h"
 
 #include <array>
 #include <atomic>
@@ -23,6 +24,7 @@
 #include <x86intrin.h>
 
 #include "common/assert.h"
+#include "common/debug.h"
 #include "common/thread.h"
 #include "common/types.h"
 
@@ -110,13 +112,8 @@ public:
         const u32 slot = reason < NumReasons ? reason : ReasonRasterizer;
         ++drains_by_reason[slot];
         const u64 start = __rdtsc();
-        for (u32 spins = 0; consumed.load(std::memory_order_acquire) != head; ++spins) {
-            if (spins < 4096) {
-                __builtin_ia32_pause();
-            } else {
-                std::this_thread::yield();
-            }
-        }
+        StreamingDiag::Scope timing{StreamingDiag::DrawDrain};
+        WaitForConsumed(head, false);
         const u64 waited = __rdtsc() - start;
         drain_cycles += waited;
         cycles_by_reason[slot] += waited;
@@ -137,7 +134,9 @@ public:
     /// Statistics (stage A): packets, drains that had to wait, cycles waited, cycles stage B
     /// spent running packets.
     u64 packets = 0, drains = 0, drain_cycles = 0;
-    std::atomic<u64> busy_cycles{0};
+    // Stage B updates this on every packet while stage A increments packets/drains.
+    // Keep the independent writers off the same cache line (false sharing).
+    alignas(64) std::atomic<u64> busy_cycles{0};
 
 private:
     struct Header {
@@ -151,8 +150,44 @@ private:
     }
 
     void WaitForSpace(u64 at, u64 size) {
-        while (at + size - consumed.load(std::memory_order_acquire) > Capacity) {
-            __builtin_ia32_pause();
+        const u64 end = at + size;
+        if (end <= Capacity || consumed.load(std::memory_order_acquire) >= end - Capacity) {
+            return;
+        }
+        ZoneScopedN("DrawPipeWaitForSpace");
+        WaitForConsumed(end - Capacity, true);
+    }
+
+    void WaitForConsumed(u64 target, bool space) {
+        for (u32 spins = 0; consumed.load(std::memory_order_acquire) < target; ++spins) {
+            if (spins < 4096) {
+                __builtin_ia32_pause();
+            } else if (park_producer) {
+                const u32 seen = producer_wake.load(std::memory_order_seq_cst);
+                producer_target.store(target, std::memory_order_seq_cst);
+                // Paired SC publication/recheck prevents a lost wake if B completes
+                // immediately before or after the producer registers its target.
+                if (consumed.load(std::memory_order_seq_cst) < target)
+                    producer_wake.wait(seen, std::memory_order_seq_cst);
+                producer_target.store(0, std::memory_order_seq_cst);
+            } else if (space) {
+                __builtin_ia32_pause();
+            } else {
+                std::this_thread::yield();
+            }
+        }
+    }
+
+    void PublishConsumed(u64 at) {
+        if (!park_producer) {
+            consumed.store(at, std::memory_order_release);
+            return;
+        }
+        consumed.store(at, std::memory_order_seq_cst);
+        const u64 target = producer_target.load(std::memory_order_seq_cst);
+        if (target && at >= target) {
+            producer_wake.fetch_add(1, std::memory_order_seq_cst);
+            producer_wake.notify_one();
         }
     }
 
@@ -161,6 +196,7 @@ private:
         on_stage_b = true;
         stage_b_tid.store(static_cast<u32>(gettid()), std::memory_order_release);
         u64 at = 0;
+        u64 local_busy_cycles = 0; // only stage B writes; stage A only samples the total
         while (true) {
             // Packets follow each other within microseconds while a frame is decoded: spin,
             // and sleep only after a longer pause (between frames).
@@ -195,18 +231,25 @@ private:
             const auto* header = reinterpret_cast<const Header*>(ring.get() + at % Capacity);
             if (header->size == 0) {
                 at += Capacity - at % Capacity;
-                consumed.store(at, std::memory_order_release);
+                PublishConsumed(at);
                 continue;
             }
             const u64 start = __rdtsc();
             handler(context, reinterpret_cast<const u8*>(header + 1), header->payload);
-            busy_cycles.fetch_add(__rdtsc() - start, std::memory_order_relaxed);
+            local_busy_cycles += __rdtsc() - start;
+            busy_cycles.store(local_busy_cycles, std::memory_order_relaxed);
             at += header->size;
-            consumed.store(at, std::memory_order_release);
+            PublishConsumed(at);
         }
     }
 
     static inline thread_local bool on_stage_b = false;
+    const bool park_producer = [] {
+        const char* value = std::getenv("GOW3_PIPE_PARK");
+        return value && value[0] == '1';
+    }();
+    alignas(64) std::atomic<u64> producer_target{0};
+    std::atomic<u32> producer_wake{0};
     Handler handler;
     void* context;
     std::unique_ptr<u8[]> ring;

@@ -1006,7 +1006,6 @@ private:
     // compares thread ids, which on Windows (libc++ over winpthreads) costs two system calls.
     bool recording_threaded{false};
     std::jthread recorder_thread;
-    tracy::VkCtxScope* profiler_scope{};
 };
 
 } // namespace Vulkan

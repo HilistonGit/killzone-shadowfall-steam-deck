@@ -102,6 +102,7 @@ private:
         s64 flip_arg;
         s32 index;
         bool eop;
+        std::chrono::steady_clock::time_point prepared_at{};
 
         operator bool() const noexcept {
             return frame != nullptr;

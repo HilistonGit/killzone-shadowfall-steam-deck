@@ -1,0 +1,65 @@
+{
+  "runs": [
+    {
+      "arm": "A1",
+      "run": "20261120-205302-cassandra-fa04-A1",
+      "flight_8_12_peak_ms": 449.153,
+      "flight_1_4_peak_ms": 331.672,
+      "target_stages": 3,
+      "p99_ms": 40.5683,
+      "runtime_probe_sha256": "d8eca431a61df53a79a491a51ec9ac34c4df288064170c0bdfd645bb3ab4c17e",
+      "runtime_gpu_sha256": "6ff2596aad2263e557eafefb04de71e7bb8ba7621ac7521818f4e7f222cb6ce0",
+      "peak_rss_mib": 4934.01171875,
+      "peak_swap_mib": 0.0,
+      "peak_sampled_gpu_c": 63.0
+    },
+    {
+      "arm": "B1",
+      "run": "20261120-205302-cassandra-fa04-B1",
+      "flight_8_12_peak_ms": 185.186,
+      "flight_1_4_peak_ms": 319.182,
+      "target_stages": 0,
+      "p99_ms": 39.0155,
+      "runtime_probe_sha256": "d8eca431a61df53a79a491a51ec9ac34c4df288064170c0bdfd645bb3ab4c17e",
+      "runtime_gpu_sha256": "6ff2596aad2263e557eafefb04de71e7bb8ba7621ac7521818f4e7f222cb6ce0",
+      "peak_rss_mib": 4889.68359375,
+      "peak_swap_mib": 0.0,
+      "peak_sampled_gpu_c": 64.0
+    },
+    {
+      "arm": "B2",
+      "run": "20261120-205302-cassandra-fa04-B2",
+      "flight_8_12_peak_ms": 179.721,
+      "flight_1_4_peak_ms": 300.411,
+      "target_stages": 0,
+      "p99_ms": 39.4091,
+      "runtime_probe_sha256": "d8eca431a61df53a79a491a51ec9ac34c4df288064170c0bdfd645bb3ab4c17e",
+      "runtime_gpu_sha256": "6ff2596aad2263e557eafefb04de71e7bb8ba7621ac7521818f4e7f222cb6ce0",
+      "peak_rss_mib": 4895.12890625,
+      "peak_swap_mib": 0.0,
+      "peak_sampled_gpu_c": 64.0
+    },
+    {
+      "arm": "A2",
+      "run": "20261120-205302-cassandra-fa04-A2",
+      "flight_8_12_peak_ms": 469.758,
+      "flight_1_4_peak_ms": 307.409,
+      "target_stages": 3,
+      "p99_ms": 39.7084,
+      "runtime_probe_sha256": "d8eca431a61df53a79a491a51ec9ac34c4df288064170c0bdfd645bb3ab4c17e",
+      "runtime_gpu_sha256": "6ff2596aad2263e557eafefb04de71e7bb8ba7621ac7521818f4e7f222cb6ce0",
+      "peak_rss_mib": 4915.02734375,
+      "peak_swap_mib": 0.0,
+      "peak_sampled_gpu_c": 64.0
+    }
+  ],
+  "files": [
+    "0x000000005e9a8c92_10.spv",
+    "0x00000000fdd81f16_0.spv",
+    "0x000005ea1270ce1e.meta",
+    "0x00000fdecdde44bc.meta",
+    "g_0xfa04e148cfd180c5.key"
+  ],
+  "pipeline_count": 8471,
+  "visual_review": "A1 and B1 route-002 show the same interior. Black foreground geometry partially covers both views. This flight demonstrates a reproducible pipeline stall; it does not verify unobstructed player-view image quality."
+}

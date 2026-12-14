@@ -1,0 +1,138 @@
+{
+  "settings": "720p, LOD 50%, native target 30, port cap off, split frame labels on",
+  "survey": [
+    {
+      "run": "20261120-133640-campaign-chapter-07-checkpoint-02",
+      "start": [
+        728.828491,
+        93.1626053,
+        964.109009
+      ],
+      "route_length": 333.0722113202363,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 100.6,
+      "average_fps": 52.03479032075327,
+      "p95_ms": 32.6241,
+      "p99_ms": 33.5327,
+      "max_ms": 106.39,
+      "over_50ms_count": 5
+    },
+    {
+      "run": "20261120-133640-campaign-chapter-07-checkpoint-03",
+      "start": [
+        759.195129,
+        -0.249068528,
+        163.315399
+      ],
+      "route_length": 331.4696277660506,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 61.1,
+      "average_fps": 40.008985798082215,
+      "p95_ms": 35.8944,
+      "p99_ms": 41.7042,
+      "max_ms": 318.179,
+      "over_50ms_count": 12
+    },
+    {
+      "run": "20261120-133640-campaign-chapter-07-checkpoint-04",
+      "start": [
+        731.256775,
+        0.384754181,
+        49.7923698
+      ],
+      "route_length": 334.44159023602504,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 139.9,
+      "average_fps": 42.11585878679168,
+      "p95_ms": 33.5854,
+      "p99_ms": 39.8796,
+      "max_ms": 290.03,
+      "over_50ms_count": 10
+    }
+  ],
+  "ring_abba": [
+    {
+      "run": "20261120-134526-spire-cp04-ring-A1",
+      "start": [
+        731.256775,
+        0.384754181,
+        49.7923698
+      ],
+      "route_length": 334.24940358161336,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 166.9,
+      "average_fps": 44.53074905028639,
+      "p95_ms": 33.3786,
+      "p99_ms": 34.6108,
+      "max_ms": 106.697,
+      "over_50ms_count": 4
+    },
+    {
+      "run": "20261120-134526-spire-cp04-ring-A2",
+      "start": [
+        731.256775,
+        0.384754181,
+        49.7923698
+      ],
+      "route_length": 334.1853103614615,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 51.9,
+      "average_fps": 44.49636210793576,
+      "p95_ms": 33.401,
+      "p99_ms": 35.1049,
+      "max_ms": 95.4916,
+      "over_50ms_count": 2
+    },
+    {
+      "run": "20261120-134526-spire-cp04-ring-B1",
+      "start": [
+        731.256714,
+        0.384754181,
+        49.7923698
+      ],
+      "route_length": 335.09485386492895,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 100.8,
+      "average_fps": 44.44792561881402,
+      "p95_ms": 33.4252,
+      "p99_ms": 34.4605,
+      "max_ms": 95.4189,
+      "over_50ms_count": 3
+    },
+    {
+      "run": "20261120-134526-spire-cp04-ring-B2",
+      "start": [
+        759.195129,
+        -0.249068528,
+        163.315399
+      ],
+      "route_length": 333.1698926035949,
+      "engine_targets": [
+        30
+      ],
+      "logged_stall_alloc_ms": 88.6,
+      "average_fps": 42.290942337210545,
+      "p95_ms": 33.6191,
+      "p99_ms": 38.8064,
+      "max_ms": 72.6656,
+      "over_50ms_count": 5
+    }
+  ],
+  "decision": "Keep player profile. The alternate 504 MiB staging layout does not reproducibly improve frame pacing.",
+  "ring_layouts": {
+    "A": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+    "B": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:11,d:24:1,d:32:1"
+  }
+}

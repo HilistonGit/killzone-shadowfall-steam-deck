@@ -1,0 +1,50 @@
+{
+  "run": "20261120-160948-ch6-idle-word-sampling",
+  "scope": "Host guest mapping at descriptor recording, before execution. Not the values consumed by the GPU. Frame capture timings must not be used as performance baselines.",
+  "samples": [
+    {
+      "frame": "frame_20261120-161110_1.txt",
+      "host_words": [
+        "0x2069005b",
+        "0x0",
+        "0xcb7355",
+        "0xfff2d083"
+      ],
+      "unsigned_delta": 3751215013,
+      "would_enter_idle_loop": false
+    },
+    {
+      "frame": "frame_20261120-161124_2.txt",
+      "host_words": [
+        "0xb9ec057e",
+        "0x0",
+        "0xcb7355",
+        "0xfff79274"
+      ],
+      "unsigned_delta": 1175714434,
+      "would_enter_idle_loop": false
+    },
+    {
+      "frame": "frame_20261120-161142_3.txt",
+      "host_words": [
+        "0x15f7e17e",
+        "0x0",
+        "0xcb7355",
+        "0xfff97bbc"
+      ],
+      "unsigned_delta": 3926400642,
+      "would_enter_idle_loop": false
+    },
+    {
+      "frame": "frame_20261120-161202_4.txt",
+      "host_words": [
+        "0xcdbe7ff9",
+        "0x0",
+        "0xcb7355",
+        "0xfff9db9c"
+      ],
+      "unsigned_delta": 843153415,
+      "would_enter_idle_loop": false
+    }
+  ]
+}

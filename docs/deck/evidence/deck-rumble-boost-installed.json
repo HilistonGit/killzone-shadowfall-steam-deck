@@ -1,0 +1,12 @@
+{
+  "build": "551a8277cd129dcf282d1246751c874db648c4d80c66833dd87a53a5d48502ba",
+  "previous_build": "2d82162f32a4d65f95610b1db90aaf7e9b7f3185db4db6fa4e17bfac4c9ab837",
+  "vibration_percent": 200,
+  "default_percent": 100,
+  "saturation": true,
+  "numeric_test_cases": 51456,
+  "game_started": false,
+  "physical_strength_verification_pending": true,
+  "performance_code_unchanged": true,
+  "rollback": "environment\\config-backups\\deck-steam-record-before-rumble-boost-20261118-162025.sh"
+}

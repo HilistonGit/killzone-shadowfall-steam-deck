@@ -1,0 +1,927 @@
+{
+  "diagnosis": "The original 512MiB reserve had only 16MiB GPU rings. Frequent 24/32MiB dedicated GPU requests bypassed it and idle trimming recreated these buffers during gameplay.",
+  "change": "Existing reserve mechanism configured with exact workload size classes; no staging ownership, synchronization or graphics changes.",
+  "baseline_layout": "h:16:16,h:32:1,h:160:1,d:16:4",
+  "candidate_layout": "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1",
+  "baseline_reserve_mib": {
+    "host": 448,
+    "device": 64,
+    "total": 512
+  },
+  "candidate_reserve_mib": {
+    "host": 360,
+    "device": 144,
+    "total": 504
+  },
+  "settings": {
+    "resolution": "720p",
+    "lod_percent": 50,
+    "fps_limit": 30,
+    "gamescope_limit": 0,
+    "max_temperature_c": 80
+  },
+  "isolated_staging_comparison": {
+    "pairs": [
+      {
+        "route": "fast-detail-forest-ch2",
+        "conditions_matched": true,
+        "A": {
+          "run": "20261118-104512-forest-ch2-1-A",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2098,
+            "duration_s": 69.9281779,
+            "average_fps": 30.002211740740922,
+            "low_1pct_fps": 28.45353801453651,
+            "p50_ms": 33.3262,
+            "p95_ms": 33.4547,
+            "p99_ms": 33.5347,
+            "max_ms": 47.6917,
+            "frametime_stddev_ms": 0.5151647450102269,
+            "over_30fps_budget_count": 976,
+            "over_30fps_budget_pct": 46.520495710200194,
+            "over_20ms_count": 2098,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2085,
+            "over_33ms_pct": 99.38036224976167,
+            "over_35ms_count": 5,
+            "over_35ms_pct": 0.23832221163012393,
+            "over_40ms_count": 2,
+            "over_40ms_pct": 0.09532888465204957,
+            "over_50ms_count": 0,
+            "over_50ms_pct": 0.0
+          },
+          "gamescope": {
+            "frames": 2100,
+            "duration_s": 70.0001425,
+            "average_fps": 29.999938928695755,
+            "low_1pct_fps": 26.154343757001737,
+            "p50_ms": 33.1535,
+            "p95_ms": 33.8081,
+            "p99_ms": 34.018,
+            "max_ms": 70.8774,
+            "frametime_stddev_ms": 1.1772609809834869,
+            "over_30fps_budget_count": 707,
+            "over_30fps_budget_pct": 33.666666666666664,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 99.95238095238095,
+            "over_33ms_count": 2054,
+            "over_33ms_pct": 97.80952380952381,
+            "over_35ms_count": 10,
+            "over_35ms_pct": 0.47619047619047616,
+            "over_40ms_count": 3,
+            "over_40ms_pct": 0.14285714285714285,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.09523809523809523
+          },
+          "rss_peak_mib": 5116.234375,
+          "swap_peak_mib": 0.0,
+          "vram_peak_mib": 1009.23828125,
+          "temperature_max": 71.0,
+          "image_create_ms_in_native_stalls": 2.2,
+          "staging_allocation_ms_in_native_stalls": 0.0,
+          "new_device_staging_mib_in_stalls": 0.0,
+          "new_host_staging_mib_in_stalls": 0.0,
+          "vma_device_reserved_peak_mib": 4912,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2785,
+            "pitch_span": 0.9999,
+            "max_displacement": 169.09516417981916,
+            "path_length": 2597.163214694357,
+            "bounds": {
+              "x": [
+                -6.357,
+                231.756
+              ],
+              "y": [
+                -313.227,
+                -75.119
+              ],
+              "z": [
+                80.924,
+                91.326
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "B": {
+          "run": "20261118-104512-forest-ch2-1-B",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2098,
+            "duration_s": 69.9282914,
+            "average_fps": 30.002163044412665,
+            "low_1pct_fps": 28.4917292580211,
+            "p50_ms": 33.3276,
+            "p95_ms": 33.4466,
+            "p99_ms": 33.5126,
+            "max_ms": 46.4559,
+            "frametime_stddev_ms": 0.5534219983205007,
+            "over_30fps_budget_count": 980,
+            "over_30fps_budget_pct": 46.71115347950429,
+            "over_20ms_count": 2098,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2089,
+            "over_33ms_pct": 99.57102001906577,
+            "over_35ms_count": 3,
+            "over_35ms_pct": 0.14299332697807435,
+            "over_40ms_count": 2,
+            "over_40ms_pct": 0.09532888465204957,
+            "over_50ms_count": 0,
+            "over_50ms_pct": 0.0
+          },
+          "gamescope": {
+            "frames": 2100,
+            "duration_s": 70.00001549999999,
+            "average_fps": 29.99999335714433,
+            "low_1pct_fps": 26.06834598951531,
+            "p50_ms": 33.1558,
+            "p95_ms": 33.8105,
+            "p99_ms": 34.3405,
+            "max_ms": 69.6068,
+            "frametime_stddev_ms": 1.2434503238069787,
+            "over_30fps_budget_count": 706,
+            "over_30fps_budget_pct": 33.61904761904762,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 99.95238095238095,
+            "over_33ms_count": 2058,
+            "over_33ms_pct": 98.0,
+            "over_35ms_count": 9,
+            "over_35ms_pct": 0.42857142857142855,
+            "over_40ms_count": 3,
+            "over_40ms_pct": 0.14285714285714285,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.09523809523809523
+          },
+          "rss_peak_mib": 5116.2734375,
+          "swap_peak_mib": 0.0,
+          "vram_peak_mib": 1014.01171875,
+          "temperature_max": 68.0,
+          "image_create_ms_in_native_stalls": 2.7,
+          "staging_allocation_ms_in_native_stalls": 0.0,
+          "new_device_staging_mib_in_stalls": 0.0,
+          "new_host_staging_mib_in_stalls": 0.0,
+          "vma_device_reserved_peak_mib": 4904,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2808,
+            "pitch_span": 0.9998,
+            "max_displacement": 169.0751994261725,
+            "path_length": 2596.3519168364874,
+            "bounds": {
+              "x": [
+                -6.248,
+                231.755
+              ],
+              "y": [
+                -315.021,
+                -75.12
+              ],
+              "z": [
+                80.924,
+                91.723
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "environment_difference": {
+          "GOW3_STAGING_RESERVE_LAYOUT": [
+            "h:16:16,h:32:1,h:160:1,d:16:4",
+            "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1"
+          ]
+        },
+        "delta": {
+          "p99_ms": -0.022100000000001785,
+          "max_ms": -1.2357999999999976,
+          "over_50ms_count": 0
+        }
+      },
+      {
+        "route": "fast-detail-patriot-ch4",
+        "conditions_matched": true,
+        "A": {
+          "run": "20261118-104512-patriot-ch4-1-A",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2095,
+            "duration_s": 69.91253900000001,
+            "average_fps": 29.96601224853241,
+            "low_1pct_fps": 22.914537069610436,
+            "p50_ms": 33.3274,
+            "p95_ms": 33.4453,
+            "p99_ms": 33.5495,
+            "max_ms": 149.672,
+            "frametime_stddev_ms": 2.87464645745546,
+            "over_30fps_budget_count": 979,
+            "over_30fps_budget_pct": 46.730310262529834,
+            "over_20ms_count": 2093,
+            "over_20ms_pct": 99.90453460620525,
+            "over_33ms_count": 2077,
+            "over_33ms_pct": 99.14081145584726,
+            "over_35ms_count": 7,
+            "over_35ms_pct": 0.3341288782816229,
+            "over_40ms_count": 5,
+            "over_40ms_pct": 0.2386634844868735,
+            "over_50ms_count": 4,
+            "over_50ms_pct": 0.1909307875894988
+          },
+          "gamescope": {
+            "frames": 2097,
+            "duration_s": 69.9836563,
+            "average_fps": 29.964138927105473,
+            "low_1pct_fps": 20.690411442625145,
+            "p50_ms": 33.1507,
+            "p95_ms": 33.8286,
+            "p99_ms": 34.6121,
+            "max_ms": 173.23,
+            "frametime_stddev_ms": 3.570478644870507,
+            "over_30fps_budget_count": 732,
+            "over_30fps_budget_pct": 34.90701001430615,
+            "over_20ms_count": 2093,
+            "over_20ms_pct": 99.80925131139723,
+            "over_33ms_count": 1983,
+            "over_33ms_pct": 94.56366237482118,
+            "over_35ms_count": 17,
+            "over_35ms_pct": 0.8106819265617549,
+            "over_40ms_count": 6,
+            "over_40ms_pct": 0.2861230329041488,
+            "over_50ms_count": 4,
+            "over_50ms_pct": 0.19074868860276586
+          },
+          "rss_peak_mib": 5124.86328125,
+          "swap_peak_mib": 9.53515625,
+          "vram_peak_mib": 1010.68359375,
+          "temperature_max": 68.0,
+          "image_create_ms_in_native_stalls": 4.3,
+          "staging_allocation_ms_in_native_stalls": 119.2,
+          "new_device_staging_mib_in_stalls": 160.0,
+          "new_host_staging_mib_in_stalls": 48.0,
+          "vma_device_reserved_peak_mib": 4856,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2826,
+            "pitch_span": 1.0,
+            "max_displacement": 112.45803722722535,
+            "path_length": 1731.5441128625064,
+            "bounds": {
+              "x": [
+                -101.486,
+                52.806
+              ],
+              "y": [
+                -36.309,
+                134.75
+              ],
+              "z": [
+                1.118,
+                8.494
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "B": {
+          "run": "20261118-104512-patriot-ch4-1-B",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2098,
+            "duration_s": 69.92866959999999,
+            "average_fps": 30.00200078166509,
+            "low_1pct_fps": 26.67584993386295,
+            "p50_ms": 33.3299,
+            "p95_ms": 33.4489,
+            "p99_ms": 33.541,
+            "max_ms": 58.597,
+            "frametime_stddev_ms": 1.0205220672336808,
+            "over_30fps_budget_count": 996,
+            "over_30fps_budget_pct": 47.47378455672069,
+            "over_20ms_count": 2098,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2081,
+            "over_33ms_pct": 99.18970448045758,
+            "over_35ms_count": 7,
+            "over_35ms_pct": 0.3336510962821735,
+            "over_40ms_count": 4,
+            "over_40ms_pct": 0.19065776930409914,
+            "over_50ms_count": 3,
+            "over_50ms_pct": 0.14299332697807435
+          },
+          "gamescope": {
+            "frames": 2100,
+            "duration_s": 69.9999687,
+            "average_fps": 30.00001341429171,
+            "low_1pct_fps": 23.043398730133163,
+            "p50_ms": 33.1518,
+            "p95_ms": 33.8213,
+            "p99_ms": 34.2643,
+            "max_ms": 89.4964,
+            "frametime_stddev_ms": 2.001795053690421,
+            "over_30fps_budget_count": 727,
+            "over_30fps_budget_pct": 34.61904761904762,
+            "over_20ms_count": 2097,
+            "over_20ms_pct": 99.85714285714286,
+            "over_33ms_count": 2008,
+            "over_33ms_pct": 95.61904761904762,
+            "over_35ms_count": 10,
+            "over_35ms_pct": 0.47619047619047616,
+            "over_40ms_count": 9,
+            "over_40ms_pct": 0.42857142857142855,
+            "over_50ms_count": 3,
+            "over_50ms_pct": 0.14285714285714285
+          },
+          "rss_peak_mib": 5137.8671875,
+          "swap_peak_mib": 0.0,
+          "vram_peak_mib": 1014.61328125,
+          "temperature_max": 71.0,
+          "image_create_ms_in_native_stalls": 5.6000000000000005,
+          "staging_allocation_ms_in_native_stalls": 3.7,
+          "new_device_staging_mib_in_stalls": 32.0,
+          "new_host_staging_mib_in_stalls": 0.0,
+          "vma_device_reserved_peak_mib": 4904,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2808,
+            "pitch_span": 0.9999,
+            "max_displacement": 113.14240334640238,
+            "path_length": 1732.7695513103213,
+            "bounds": {
+              "x": [
+                -99.207,
+                51.562
+              ],
+              "y": [
+                -43.039,
+                132.655
+              ],
+              "z": [
+                1.104,
+                8.87
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "environment_difference": {
+          "GOW3_STAGING_RESERVE_LAYOUT": [
+            "h:16:16,h:32:1,h:160:1,d:16:4",
+            "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1"
+          ]
+        },
+        "delta": {
+          "p99_ms": -0.008500000000005059,
+          "max_ms": -91.07499999999999,
+          "over_50ms_count": -1
+        }
+      }
+    ],
+    "automatic_promotion": false,
+    "limitations": [
+      "Single pair per route; improvement must exceed repeat variability.",
+      "Render camera moves, gameplay streaming origin does not.",
+      "No physical input-to-photon measurement; controller and camera executable hash must match.",
+      "Native log timings can include buffered boundary events.",
+      "Review recorded screenshots separately before accepting visual equivalence."
+    ]
+  },
+  "without_image_pool_comparison": {
+    "pairs": [
+      {
+        "route": "fast-detail-patriot-ch4",
+        "conditions_matched": true,
+        "A": {
+          "run": "20261118-105414-patriot-ch4-1-A",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2092,
+            "duration_s": 69.919887,
+            "average_fps": 29.91995682144052,
+            "low_1pct_fps": 19.11259319664492,
+            "p50_ms": 33.3295,
+            "p95_ms": 33.45,
+            "p99_ms": 33.5363,
+            "max_ms": 199.376,
+            "frametime_stddev_ms": 4.81572323324414,
+            "over_30fps_budget_count": 986,
+            "over_30fps_budget_pct": 47.13193116634799,
+            "over_20ms_count": 2088,
+            "over_20ms_pct": 99.80879541108986,
+            "over_33ms_count": 2071,
+            "over_33ms_pct": 98.9961759082218,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5258126195028681,
+            "over_40ms_count": 9,
+            "over_40ms_pct": 0.43021032504780116,
+            "over_50ms_count": 4,
+            "over_50ms_pct": 0.19120458891013384
+          },
+          "gamescope": {
+            "frames": 2094,
+            "duration_s": 69.9916624,
+            "average_fps": 29.917849186562545,
+            "low_1pct_fps": 17.93125413326081,
+            "p50_ms": 33.1545,
+            "p95_ms": 33.8284,
+            "p99_ms": 34.4614,
+            "max_ms": 230.777,
+            "frametime_stddev_ms": 5.72867283803613,
+            "over_30fps_budget_count": 713,
+            "over_30fps_budget_pct": 34.04966571155683,
+            "over_20ms_count": 2091,
+            "over_20ms_pct": 99.8567335243553,
+            "over_33ms_count": 1998,
+            "over_33ms_pct": 95.41547277936962,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5253104106972302,
+            "over_40ms_count": 8,
+            "over_40ms_pct": 0.38204393505253104,
+            "over_50ms_count": 5,
+            "over_50ms_pct": 0.2387774594078319
+          },
+          "rss_peak_mib": 5118.54296875,
+          "swap_peak_mib": 29.03515625,
+          "vram_peak_mib": 1011.796875,
+          "temperature_max": 70.0,
+          "image_create_ms_in_native_stalls": 178.7,
+          "staging_allocation_ms_in_native_stalls": 130.1,
+          "new_device_staging_mib_in_stalls": 96.0,
+          "new_host_staging_mib_in_stalls": 48.0,
+          "vma_device_reserved_peak_mib": 4464,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2789,
+            "pitch_span": 0.9999,
+            "max_displacement": 111.88936439626423,
+            "path_length": 1731.349728363408,
+            "bounds": {
+              "x": [
+                -101.805,
+                53.46
+              ],
+              "y": [
+                -34.997,
+                135.209
+              ],
+              "z": [
+                1.112,
+                8.866
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "B": {
+          "run": "20261118-105414-patriot-ch4-1-B",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2096,
+            "duration_s": 69.8988144,
+            "average_fps": 29.986202455531203,
+            "low_1pct_fps": 21.683057509353915,
+            "p50_ms": 33.3284,
+            "p95_ms": 33.4568,
+            "p99_ms": 36.0506,
+            "max_ms": 72.0119,
+            "frametime_stddev_ms": 1.983108463846096,
+            "over_30fps_budget_count": 985,
+            "over_30fps_budget_pct": 46.9942748091603,
+            "over_20ms_count": 2094,
+            "over_20ms_pct": 99.90458015267176,
+            "over_33ms_count": 2059,
+            "over_33ms_pct": 98.23473282442748,
+            "over_35ms_count": 21,
+            "over_35ms_pct": 1.001908396946565,
+            "over_40ms_count": 13,
+            "over_40ms_pct": 0.6202290076335878,
+            "over_50ms_count": 7,
+            "over_50ms_pct": 0.33396946564885494
+          },
+          "gamescope": {
+            "frames": 2098,
+            "duration_s": 69.9710995,
+            "average_fps": 29.983807814825035,
+            "low_1pct_fps": 19.685600339567234,
+            "p50_ms": 33.1567,
+            "p95_ms": 33.8838,
+            "p99_ms": 37.7019,
+            "max_ms": 80.1341,
+            "frametime_stddev_ms": 2.447021005441821,
+            "over_30fps_budget_count": 738,
+            "over_30fps_budget_pct": 35.17635843660629,
+            "over_20ms_count": 2097,
+            "over_20ms_pct": 99.95233555767398,
+            "over_33ms_count": 1945,
+            "over_33ms_pct": 92.7073403241182,
+            "over_35ms_count": 26,
+            "over_35ms_pct": 1.2392755004766445,
+            "over_40ms_count": 20,
+            "over_40ms_pct": 0.9532888465204957,
+            "over_50ms_count": 6,
+            "over_50ms_pct": 0.2859866539561487
+          },
+          "rss_peak_mib": 5126.390625,
+          "swap_peak_mib": 0.0,
+          "vram_peak_mib": 1001.75390625,
+          "temperature_max": 70.0,
+          "image_create_ms_in_native_stalls": 166.2,
+          "staging_allocation_ms_in_native_stalls": 22.0,
+          "new_device_staging_mib_in_stalls": 128.0,
+          "new_host_staging_mib_in_stalls": 72.0,
+          "vma_device_reserved_peak_mib": 4728,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2822,
+            "pitch_span": 0.9999,
+            "max_displacement": 111.78686414780586,
+            "path_length": 1689.1791900950518,
+            "bounds": {
+              "x": [
+                -98.497,
+                53.168
+              ],
+              "y": [
+                -37.245,
+                131.922
+              ],
+              "z": [
+                1.114,
+                8.658
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "environment_difference": {
+          "GOW3_STAGING_RESERVE_LAYOUT": [
+            "h:16:16,h:32:1,h:160:1,d:16:4",
+            "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1"
+          ]
+        },
+        "delta": {
+          "p99_ms": 2.5143000000000058,
+          "max_ms": -127.36410000000001,
+          "over_50ms_count": 3
+        }
+      }
+    ],
+    "automatic_promotion": false,
+    "limitations": [
+      "Single pair per route; improvement must exceed repeat variability.",
+      "Render camera moves, gameplay streaming origin does not.",
+      "No physical input-to-photon measurement; controller and camera executable hash must match.",
+      "Native log timings can include buffered boundary events.",
+      "Review recorded screenshots separately before accepting visual equivalence."
+    ]
+  },
+  "combined_repeat_comparison": {
+    "pairs": [
+      {
+        "route": "fast-detail-patriot-ch4",
+        "conditions_matched": true,
+        "A": {
+          "run": "20261118-105414-patriot-ch4-1-A",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2092,
+            "duration_s": 69.919887,
+            "average_fps": 29.91995682144052,
+            "low_1pct_fps": 19.11259319664492,
+            "p50_ms": 33.3295,
+            "p95_ms": 33.45,
+            "p99_ms": 33.5363,
+            "max_ms": 199.376,
+            "frametime_stddev_ms": 4.81572323324414,
+            "over_30fps_budget_count": 986,
+            "over_30fps_budget_pct": 47.13193116634799,
+            "over_20ms_count": 2088,
+            "over_20ms_pct": 99.80879541108986,
+            "over_33ms_count": 2071,
+            "over_33ms_pct": 98.9961759082218,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5258126195028681,
+            "over_40ms_count": 9,
+            "over_40ms_pct": 0.43021032504780116,
+            "over_50ms_count": 4,
+            "over_50ms_pct": 0.19120458891013384
+          },
+          "gamescope": {
+            "frames": 2094,
+            "duration_s": 69.9916624,
+            "average_fps": 29.917849186562545,
+            "low_1pct_fps": 17.93125413326081,
+            "p50_ms": 33.1545,
+            "p95_ms": 33.8284,
+            "p99_ms": 34.4614,
+            "max_ms": 230.777,
+            "frametime_stddev_ms": 5.72867283803613,
+            "over_30fps_budget_count": 713,
+            "over_30fps_budget_pct": 34.04966571155683,
+            "over_20ms_count": 2091,
+            "over_20ms_pct": 99.8567335243553,
+            "over_33ms_count": 1998,
+            "over_33ms_pct": 95.41547277936962,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5253104106972302,
+            "over_40ms_count": 8,
+            "over_40ms_pct": 0.38204393505253104,
+            "over_50ms_count": 5,
+            "over_50ms_pct": 0.2387774594078319
+          },
+          "rss_peak_mib": 5118.54296875,
+          "swap_peak_mib": 29.03515625,
+          "vram_peak_mib": 1011.796875,
+          "temperature_max": 70.0,
+          "image_create_ms_in_native_stalls": 178.7,
+          "staging_allocation_ms_in_native_stalls": 130.1,
+          "new_device_staging_mib_in_stalls": 96.0,
+          "new_host_staging_mib_in_stalls": 48.0,
+          "vma_device_reserved_peak_mib": 4464,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2789,
+            "pitch_span": 0.9999,
+            "max_displacement": 111.88936439626423,
+            "path_length": 1731.349728363408,
+            "bounds": {
+              "x": [
+                -101.805,
+                53.46
+              ],
+              "y": [
+                -34.997,
+                135.209
+              ],
+              "z": [
+                1.112,
+                8.866
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "B": {
+          "run": "20261118-110007-patriot-ch4-1-B",
+          "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+          "frames": {
+            "frames": 2098,
+            "duration_s": 69.92804,
+            "average_fps": 30.002270905919858,
+            "low_1pct_fps": 27.565639037145353,
+            "p50_ms": 33.329,
+            "p95_ms": 33.4378,
+            "p99_ms": 33.5311,
+            "max_ms": 53.5043,
+            "frametime_stddev_ms": 0.8220009496808816,
+            "over_30fps_budget_count": 967,
+            "over_30fps_budget_pct": 46.091515729265964,
+            "over_20ms_count": 2098,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2085,
+            "over_33ms_pct": 99.38036224976167,
+            "over_35ms_count": 5,
+            "over_35ms_pct": 0.23832221163012393,
+            "over_40ms_count": 3,
+            "over_40ms_pct": 0.14299332697807435,
+            "over_50ms_count": 1,
+            "over_50ms_pct": 0.047664442326024785
+          },
+          "gamescope": {
+            "frames": 2100,
+            "duration_s": 69.999707,
+            "average_fps": 30.000125571954175,
+            "low_1pct_fps": 24.392198677942833,
+            "p50_ms": 33.1501,
+            "p95_ms": 33.8218,
+            "p99_ms": 34.4298,
+            "max_ms": 83.9079,
+            "frametime_stddev_ms": 1.7838493128490855,
+            "over_30fps_budget_count": 732,
+            "over_30fps_budget_pct": 34.857142857142854,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 99.95238095238095,
+            "over_33ms_count": 2003,
+            "over_33ms_pct": 95.38095238095238,
+            "over_35ms_count": 12,
+            "over_35ms_pct": 0.5714285714285714,
+            "over_40ms_count": 4,
+            "over_40ms_pct": 0.19047619047619047,
+            "over_50ms_count": 3,
+            "over_50ms_pct": 0.14285714285714285
+          },
+          "rss_peak_mib": 5128.9453125,
+          "swap_peak_mib": 0.0,
+          "vram_peak_mib": 1011.31640625,
+          "temperature_max": 70.0,
+          "image_create_ms_in_native_stalls": 4.7,
+          "staging_allocation_ms_in_native_stalls": 3.9,
+          "new_device_staging_mib_in_stalls": 32.0,
+          "new_host_staging_mib_in_stalls": 0.0,
+          "vma_device_reserved_peak_mib": 4904,
+          "mip_total": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "mip_size_coverage": {
+            "prepared_small": 0,
+            "prepared_large": 0,
+            "large_adopted_lower_bound": 0,
+            "note": "Conservative lower bound from all prepared sizes and total adoptions; native counter may lag final events."
+          },
+          "mip_capture_delta": {
+            "created": 0,
+            "adopted": 0,
+            "expired": 0
+          },
+          "flight": {
+            "completed": true,
+            "heading_span": 6.2808,
+            "pitch_span": 0.9999,
+            "max_displacement": 112.68440989773164,
+            "path_length": 1753.931446312915,
+            "bounds": {
+              "x": [
+                -100.489,
+                51.544
+              ],
+              "y": [
+                -42.781,
+                133.918
+              ],
+              "z": [
+                1.104,
+                8.698
+              ]
+            },
+            "player_teleported": false,
+            "clock": "seconds since capture marker observed"
+          }
+        },
+        "environment_difference": {
+          "GOW3_IMAGE_RESERVE_MB": [
+            "0",
+            "4096"
+          ],
+          "GOW3_STAGING_RESERVE_LAYOUT": [
+            "h:16:16,h:32:1,h:160:1,d:16:4",
+            "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1"
+          ]
+        },
+        "delta": {
+          "p99_ms": -0.005199999999994986,
+          "max_ms": -145.8717,
+          "over_50ms_count": -3
+        }
+      }
+    ],
+    "automatic_promotion": false,
+    "limitations": [
+      "Single pair per route; improvement must exceed repeat variability.",
+      "Render camera moves, gameplay streaming origin does not.",
+      "No physical input-to-photon measurement; controller and camera executable hash must match.",
+      "Native log timings can include buffered boundary events.",
+      "Review recorded screenshots separately before accepting visual equivalence."
+    ]
+  },
+  "decision": "Install combined profile: 4096MiB image pool with corrected GC accounting plus 504MiB staging reserve. Staging change alone had a worse p99 in the no-image-pool test, so it is not selected alone.",
+  "installed": {
+    "game_started": false,
+    "game_closed": true,
+    "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+    "staging_layout": "h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1",
+    "image_reserve_mib": 4096,
+    "rollback": "environment\\config-backups\\deck-steam-record-before-staging-20261118-110413.sh",
+    "remote_rollback": "/home/deck/Games/Killzone/bench/config-backups/deck-steam-record-before-staging-20261118-110413.sh",
+    "player_snapshot_preserved": true
+  },
+  "limits": [
+    "70-second controlled flights, seven captures total; not a full-game stability claim.",
+    "Forest flight partly leaves terrain; useful as secondary resource stress only.",
+    "Camera moves, player streaming origin does not teleport.",
+    "No physical input-to-photon measurement. Input/camera binary and queue settings matched within all A/B pairs.",
+    "Native allocation durations are summed over logged stall windows, not all frame time; native boundary buffering may include nearby events.",
+    "Screenshots were visually spot checked; combat effects are not deterministic."
+  ],
+  "remaining": "Final combined capture still has one frame above50ms; allocations during logged stalls total3.9ms,32MiB device,0MiB host. Continue with upload preparation/waits rather than assuming all hitches eliminated."
+}

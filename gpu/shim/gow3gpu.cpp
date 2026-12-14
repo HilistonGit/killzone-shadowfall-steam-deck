@@ -1,3 +1,5 @@
+#include "kzsf_level_profile.h"
+#include "gow3_copy_bytes.h"
 #include "gow3_write_log.h"
 // gow3: glue between the C loader and the vendored shadPS4 video core.
 #include "gow3_overlay.h"
@@ -109,6 +111,10 @@ u64 MemoryManager::ClampRangeSize(VAddr virtual_addr, u64 size) {
     return runtime_memory_clamp(virtual_addr, size);
 }
 static void CopySparseSerial(VAddr source, u8* dest, u64 size) {
+    static const bool streaming_copy=[] {
+        const char* env=std::getenv("GOW3_COPY_STREAM_STORES");
+        return env && !std::strcmp(env,"1");
+    }();
     while (size) {
         uintptr_t start = 0, end = 0;
         int mapped = 0;
@@ -116,7 +122,7 @@ static void CopySparseSerial(VAddr source, u8* dest, u64 size) {
             end = source + size;
         }
         const u64 n = std::min<u64>(size, end - source);
-        if (mapped) std::memcpy(dest, reinterpret_cast<const void*>(source), n);
+        if (mapped) Gow3Copy::CopyBytes(dest, reinterpret_cast<const void*>(source), n, streaming_copy);
         else std::memset(dest, 0, n);
         source += n; dest += n; size -= n;
     }
@@ -227,6 +233,8 @@ static void StartProfileWriter() {
 #endif
 
 extern "C" int gow3gpu_init(const Gow3GpuConfig* config) {
+    KzsfLevelProfile::Enter(nullptr);
+    VideoCore::LoadRenderDoc();
     Gow3Settings::Load();
 #ifdef GOW3_PGO_GENERATE
     StartProfileWriter();
@@ -270,6 +278,17 @@ extern "C" int gow3gpu_init(const Gow3GpuConfig* config) {
 }
 
 namespace Libraries::Kernel { void StartKernelService(); }
+extern "C" void gow3gpu_set_active_level(const char* level) {
+    KzsfLevelProfile::Enter(level);
+    const char* trace = std::getenv("KZSF_BENCH_SECTION_TRACE");
+    if (trace && std::strcmp(trace, "1") == 0) {
+        std::fprintf(stderr, "SectionProfile: name=%s timer_labels=%d guarded_copy=%d direct_copy=%d\n",
+                     level ? level : "", int(KzsfLevelProfile::TimerLabelsEnabled()),
+                     int(KzsfLevelProfile::guarded_copy_section.load(std::memory_order_relaxed)),
+                     int(KzsfLevelProfile::direct_copy_section.load(std::memory_order_relaxed)));
+    }
+}
+
 extern "C" void gow3gpu_register_kernel(void) {
     Libraries::Kernel::StartKernelService();
     Core::Loader::SymbolsResolver resolver;
@@ -343,12 +362,6 @@ namespace VideoCore {
 namespace {
 std::atomic<u32> screenshot_requests{0};
 }
-void LoadRenderDoc() {}
-void StartCapture() {}
-void EndCapture() {}
-void TriggerCapture() {}
-void SetOutputDir(const std::filesystem::path&, const std::string&) {}
-bool IsRenderDocLoaded() { return false; }
 void RequestScreenshot(ScreenshotRequest request) {
     if (request != ScreenshotRequest::None) {
         screenshot_requests.fetch_add(1, std::memory_order_relaxed);
@@ -401,6 +414,10 @@ extern "C" unsigned gow3gpu_post_effects_off(void) {
 
 extern "C" void gow3gpu_camera_shake_register(int* cell) {
     Gow3Overlay::SetShakeCell(cell);
+}
+
+extern "C" void gow3gpu_scene_aspect_register(float* cell) {
+    Gow3Overlay::RegisterSceneAspect(cell);
 }
 
 extern "C" void gow3gpu_scene_size_register(uint32_t* cell) {

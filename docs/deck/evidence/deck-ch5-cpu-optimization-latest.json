@@ -1,0 +1,1117 @@
+{
+  "selected_build": "542046a5f6daaebca63be487360b870fa77918055bd9c1ccb676fa39d1e37aa8",
+  "settings": {
+    "resolution": "1280x720",
+    "lod_percent": 50,
+    "fps_limit": 30,
+    "limiter": "internal",
+    "frames_queued": 1,
+    "max_temperature_c": 80,
+    "vibration_percent": 200
+  },
+  "accepted": "Skip pointless driver timeline queries when ConstantRing has no published stamps; otherwise use cached completion and query only pending submitted work.",
+  "diagnosis": "Millions of DRM_IOCTL_SYNCOBJ_QUERY calls from ConstantRing::Retire; 21k queries and 24-25 ms per late frame in diagnostic capture. Confirmed by original build disassembly, then measured without strace.",
+  "rejected": {
+    "build": "4feeceb0bb69f3ea119edfa8a01e48f7ba1274e89870c8c97f5b9614c9556b4d",
+    "change": "Publish pending constant ring stamp when tick changes even if ring end is unchanged",
+    "reason": "Train scene 29.112 -> 27.036 FPS, p99 48.675 -> 52.815 ms; 4.17 million driver queries returned. Not promoted; production Stamp reverted and experiment retained in work."
+  },
+  "tests": [
+    {
+      "suite": "deck-plan-cpu-ring-ab-20261118-170040",
+      "route": "fast-detail-forest-ch2",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_DEMAND_POLL",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.9624029,
+            "average_fps": 30.001828310559645,
+            "low_1pct_fps": 27.47221839210077,
+            "p50_ms": 33.3306,
+            "p95_ms": 33.4463,
+            "p99_ms": 33.6274,
+            "max_ms": 43.5238,
+            "frametime_stddev_ms": 0.6372431134479034,
+            "over_30fps_budget_count": 1015,
+            "over_30fps_budget_pct": 48.35636017151025,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2077,
+            "over_33ms_pct": 98.95188184849928,
+            "over_35ms_count": 9,
+            "over_35ms_pct": 0.4287756074321105,
+            "over_40ms_count": 4,
+            "over_40ms_pct": 0.19056693663649357,
+            "over_50ms_count": 0,
+            "over_50ms_pct": 0.0
+          },
+          "poll_stats": {
+            "requests": 37420,
+            "driver_queries": 37420,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5164.90625,
+            "min": 5140.875,
+            "max": 5168.16796875
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 90335,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 30.75393876562848,
+              "user_cpu_pct_one_core": 27.769499236616472,
+              "system_cpu_pct_one_core": 2.984439529012006
+            },
+            {
+              "tid": 90362,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 30.185474093435715,
+              "user_cpu_pct_one_core": 25.026657193286393,
+              "system_cpu_pct_one_core": 5.158816900149325
+            },
+            {
+              "tid": 90329,
+              "name": "gow3-probe",
+              "cpu_pct_one_core": 18.034541725315407,
+              "user_cpu_pct_one_core": 16.087550223055192,
+              "system_cpu_pct_one_core": 1.9469915022602133
+            }
+          ],
+          "gpu": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 68.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.9619909,
+            "average_fps": 30.002004988683076,
+            "low_1pct_fps": 27.574695253659623,
+            "p50_ms": 33.3274,
+            "p95_ms": 33.4512,
+            "p99_ms": 33.558,
+            "max_ms": 45.4558,
+            "frametime_stddev_ms": 0.6213328511097904,
+            "over_30fps_budget_count": 966,
+            "over_30fps_budget_pct": 46.0219151977132,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2084,
+            "over_33ms_pct": 99.28537398761316,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5240590757503573,
+            "over_40ms_count": 2,
+            "over_40ms_pct": 0.09528346831824679,
+            "over_50ms_count": 0,
+            "over_50ms_pct": 0.0
+          },
+          "poll_stats": {
+            "requests": 29002,
+            "driver_queries": 28206,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5157.51953125,
+            "min": 5133.44140625,
+            "max": 5162.26953125
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 90915,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 30.345638645056173,
+              "user_cpu_pct_one_core": 27.214287565359946,
+              "system_cpu_pct_one_core": 3.131351079696228
+            },
+            {
+              "tid": 90942,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 29.790535499110025,
+              "user_cpu_pct_one_core": 24.76614035759744,
+              "system_cpu_pct_one_core": 5.024395141512584
+            },
+            {
+              "tid": 90909,
+              "name": "gow3-probe",
+              "cpu_pct_one_core": 18.133369434240883,
+              "user_cpu_pct_one_core": 16.19762513042867,
+              "system_cpu_pct_one_core": 1.9357443038122137
+            }
+          ],
+          "gpu": {
+            "median": 60.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 70.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-ring-ab-20261118-170040",
+      "route": "fast-detail-patriot-ch4",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_DEMAND_POLL",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 2095,
+            "duration_s": 69.9520415,
+            "average_fps": 29.949090192028205,
+            "low_1pct_fps": 21.54282313157556,
+            "p50_ms": 33.3288,
+            "p95_ms": 33.4504,
+            "p99_ms": 33.6274,
+            "max_ms": 187.161,
+            "frametime_stddev_ms": 3.6324766913552122,
+            "over_30fps_budget_count": 990,
+            "over_30fps_budget_pct": 47.25536992840095,
+            "over_20ms_count": 2093,
+            "over_20ms_pct": 99.90453460620525,
+            "over_33ms_count": 2074,
+            "over_33ms_pct": 98.99761336515513,
+            "over_35ms_count": 12,
+            "over_35ms_pct": 0.5727923627684964,
+            "over_40ms_count": 7,
+            "over_40ms_pct": 0.3341288782816229,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.0954653937947494
+          },
+          "poll_stats": {
+            "requests": 8226,
+            "driver_queries": 8226,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5110.7578125,
+            "min": 5045.6484375,
+            "max": 5150.08203125
+          },
+          "swap_mib": {
+            "median": 32.6015625,
+            "min": 0.0,
+            "max": 101.19921875
+          },
+          "graphics_threads": [
+            {
+              "tid": 90139,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 36.698037778644036,
+              "user_cpu_pct_one_core": 33.52484567913352,
+              "system_cpu_pct_one_core": 3.1731920995105156
+            },
+            {
+              "tid": 90166,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 36.128855339269954,
+              "user_cpu_pct_one_core": 30.351653579623004,
+              "system_cpu_pct_one_core": 5.777201759646948
+            },
+            {
+              "tid": 90206,
+              "name": "brbDriver",
+              "cpu_pct_one_core": 35.44583641202105,
+              "user_cpu_pct_one_core": 35.20393387528706,
+              "system_cpu_pct_one_core": 0.24190253673398548
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 63.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.962213,
+            "average_fps": 30.00190974519345,
+            "low_1pct_fps": 27.23905343511054,
+            "p50_ms": 33.3287,
+            "p95_ms": 33.4526,
+            "p99_ms": 33.5264,
+            "max_ms": 61.2071,
+            "frametime_stddev_ms": 0.9582720840753669,
+            "over_30fps_budget_count": 990,
+            "over_30fps_budget_pct": 47.16531681753216,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2090,
+            "over_33ms_pct": 99.57122439256788,
+            "over_35ms_count": 5,
+            "over_35ms_pct": 0.23820867079561697,
+            "over_40ms_count": 3,
+            "over_40ms_pct": 0.14292520247737017,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.09528346831824679
+          },
+          "poll_stats": {
+            "requests": 13519,
+            "driver_queries": 12503,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5166.609375,
+            "min": 5135.07421875,
+            "max": 5170.2265625
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 90786,
+              "name": "brbDriver",
+              "cpu_pct_one_core": 37.875846370111866,
+              "user_cpu_pct_one_core": 37.60550787235374,
+              "system_cpu_pct_one_core": 0.2703384977581238
+            },
+            {
+              "tid": 90719,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 37.02214585087569,
+              "user_cpu_pct_one_core": 33.73539885181639,
+              "system_cpu_pct_one_core": 3.2867469990592943
+            },
+            {
+              "tid": 90746,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 36.48146885535944,
+              "user_cpu_pct_one_core": 30.619391956604336,
+              "system_cpu_pct_one_core": 5.862076898755105
+            }
+          ],
+          "gpu": {
+            "median": 92.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 64.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-ring-ab-20261118-170040",
+      "route": "chapter5-you-owe-me",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_DEMAND_POLL",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 1361,
+            "duration_s": 59.952632369999996,
+            "average_fps": 22.701255077517455,
+            "low_1pct_fps": 10.27657719217926,
+            "p50_ms": 33.496,
+            "p95_ms": 58.6458,
+            "p99_ms": 63.9174,
+            "max_ms": 196.333,
+            "frametime_stddev_ms": 13.243033951030172,
+            "over_30fps_budget_count": 967,
+            "over_30fps_budget_pct": 71.05069801616459,
+            "over_20ms_count": 1355,
+            "over_20ms_pct": 99.55914768552535,
+            "over_33ms_count": 1312,
+            "over_33ms_pct": 96.39970609845702,
+            "over_35ms_count": 658,
+            "over_35ms_pct": 48.34680382072006,
+            "over_40ms_count": 657,
+            "over_40ms_pct": 48.27332843497428,
+            "over_50ms_count": 647,
+            "over_50ms_pct": 47.538574577516535
+          },
+          "poll_stats": {
+            "requests": 20297551,
+            "driver_queries": 20297551,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5074.9765625,
+            "min": 5065.92578125,
+            "max": 5150.13671875
+          },
+          "swap_mib": {
+            "median": 146.24609375,
+            "min": 68.0078125,
+            "max": 151.61328125
+          },
+          "graphics_threads": [
+            {
+              "tid": 89937,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 73.68756963554468,
+              "user_cpu_pct_one_core": 36.11551593548034,
+              "system_cpu_pct_one_core": 37.57205370006433
+            },
+            {
+              "tid": 89964,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 73.43929615294513,
+              "user_cpu_pct_one_core": 68.72209998355379,
+              "system_cpu_pct_one_core": 4.717196169391337
+            },
+            {
+              "tid": 89950,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 37.52239900354442,
+              "user_cpu_pct_one_core": 36.595511335172795,
+              "system_cpu_pct_one_core": 0.9268876683716312
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 69.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 1748,
+            "duration_s": 59.953014,
+            "average_fps": 29.156165526557178,
+            "low_1pct_fps": 13.85809312638581,
+            "p50_ms": 33.3459,
+            "p95_ms": 42.5648,
+            "p99_ms": 46.9446,
+            "max_ms": 171.154,
+            "frametime_stddev_ms": 6.860702271398475,
+            "over_30fps_budget_count": 952,
+            "over_30fps_budget_pct": 54.46224256292906,
+            "over_20ms_count": 1747,
+            "over_20ms_pct": 99.94279176201373,
+            "over_33ms_count": 1594,
+            "over_33ms_pct": 91.18993135011442,
+            "over_35ms_count": 307,
+            "over_35ms_pct": 17.562929061784896,
+            "over_40ms_count": 161,
+            "over_40ms_pct": 9.210526315789474,
+            "over_50ms_count": 7,
+            "over_50ms_pct": 0.40045766590389015
+          },
+          "poll_stats": {
+            "requests": 26353380,
+            "driver_queries": 0,
+            "empty_skips": 26353380,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5252.8828125,
+            "min": 5248.61328125,
+            "max": 5254.41796875
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 90531,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 57.95563482068138,
+              "user_cpu_pct_one_core": 49.38065086263712,
+              "system_cpu_pct_one_core": 8.57498395804426
+            },
+            {
+              "tid": 90558,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 56.399556650688794,
+              "user_cpu_pct_one_core": 47.029979584563215,
+              "system_cpu_pct_one_core": 9.369577066125581
+            },
+            {
+              "tid": 90544,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 47.64247843870923,
+              "user_cpu_pct_one_core": 46.84788533062791,
+              "system_cpu_pct_one_core": 0.7945931080813214
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 73.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-ring-street-ba-20261118-171253",
+      "route": "fast-detail-patriot-ch4",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_DEMAND_POLL",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 2098,
+            "duration_s": 69.96002030000001,
+            "average_fps": 29.9885561925716,
+            "low_1pct_fps": 24.817232897440302,
+            "p50_ms": 33.3265,
+            "p95_ms": 33.4507,
+            "p99_ms": 33.5353,
+            "max_ms": 122.236,
+            "frametime_stddev_ms": 2.207051212358855,
+            "over_30fps_budget_count": 977,
+            "over_30fps_budget_pct": 46.56816015252622,
+            "over_20ms_count": 2097,
+            "over_20ms_pct": 99.95233555767398,
+            "over_33ms_count": 2083,
+            "over_33ms_pct": 99.28503336510963,
+            "over_35ms_count": 6,
+            "over_35ms_pct": 0.2859866539561487,
+            "over_40ms_count": 3,
+            "over_40ms_pct": 0.14299332697807435,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.09532888465204957
+          },
+          "poll_stats": {
+            "requests": 10707,
+            "driver_queries": 10707,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5170.154296875,
+            "min": 5146.8984375,
+            "max": 5179.19140625
+          },
+          "swap_mib": {
+            "median": 3.13671875,
+            "min": 0.0,
+            "max": 27.6953125
+          },
+          "graphics_threads": [
+            {
+              "tid": 91840,
+              "name": "brbDriver",
+              "cpu_pct_one_core": 37.72564479181656,
+              "user_cpu_pct_one_core": 37.37041273162996,
+              "system_cpu_pct_one_core": 0.3552320601865966
+            },
+            {
+              "tid": 91772,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 37.01518067144337,
+              "user_cpu_pct_one_core": 33.9743942362461,
+              "system_cpu_pct_one_core": 3.040786435197267
+            },
+            {
+              "tid": 91799,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 36.517855787182135,
+              "user_cpu_pct_one_core": 30.791514976974195,
+              "system_cpu_pct_one_core": 5.726340810207938
+            }
+          ],
+          "gpu": {
+            "median": 77.5,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 66.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.9621327,
+            "average_fps": 30.00194418029798,
+            "low_1pct_fps": 26.26330893180119,
+            "p50_ms": 33.3295,
+            "p95_ms": 33.4443,
+            "p99_ms": 33.5481,
+            "max_ms": 59.6342,
+            "frametime_stddev_ms": 1.116419956768805,
+            "over_30fps_budget_count": 992,
+            "over_30fps_budget_pct": 47.26060028585041,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2081,
+            "over_33ms_pct": 99.14244878513578,
+            "over_35ms_count": 7,
+            "over_35ms_pct": 0.3334921391138637,
+            "over_40ms_count": 6,
+            "over_40ms_pct": 0.28585040495474034,
+            "over_50ms_count": 2,
+            "over_50ms_pct": 0.09528346831824679
+          },
+          "poll_stats": {
+            "requests": 10950,
+            "driver_queries": 9920,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5165.44140625,
+            "min": 5134.24609375,
+            "max": 5168.6875
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 91349,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 37.12975410330546,
+              "user_cpu_pct_one_core": 33.94679776226435,
+              "system_cpu_pct_one_core": 3.1829563410411112
+            },
+            {
+              "tid": 91376,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 36.53294978936025,
+              "user_cpu_pct_one_core": 30.820679927313257,
+              "system_cpu_pct_one_core": 5.712269862046994
+            },
+            {
+              "tid": 91416,
+              "name": "brbDriver",
+              "cpu_pct_one_core": 36.490320909792736,
+              "user_cpu_pct_one_core": 36.220338005865145,
+              "system_cpu_pct_one_core": 0.2699829039275942
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 65.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-ring-street-ba-20261118-171253",
+      "route": "chapter5-entry-streets",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_DEMAND_POLL",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 1489,
+            "duration_s": 59.916120799999995,
+            "average_fps": 24.851408604543703,
+            "low_1pct_fps": 19.60308458456555,
+            "p50_ms": 39.6394,
+            "p95_ms": 44.9118,
+            "p99_ms": 48.205,
+            "max_ms": 58.4374,
+            "frametime_stddev_ms": 2.7264644013179224,
+            "over_30fps_budget_count": 1485,
+            "over_30fps_budget_pct": 99.7313633310947,
+            "over_20ms_count": 1489,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 1485,
+            "over_33ms_pct": 99.7313633310947,
+            "over_35ms_count": 1479,
+            "over_35ms_pct": 99.32840832773674,
+            "over_40ms_count": 689,
+            "over_40ms_pct": 46.27266621893889,
+            "over_50ms_count": 9,
+            "over_50ms_pct": 0.6044325050369376
+          },
+          "poll_stats": {
+            "requests": 21097589,
+            "driver_queries": 21097589,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5118.78515625,
+            "min": 5055.09765625,
+            "max": 5151.6484375
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 91547,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 72.79271228317,
+              "user_cpu_pct_one_core": 35.246300787258946,
+              "system_cpu_pct_one_core": 37.54641149591106
+            },
+            {
+              "tid": 91574,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 72.47830866112403,
+              "user_cpu_pct_one_core": 67.29892267689303,
+              "system_cpu_pct_one_core": 5.1793859842310095
+            },
+            {
+              "tid": 91560,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 36.43772503922263,
+              "user_cpu_pct_one_core": 35.54415685024987,
+              "system_cpu_pct_one_core": 0.893568188972762
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 74.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 1799,
+            "duration_s": 59.9624692,
+            "average_fps": 30.002100046940694,
+            "low_1pct_fps": 25.890745942596475,
+            "p50_ms": 33.3289,
+            "p95_ms": 33.5064,
+            "p99_ms": 33.7619,
+            "max_ms": 52.4399,
+            "frametime_stddev_ms": 1.001923556385643,
+            "over_30fps_budget_count": 862,
+            "over_30fps_budget_pct": 47.91550861589772,
+            "over_20ms_count": 1798,
+            "over_20ms_pct": 99.9444135630906,
+            "over_33ms_count": 1769,
+            "over_33ms_pct": 98.33240689271818,
+            "over_35ms_count": 13,
+            "over_35ms_pct": 0.7226236798221234,
+            "over_40ms_count": 5,
+            "over_40ms_pct": 0.27793218454697055,
+            "over_50ms_count": 1,
+            "over_50ms_pct": 0.055586436909394105
+          },
+          "poll_stats": {
+            "requests": 25343393,
+            "driver_queries": 0,
+            "empty_skips": 25343393,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5129.412109375,
+            "min": 5064.55859375,
+            "max": 5162.94140625
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 91159,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 56.695820742571044,
+              "user_cpu_pct_one_core": 47.74911026982328,
+              "system_cpu_pct_one_core": 8.946710472747766
+            },
+            {
+              "tid": 91186,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 55.962756942196926,
+              "user_cpu_pct_one_core": 46.81611997843803,
+              "system_cpu_pct_one_core": 9.14663696375889
+            },
+            {
+              "tid": 91172,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 42.7342874536276,
+              "user_cpu_pct_one_core": 41.88459986683033,
+              "system_cpu_pct_one_core": 0.849687586797274
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 73.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-stamp-ab-20261118-172827",
+      "route": "fast-detail-forest-ch2",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_PUBLISH_TICK",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.962194,
+            "average_fps": 30.001917892969452,
+            "low_1pct_fps": 26.910460057380792,
+            "p50_ms": 33.3284,
+            "p95_ms": 33.4477,
+            "p99_ms": 33.5594,
+            "max_ms": 64.2721,
+            "frametime_stddev_ms": 0.9927528349993737,
+            "over_30fps_budget_count": 994,
+            "over_30fps_budget_pct": 47.35588375416865,
+            "over_20ms_count": 2098,
+            "over_20ms_pct": 99.95235826584087,
+            "over_33ms_count": 2083,
+            "over_33ms_pct": 99.23773225345403,
+            "over_35ms_count": 11,
+            "over_35ms_pct": 0.5240590757503573,
+            "over_40ms_count": 4,
+            "over_40ms_pct": 0.19056693663649357,
+            "over_50ms_count": 1,
+            "over_50ms_pct": 0.04764173415912339
+          },
+          "poll_stats": {
+            "requests": 32737,
+            "driver_queries": 31934,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5090.40625,
+            "min": 5072.44921875,
+            "max": 5143.38671875
+          },
+          "swap_mib": {
+            "median": 66.18359375,
+            "min": 0.0,
+            "max": 67.74609375
+          },
+          "graphics_threads": [
+            {
+              "tid": 92304,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 30.43507128124024,
+              "user_cpu_pct_one_core": 27.392985688439957,
+              "system_cpu_pct_one_core": 3.0420855928002855
+            },
+            {
+              "tid": 92331,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 29.880672504982243,
+              "user_cpu_pct_one_core": 24.933729578372436,
+              "system_cpu_pct_one_core": 4.94694292660981
+            },
+            {
+              "tid": 92298,
+              "name": "gow3-probe",
+              "cpu_pct_one_core": 18.0819293179531,
+              "user_cpu_pct_one_core": 16.148641277668805,
+              "system_cpu_pct_one_core": 1.9332880402842936
+            }
+          ],
+          "gpu": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 64.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 2099,
+            "duration_s": 69.9621376,
+            "average_fps": 30.00194207902533,
+            "low_1pct_fps": 27.734078261870977,
+            "p50_ms": 33.3308,
+            "p95_ms": 33.4487,
+            "p99_ms": 33.5408,
+            "max_ms": 45.1656,
+            "frametime_stddev_ms": 0.6176456899000208,
+            "over_30fps_budget_count": 1023,
+            "over_30fps_budget_pct": 48.73749404478323,
+            "over_20ms_count": 2099,
+            "over_20ms_pct": 100.0,
+            "over_33ms_count": 2086,
+            "over_33ms_pct": 99.3806574559314,
+            "over_35ms_count": 10,
+            "over_35ms_pct": 0.47641734159123394,
+            "over_40ms_count": 2,
+            "over_40ms_pct": 0.09528346831824679,
+            "over_50ms_count": 0,
+            "over_50ms_pct": 0.0
+          },
+          "poll_stats": {
+            "requests": 29093,
+            "driver_queries": 28360,
+            "empty_skips": 0,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5144.67578125,
+            "min": 5122.1015625,
+            "max": 5148.44921875
+          },
+          "swap_mib": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "graphics_threads": [
+            {
+              "tid": 92688,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 30.685194114889697,
+              "user_cpu_pct_one_core": 27.65367911188807,
+              "system_cpu_pct_one_core": 3.031515003001626
+            },
+            {
+              "tid": 92715,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 30.087430593171067,
+              "user_cpu_pct_one_core": 24.992208193759883,
+              "system_cpu_pct_one_core": 5.095222399411184
+            },
+            {
+              "tid": 92682,
+              "name": "gow3-probe",
+              "cpu_pct_one_core": 18.089462764389985,
+              "user_cpu_pct_one_core": 16.267707269628442,
+              "system_cpu_pct_one_core": 1.8217554947615404
+            }
+          ],
+          "gpu": {
+            "median": 62.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 64.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    },
+    {
+      "suite": "deck-plan-cpu-stamp-ab-20261118-172827",
+      "route": "chapter5-you-owe-me",
+      "conditions_matched": true,
+      "switch": "GOW3_CONSTANT_RING_PUBLISH_TICK",
+      "runs": [
+        {
+          "mode": "0",
+          "frames": {
+            "frames": 1745,
+            "duration_s": 59.940464399999996,
+            "average_fps": 29.112220224973765,
+            "low_1pct_fps": 13.341338136215063,
+            "p50_ms": 33.3458,
+            "p95_ms": 43.5671,
+            "p99_ms": 48.6746,
+            "max_ms": 167.419,
+            "frametime_stddev_ms": 7.328677146148504,
+            "over_30fps_budget_count": 938,
+            "over_30fps_budget_pct": 53.75358166189112,
+            "over_20ms_count": 1741,
+            "over_20ms_pct": 99.77077363896848,
+            "over_33ms_count": 1552,
+            "over_33ms_pct": 88.93982808022923,
+            "over_35ms_count": 368,
+            "over_35ms_pct": 21.088825214899714,
+            "over_40ms_count": 194,
+            "over_40ms_pct": 11.117478510028654,
+            "over_50ms_count": 16,
+            "over_50ms_pct": 0.9169054441260746
+          },
+          "poll_stats": {
+            "requests": 28573668,
+            "driver_queries": 0,
+            "empty_skips": 28573668,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5176.8828125,
+            "min": 5174.9140625,
+            "max": 5214.828125
+          },
+          "swap_mib": {
+            "median": 37.9453125,
+            "min": 2.89453125,
+            "max": 37.95703125
+          },
+          "graphics_threads": [
+            {
+              "tid": 92115,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 58.902103196482365,
+              "user_cpu_pct_one_core": 50.21325684128336,
+              "system_cpu_pct_one_core": 8.688846355199
+            },
+            {
+              "tid": 92142,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 56.66782841943119,
+              "user_cpu_pct_one_core": 47.151472887546575,
+              "system_cpu_pct_one_core": 9.516355531884619
+            },
+            {
+              "tid": 92128,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 47.929331513631055,
+              "user_cpu_pct_one_core": 47.184573254613994,
+              "system_cpu_pct_one_core": 0.7447582590170572
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 75.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        },
+        {
+          "mode": "1",
+          "frames": {
+            "frames": 1621,
+            "duration_s": 59.9571633,
+            "average_fps": 27.03596886145546,
+            "low_1pct_fps": 12.87301940077609,
+            "p50_ms": 35.8369,
+            "p95_ms": 48.0758,
+            "p99_ms": 52.8153,
+            "max_ms": 164.628,
+            "frametime_stddev_ms": 7.591968060426416,
+            "over_30fps_budget_count": 1240,
+            "over_30fps_budget_pct": 76.49599012954965,
+            "over_20ms_count": 1618,
+            "over_20ms_pct": 99.81492905613818,
+            "over_33ms_count": 1585,
+            "over_33ms_pct": 97.77914867365824,
+            "over_35ms_count": 893,
+            "over_35ms_pct": 55.089450956199876,
+            "over_40ms_count": 240,
+            "over_40ms_pct": 14.805675508945095,
+            "over_50ms_count": 40,
+            "over_50ms_pct": 2.4676125848241828
+          },
+          "poll_stats": {
+            "requests": 4194227,
+            "driver_queries": 4173938,
+            "empty_skips": 19755,
+            "unsubmitted_skips": 0
+          },
+          "rss_mib": {
+            "median": 5041.69140625,
+            "min": 5037.2890625,
+            "max": 5192.48828125
+          },
+          "swap_mib": {
+            "median": 221.734375,
+            "min": 65.67578125,
+            "max": 224.96484375
+          },
+          "graphics_threads": [
+            {
+              "tid": 92503,
+              "name": "shadPS4:GpuComm",
+              "cpu_pct_one_core": 60.25060006768086,
+              "user_cpu_pct_one_core": 49.411780225788256,
+              "system_cpu_pct_one_core": 10.838819841892601
+            },
+            {
+              "tid": 92530,
+              "name": "gow3:DrawRec",
+              "cpu_pct_one_core": 59.754165571105624,
+              "user_cpu_pct_one_core": 55.60066361642617,
+              "system_cpu_pct_one_core": 4.153501954679455
+            },
+            {
+              "tid": 92516,
+              "name": "gow3:VkRecorder",
+              "cpu_pct_one_core": 33.12872873812059,
+              "user_cpu_pct_one_core": 31.920738129787523,
+              "system_cpu_pct_one_core": 1.2079906083330685
+            }
+          ],
+          "gpu": {
+            "median": 99.0,
+            "min": 0.0,
+            "max": 100.0
+          },
+          "max_temperature_c": 74.0,
+          "shader_waits_ms": [],
+          "native_errors": []
+        }
+      ]
+    }
+  ],
+  "multilevel_tools": [
+    "tools/deck_multilevel_ab.py",
+    "tools/deck_multilevel_review.py",
+    "tools/deck_gaming_pipeline.py"
+  ],
+  "manual_game_started": false,
+  "limitations": [
+    "Short warm-cache automatic scenarios, not all game content.",
+    "Image inspection found no obvious artifacts; dynamic actors prevent exact pixel equivalence.",
+    "Input and queue code/settings unchanged; no physical input-to-photon measurement.",
+    "Street-entry reverse B/A confirms 30 FPS, but train scene still about 29.1 FPS with occasional 167-171 ms stalls.",
+    "Texture-load outliers and incomplete constant-ring reuse remain future work; do not enable rejected publication experiment without resolving polling pressure."
+  ],
+  "evidence": [
+    "environment\\logs\\deck-bench\\deck-plan-cpu-ring-ab-20261118-170040\\multilevel-ab-review.json",
+    "environment\\logs\\deck-bench\\deck-plan-cpu-ring-street-ba-20261118-171253\\multilevel-ab-review.json",
+    "environment\\logs\\deck-bench\\deck-plan-cpu-stamp-ab-20261118-172827\\multilevel-ab-review.json"
+  ]
+}

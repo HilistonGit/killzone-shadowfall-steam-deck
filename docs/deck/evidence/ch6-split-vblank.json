@@ -1,0 +1,63 @@
+{
+  "suite": "ch6-split-vblank-20261120-155101",
+  "conditions": "Same verified Escape CP3, 70 s, 720p, LOD 50%, 60 Hz guest VBlank, internal target 30, port limit off, split frame labels. A immediate flips, B serviced at guest VBlank.",
+  "interval_centres_ms": [
+    16.666666666666668,
+    33.333333333333336,
+    50
+  ],
+  "runs": [
+    {
+      "tag": "A1",
+      "within_1ms_pct": [
+        9.29,
+        31.45,
+        0.04
+      ],
+      "average_fps": 33.41651251900167,
+      "p95_ms": 38.9969,
+      "p99_ms": 42.2237,
+      "max_ms": 92.012,
+      "over_50ms_count": 2
+    },
+    {
+      "tag": "B1",
+      "within_1ms_pct": [
+        23.68,
+        64.44,
+        3.5
+      ],
+      "average_fps": 33.45409035206666,
+      "p95_ms": 46.5294,
+      "p99_ms": 49.9915,
+      "max_ms": 99.9402,
+      "over_50ms_count": 22
+    },
+    {
+      "tag": "B2",
+      "within_1ms_pct": [
+        15.25,
+        61.4,
+        3.75
+      ],
+      "average_fps": 33.196746433366094,
+      "p95_ms": 36.3407,
+      "p99_ms": 50.0879,
+      "max_ms": 128.988,
+      "over_50ms_count": 29
+    },
+    {
+      "tag": "A2",
+      "within_1ms_pct": [
+        8.43,
+        33.05,
+        0.04
+      ],
+      "average_fps": 33.22706301562113,
+      "p95_ms": 38.6433,
+      "p99_ms": 41.553,
+      "max_ms": 78.0409,
+      "over_50ms_count": 4
+    }
+  ]
+}

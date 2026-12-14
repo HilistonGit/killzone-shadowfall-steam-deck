@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <string>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -30,6 +31,9 @@ public:
 
     void Open();
     void Close();
+    /// Wait until all writes queued before this call have finished.
+    void Flush();
+    bool ImportCatalog(std::span<const u8> profile, u32 key_version, u32 shader_version);
     [[nodiscard]] bool IsOpened() const {
         return opened;
     }

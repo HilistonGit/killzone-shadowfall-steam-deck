@@ -1,0 +1,30 @@
+{
+  "run": "20261120-165039-ch6-idle-gpu-duration",
+  "matched": 2314,
+  "gpu_records": 2318,
+  "requested_zero": {
+    "n": 68,
+    "requested_median_ms": 0.0,
+    "gpu_median_ms": 0.00112,
+    "gpu_min_ms": 0.001,
+    "gpu_max_ms": 0.00168,
+    "gpu_p95_ms": 0.001466
+  },
+  "requested_5_to_10_ms": {
+    "n": 1140,
+    "requested_median_ms": 7.8990043750000005,
+    "gpu_median_ms": 0.5416799999999999,
+    "gpu_min_ms": 0.0012,
+    "gpu_max_ms": 0.999,
+    "gpu_p95_ms": 0.9528179999999999
+  },
+  "all": {
+    "n": 2314,
+    "requested_median_ms": 6.448580625,
+    "gpu_median_ms": 0.42608,
+    "gpu_min_ms": 0.001,
+    "gpu_max_ms": 0.99948,
+    "gpu_p95_ms": 0.950472
+  },
+  "interpretation": "Diagnostic only. Requested times assume 800 MHz guest ticks. Vulkan timestamps enclose the individual dispatch. Mechanism behind the sub-millisecond durations remains open."
+}

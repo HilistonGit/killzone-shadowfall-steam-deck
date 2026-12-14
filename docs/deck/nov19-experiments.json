@@ -1,0 +1,443 @@
+[
+  {
+    "suite": "cassandra-reserve-abba-20261119-211538",
+    "runs": [
+      {
+        "run": "20261119-211538-cp04-reserve-A1",
+        "arm": "A",
+        "level": [
+          "the_cassandra"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5458,
+        "max_ms": 179.853,
+        "over50": 3
+      },
+      {
+        "run": "20261119-211538-cp04-reserve-A2",
+        "arm": "A",
+        "level": [
+          "the_cassandra"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5056,
+        "max_ms": 143.783,
+        "over50": 2
+      },
+      {
+        "run": "20261119-211538-cp04-reserve-B1",
+        "arm": "B",
+        "level": [
+          "the_cassandra"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5003,
+        "max_ms": 180.054,
+        "over50": 2
+      },
+      {
+        "run": "20261119-211538-cp04-reserve-B2",
+        "arm": "B",
+        "level": [
+          "the_cassandra"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5187,
+        "max_ms": 293.406,
+        "over50": 2
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-ch05-reuse-abba-20261119-152035",
+    "runs": [
+      {
+        "run": "20261119-152035-chapter05-reuse-A1",
+        "arm": "A",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 44.6369,
+        "max_ms": 137.974,
+        "over50": 10
+      },
+      {
+        "run": "20261119-152035-chapter05-reuse-A2",
+        "arm": "A",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 44.6242,
+        "max_ms": 148.26,
+        "over50": 9
+      },
+      {
+        "run": "20261119-152035-chapter05-reuse-B1",
+        "arm": "B",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 45.1077,
+        "max_ms": 140.603,
+        "over50": 8
+      },
+      {
+        "run": "20261119-152035-chapter05-reuse-B2",
+        "arm": "B",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 45.1456,
+        "max_ms": 142.855,
+        "over50": 7
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-ch2-page-rights-20261119-174646",
+    "runs": [
+      {
+        "run": "20261119-174646-ch2-page-rights-A1",
+        "arm": "A",
+        "level": [
+          "behind_enemy_lines"
+        ],
+        "flight_verified": true,
+        "p99_ms": 34.0484,
+        "max_ms": 119.498,
+        "over50": 3
+      },
+      {
+        "run": "20261119-174646-ch2-page-rights-A2",
+        "arm": "A",
+        "level": [
+          "behind_enemy_lines"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5767,
+        "max_ms": 50.4566,
+        "over50": 1
+      },
+      {
+        "run": "20261119-174646-ch2-page-rights-B1",
+        "arm": "B",
+        "level": [
+          "behind_enemy_lines"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5487,
+        "max_ms": 95.7852,
+        "over50": 2
+      },
+      {
+        "run": "20261119-174646-ch2-page-rights-B2",
+        "arm": "B",
+        "level": [
+          "behind_enemy_lines"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.7775,
+        "max_ms": 54.0058,
+        "over50": 1
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-ch5-copy-wait-abba-20261119-130510",
+    "runs": [
+      {
+        "run": "20261119-130510-ch5-copy-wait-A1",
+        "arm": "A",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 35.6619,
+        "max_ms": 471.427,
+        "over50": 3
+      },
+      {
+        "run": "20261119-130510-ch5-copy-wait-A4",
+        "arm": "A",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 34.1133,
+        "max_ms": 204.2,
+        "over50": 2
+      },
+      {
+        "run": "20261119-130510-ch5-copy-wait-B2",
+        "arm": "B",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.6857,
+        "max_ms": 232.139,
+        "over50": 2
+      },
+      {
+        "run": "20261119-130510-ch5-copy-wait-B3",
+        "arm": "B",
+        "level": [
+          "across_the_wall"
+        ],
+        "flight_verified": true,
+        "p99_ms": 34.7381,
+        "max_ms": 211.662,
+        "over50": 5
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-ch7-ring-tail-abba-20261119-113322",
+    "runs": [
+      {
+        "run": "20261119-113322-chapter07-ring-tail-A1",
+        "arm": "A",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5101,
+        "max_ms": 74.8939,
+        "over50": 1
+      },
+      {
+        "run": "20261119-113322-chapter07-ring-tail-A4",
+        "arm": "A",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5335,
+        "max_ms": 35.9176,
+        "over50": 0
+      },
+      {
+        "run": "20261119-113322-chapter07-ring-tail-B2",
+        "arm": "B",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4795,
+        "max_ms": 35.1753,
+        "over50": 0
+      },
+      {
+        "run": "20261119-113322-chapter07-ring-tail-B3",
+        "arm": "B",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4932,
+        "max_ms": 41.6389,
+        "over50": 0
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-epilogue-copy-abba-20261119-202526",
+    "runs": [
+      {
+        "run": "20261119-202526-epilogue-copy-A1",
+        "arm": "A",
+        "level": [
+          "epilogue"
+        ],
+        "flight_verified": null,
+        "p99_ms": 33.4811,
+        "max_ms": 33.7825,
+        "over50": 0
+      },
+      {
+        "run": "20261119-202526-epilogue-copy-A2",
+        "arm": "A",
+        "level": [
+          "epilogue"
+        ],
+        "flight_verified": null,
+        "p99_ms": 33.4925,
+        "max_ms": 33.7535,
+        "over50": 0
+      },
+      {
+        "run": "20261119-202526-epilogue-copy-B1",
+        "arm": "B",
+        "level": [
+          "epilogue"
+        ],
+        "flight_verified": null,
+        "p99_ms": 33.5139,
+        "max_ms": 33.7924,
+        "over50": 0
+      },
+      {
+        "run": "20261119-202526-epilogue-copy-B2",
+        "arm": "B",
+        "level": [
+          "epilogue"
+        ],
+        "flight_verified": null,
+        "p99_ms": 33.4993,
+        "max_ms": 33.9731,
+        "over50": 0
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-escape-overflow-abba-20261119-143215",
+    "runs": [
+      {
+        "run": "20261119-143215-escape-overflow-A1",
+        "arm": "A",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5182,
+        "max_ms": 63.2756,
+        "over50": 1
+      },
+      {
+        "run": "20261119-143215-escape-overflow-A2",
+        "arm": "A",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5974,
+        "max_ms": 72.9331,
+        "over50": 3
+      },
+      {
+        "run": "20261119-143215-escape-overflow-B1",
+        "arm": "B",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 37.9495,
+        "max_ms": 204.589,
+        "over50": 9
+      },
+      {
+        "run": "20261119-143215-escape-overflow-B2",
+        "arm": "B",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4815,
+        "max_ms": 75.0043,
+        "over50": 1
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-escape-reuse-abba-20261119-150618",
+    "runs": [
+      {
+        "run": "20261119-150618-escape-reuse-A1",
+        "arm": "A",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.7306,
+        "max_ms": 103.228,
+        "over50": 6
+      },
+      {
+        "run": "20261119-150618-escape-reuse-A2",
+        "arm": "A",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.95,
+        "max_ms": 71.9992,
+        "over50": 2
+      },
+      {
+        "run": "20261119-150618-escape-reuse-B1",
+        "arm": "B",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.7228,
+        "max_ms": 84.1348,
+        "over50": 3
+      },
+      {
+        "run": "20261119-150618-escape-reuse-B2",
+        "arm": "B",
+        "level": [
+          "escape"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5742,
+        "max_ms": 76.1602,
+        "over50": 1
+      }
+    ]
+  },
+  {
+    "suite": "deck-plan-spire-six-ring-abba-20261119-190242",
+    "runs": [
+      {
+        "run": "20261119-190242-spire-six-ring-A1",
+        "arm": "A",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4728,
+        "max_ms": 35.3511,
+        "over50": 0
+      },
+      {
+        "run": "20261119-190242-spire-six-ring-A2",
+        "arm": "A",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.5092,
+        "max_ms": 93.6878,
+        "over50": 3
+      },
+      {
+        "run": "20261119-190242-spire-six-ring-B1",
+        "arm": "B",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4924,
+        "max_ms": 33.7031,
+        "over50": 0
+      },
+      {
+        "run": "20261119-190242-spire-six-ring-B2",
+        "arm": "B",
+        "level": [
+          "the_spire"
+        ],
+        "flight_verified": true,
+        "p99_ms": 33.4784,
+        "max_ms": 43.6779,
+        "over50": 0
+      }
+    ]
+  }
+]

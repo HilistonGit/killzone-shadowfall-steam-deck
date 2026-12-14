@@ -51,9 +51,12 @@ u32 DefaultWorkerCount() {
     if (const char* env = std::getenv("GOW3_PREP_WORKERS")) {
         return static_cast<u32>(std::clamp(std::atoi(env), 0, 16));
     }
-    // Workers are SCHED_IDLE and claim whole buffers, so more of them only use more idle
-    // cores: half the hardware threads (Steam Deck 4, 16-thread desktop 8).
-    return std::clamp<u32>(Gow3Threads::Available() / 2, 1, 8);
+    // Speculation repeats register/resource decoding. SCHED_IDLE avoids CPU priority
+    // contention, but still consumes shared APU power and memory bandwidth. On an
+    // eight-thread APU keep the normal synchronous fallback; the override above
+    // remains available for measuring workloads that benefit from speculation.
+    const auto available = Gow3Threads::Available();
+    return available <= 8 ? 0 : std::clamp<u32>(available / 2, 1, 8);
 }
 
 /// Flattened user data of one submission: chunks never move, so the GPU thread can read a

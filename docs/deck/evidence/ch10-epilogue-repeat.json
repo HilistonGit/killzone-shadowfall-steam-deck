@@ -1,0 +1,53 @@
+{
+  "menu": "The Savior: Shadow Fall. Additional right inputs yield the same mission start (within 0.001 world units). Three repeats of one route.",
+  "runs": [
+    {
+      "run": "20261120-154139-campaign-chapter-10-checkpoint-02",
+      "xyz": [
+        340.316925,
+        93.2167969,
+        36.6363411
+      ],
+      "native": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 45.760439480402525,
+      "p99_ms": 39.0195,
+      "max_ms": 55.1746,
+      "over_50ms_count": 4
+    },
+    {
+      "run": "20261120-154139-campaign-chapter-10-checkpoint-03",
+      "xyz": [
+        340.316925,
+        93.2167969,
+        36.6363411
+      ],
+      "native": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 45.73016858418786,
+      "p99_ms": 40.295,
+      "max_ms": 51.4437,
+      "over_50ms_count": 2
+    },
+    {
+      "run": "20261120-154139-campaign-chapter-10-checkpoint-04",
+      "xyz": [
+        340.316986,
+        93.2168045,
+        36.6363411
+      ],
+      "native": {
+        "profile_lock": 1,
+        "engine_target_fps": 30
+      },
+      "average_fps": 45.80043431362535,
+      "p99_ms": 39.3882,
+      "max_ms": 51.7333,
+      "over_50ms_count": 2
+    }
+  ]
+}

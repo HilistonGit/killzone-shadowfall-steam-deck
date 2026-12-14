@@ -41,6 +41,12 @@ int gow3gpu_overlay_captures_input(void);
 void gow3gpu_mouse_configure(int look);
 /* Where the guest image starts (fault diagnostics and per-instruction fault policies). */
 void gow3gpu_set_guest_image(const void *base);
+void gow3gpu_set_active_level(const char *section);
+/* Snapshot completed texture reads before the game releases its writer ownership. */
+void gow3gpu_texture_ready(const void *descriptor, const void *pixels, uint64_t size);
+/* Metadata hint only: missing mips or pending GPU copies are not readable pixels. */
+void gow3gpu_texture_mip_address(const void* descriptor);
+void gow3gpu_texture_sync_ready(const void *descriptor, const void *pixels, uint64_t size);
 int gow3gpu_mouse_sample(float *dx, float *dy, uint32_t *buttons, int *wheel);
 /* Controller vibration strength set in the menu, 0 (off) to 100 (the game's own). */
 int gow3gpu_vibration_percent(void);
@@ -70,6 +76,7 @@ void gow3gpu_camera_shake_register(int *cell);
 /* The scene size cell of the upscaler quality modes (src/scene_res_hook.h Gow3SceneSize: requested
  * width, height, then the applied ones); the menu writes the requested pair to switch live. */
 void gow3gpu_scene_size_register(uint32_t *cell);
+void gow3gpu_scene_aspect_register(float *cell);
 /* Number of symbols registered by the vendored libraries (diagnostics). */
 unsigned gow3gpu_symbol_count(void);
 #ifdef __cplusplus

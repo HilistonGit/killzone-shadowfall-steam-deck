@@ -3,6 +3,7 @@
 
 #include "gnm_error.h"
 #include "gnmdriver.h"
+#include "gow3_latency.h"
 
 #include "common/assert.h"
 #include "common/debug.h"
@@ -2356,11 +2357,32 @@ s32 PS4_SYSV_ABI sceGnmSubmitDone() {
     HLE_TRACE;
     LOG_DEBUG(Lib_GnmDriver, "called");
     std::scoped_lock lk{m_submit_lock};
-    WaitGpuIdle();
-    if (!liverpool->IsGpuIdle()) {
-        submission_lock = true;
+    const u64 begin = Gow3Latency::Enabled() && frames_submitted < 20000 ? Gow3Latency::NowUs() : 0;
+    {
+        ZoneScopedN("SubmitDoneWaitPrevious");
+        WaitGpuIdle();
+    }
+    const u64 previous_done = begin ? Gow3Latency::NowUs() : 0;
+    {
+        // Pair the idle check/arming with ResetSubmissionLock: an idle IRQ must
+        // not clear the flag between this check and setting it.
+        std::scoped_lock idle_lock{m_wait_idle};
+        if (!liverpool->IsGpuIdle()) submission_lock = true;
     }
     liverpool->SubmitDone();
+    const u64 submitted = begin ? Gow3Latency::NowUs() : 0;
+    static const bool wait_at_end = EmulatorSettingsImpl::Flag("GOW3_SUBMIT_DONE_WAIT", false);
+    // Opt-in latency experiment: retire this frame before the guest starts the
+    // next one, rather than deferring this wait to its next submission.
+    if (wait_at_end) {
+        ZoneScopedN("SubmitDoneWaitCurrent");
+        WaitGpuIdle();
+    }
+    if (begin) {
+        std::printf("LatencySubmitDone ts_us=%llu release_us=%llu wait_at_end=%d previous_done_us=%llu submitted_us=%llu\n",
+            (unsigned long long)begin, (unsigned long long)Gow3Latency::NowUs(), int(wait_at_end),
+            (unsigned long long)previous_done, (unsigned long long)submitted);
+    }
     send_init_packet = true;
     ++frames_submitted;
     DebugState.IncGnmFrameNum();

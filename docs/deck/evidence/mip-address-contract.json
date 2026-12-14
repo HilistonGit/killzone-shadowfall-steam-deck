@@ -1,0 +1,61 @@
+{
+  "candidate": "0648f59628b1ba98ac0775ac1bfa7bd4de3643f3c29cd6638b617e39ae4c9032",
+  "guest_offsets": {
+    "vtable_base_texture": "0x14e0420",
+    "vtable_derived_texture": "0x16214b0",
+    "set_address": "0x2d08d0",
+    "request_mips": "0x2cf560",
+    "commit_mips": "0x2cfdb0"
+  },
+  "rea_evidence": [
+    "texture-virtual10.c",
+    "texture-mip-request.c",
+    "texture-mip-commit.c",
+    "texture-derived-destructor.c"
+  ],
+  "address_rule": "For kind1: descriptor base = new allocation address - full size at+0x88 + allocated bytes at+0x28. Descriptor at+0x90; this does not make absent mip bytes readable.",
+  "readiness": "Mip commit may queue GPU copy of old data. Address is allocation metadata only, not a completed-pixel signal. No persistent texture-object pointer retained by host.",
+  "implementation": [
+    "Snapshot ImageInfo only for ordinary2D tile13, full chains8..24MiB.",
+    "Additional allocation budget64MiB/4 entries; TTL uses existing30s profile. Empty exact-shape allocations may rebase before registration; full snapshots may not.",
+    "Empty images not registered or guest-page-tracked until exact unaliased first use.",
+    "At adoption keep fresh Dirty state and normal RefreshImage/readback handling. Never use empty image as uploaded pixels.",
+    "GPU-modified source does not prohibit empty allocation; it still prohibits stale full-snapshot adoption.",
+    "Before registration replace complete ImageInfo and guest_begin/end; preserve normal first-use upload and synchronization.",
+    "AllocateImage is shared by FindImage, ExpandImage, overlap format recreation and stencil creation; only exact matching empty Color2D reserves can match. Original RefreshImage/CopyImage remain at original call sites.",
+    "Deduplicate empty reserves by exact description in pending queue and prepared pool. Existing guest aliases do not block empty allocations; full-pixel snapshot guards remain unchanged.",
+    "Admission reserves one entry and24MiB of capacity for a16..24MiB image until a large entry exists; total64MiB/4 limit unchanged. Large credits released on adoption, duplicate rejection and retirement."
+  ],
+  "tests": [
+    "native RelWithDebInfo/Tracy build succeeded",
+    "original mip ABI argument/result preservation passed",
+    "camera jitter integration and pitched horizontal movement passed",
+    "Python camera/coverage tests passed",
+    "Exact-shape predicate: address-only changes allowed for empty allocations, rejected for pixel snapshots; 20 metadata mismatches rejected.",
+    "Actual AllocateImage function compiled in harness: empty address rebase, bounds, credit release; incompatible format and pixel snapshot rejected.",
+    "Actual admission/release functions: three11MiB entries leave room for22MiB;4th small rejected until large present; byte and entry caps and release accounting passed."
+  ],
+  "status": "tested; not accepted as a performance optimization",
+  "limitations": [
+    "Render-camera route does not teleport player streaming origin. Do not claim all gameplay streaming zones covered.",
+    "No physical controller-to-photon test without manual run. Frame queue remains unchanged."
+  ],
+  "measured_hint_age_seconds": {
+    "forest_min": 4.77,
+    "forest_median": 15.21,
+    "forest_max": 44.87,
+    "patriot_min": 7.52,
+    "patriot_median": 20.18,
+    "patriot_max": 64.14
+  },
+  "measured_hint_age_note": "Approximate from nearest flight pose; reflects metadata publication, not pixel-copy completion.",
+  "diagnostic_finding": "Both levels initially filled all4 slots with BC3Unorm4096x2048, while most later requests were BC1/BC3 square4096x4096.90s TTL alone did not fix this.",
+  "allocation_limits": {
+    "bytes": 67108864,
+    "entries": 4,
+    "default_ttl_s": 30,
+    "ab_ttl_s": 90,
+    "pixel_reads_in_mip_hint": false
+  },
+  "results_reference": "environment\\logs\\deck-bench\\deck-plan-fast-mip-balanced-b-20261118-092824\\ab-comparison.json"
+}

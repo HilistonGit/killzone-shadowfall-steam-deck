@@ -98,6 +98,12 @@ inline std::atomic<std::uint64_t> gpu_frames{0};
 inline std::atomic<std::uint64_t> t_resident{0}, t_protect{0}, t_image_create{0}, t_refresh{0},
     t_staging{0}, t_host_wait{0}, t_copy{0}, copy_bytes{0}, t_read_faults{0}, read_faults{0},
     t_write_faults{0}, t_copy_cpu{0}, copy_sys_us{0}, copy_minflt{0}, t_gc{0}, t_readback_wait{0};
+// Streaming substeps are CPU wall times, nested within texture refresh; not GPU execution.
+// Allocation time is nested within the preparation stages and must not be added to them.
+inline std::atomic<std::uint64_t> t_upload_host_prepare{0}, t_upload_detile_prepare{0},
+    t_upload_record{0}, t_staging_alloc{0}, staging_new_host_bytes{0}, staging_new_device_bytes{0};
+inline std::atomic<std::uint64_t> t_detile_pipeline{0}, detile_pipeline_count{0},
+    t_upload_batch_wait{0}, upload_batches{0};
 /// Diagnostics are collected only with GOW3_FRAME_STATS=1.
 inline const bool enabled = [] {
     const char* env = std::getenv("GOW3_FRAME_STATS");

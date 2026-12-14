@@ -3,6 +3,7 @@
 
 #include <boost/container/small_vector.hpp>
 #include "gow3_toggles.h"
+#include "kzsf_level_profile.h"
 #include "common/assert.h"
 #include "common/debug.h"
 #include "common/div_ceil.h"
@@ -82,7 +83,7 @@ struct PageManager::Impl {
         VAddr last = 0;
         bool write = false;
     };
-    static void ProfileFault(void* context, VAddr addr, bool write, u64 ns) {
+    static void ProfileFault(void* context, u64 rip, VAddr addr, bool write, u64 ns) {
         static const bool enabled = [] {
             const char* e = std::getenv("GOW3_FAULT_PROFILE");
             return e && *e == '1';
@@ -93,7 +94,6 @@ struct PageManager::Impl {
         static std::mutex mutex;
         static std::unordered_map<u64, FaultSite> sites;
         static auto window = std::chrono::steady_clock::now();
-        const u64 rip = reinterpret_cast<u64>(Common::GetRip(context));
 #ifdef _WIN32
         const u64 rsp = static_cast<EXCEPTION_POINTERS*>(context)->ContextRecord->Rsp;
 #else
@@ -114,6 +114,15 @@ struct PageManager::Impl {
             }
         }
         std::scoped_lock lock{mutex};
+        // The frame-label writer cycles through adjacent slots. Grouping by RIP
+        // alone hides which slot incurred each synchronization wait.
+        struct LabelWait { u64 count = 0, ns = 0; };
+        static std::unordered_map<VAddr, LabelWait> label_waits;
+        if (write && Gow3GuestImage::Offset(rip) == 0x2f8246) {
+            auto& wait = label_waits[addr];
+            ++wait.count;
+            wait.ns += ns;
+        }
         auto& site = sites[rip];
         ++site.count;
         site.ns += ns;
@@ -150,13 +159,20 @@ struct PageManager::Impl {
         }
         std::printf("\n");
         std::fflush(stdout);
+        for (const auto& [address, wait] : label_waits) {
+            std::printf("Frame label write @%#llx x%llu %.3f ms\n",
+                        static_cast<unsigned long long>(address),
+                        static_cast<unsigned long long>(wait.count), wait.ns / 1e6);
+        }
+        label_waits.clear();
         sites.clear();
     }
 
     static bool GuestFaultSignalHandler(void* context, void* fault_address) {
         const auto start = std::chrono::steady_clock::now();
+        const u64 rip = reinterpret_cast<u64>(Common::GetRip(context));
         const bool handled = HandleGuestFault(context, fault_address);
-        ProfileFault(context, reinterpret_cast<VAddr>(fault_address), Common::IsWriteError(context),
+        ProfileFault(context, rip, reinterpret_cast<VAddr>(fault_address), Common::IsWriteError(context),
                      static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                           std::chrono::steady_clock::now() - start)
                                           .count()));
@@ -192,6 +208,48 @@ struct PageManager::Impl {
         return std::find(sites.begin(), sites.end(), offset) != sites.end();
     }
 
+    static bool WriteDisjointTimerLabel(void* context, VAddr address) {
+        if (!KzsfLevelProfile::TimerLabelsEnabled() || !Common::IsWriteError(context)) {
+            return false;
+        }
+
+        const auto* instruction = static_cast<const u8*>(Common::GetRip(context));
+        if (Gow3GuestImage::Offset(reinterpret_cast<u64>(instruction)) != 0x2f8246 ||
+            instruction[0] != 0x48 || instruction[1] != 0x89 ||
+            instruction[2] != 0x14 || instruction[3] != 0xc8) {
+            return false;
+        }
+#ifdef _WIN32
+        auto* regs = static_cast<EXCEPTION_POINTERS*>(context)->ContextRecord;
+        const u64 target = regs->Rax + regs->Rcx * 8;
+        const u64 value = regs->Rdx;
+#else
+        auto& regs = static_cast<ucontext_t*>(context)->uc_mcontext.gregs;
+        const u64 target = static_cast<u64>(regs[REG_RAX]) + static_cast<u64>(regs[REG_RCX]) * 8;
+        const u64 value = static_cast<u64>(regs[REG_RDX]);
+#endif
+        if (KzsfLevelProfile::constant_writer_only.load(std::memory_order_relaxed)) {
+            if (value != 1) return false;
+#ifdef _WIN32
+            const u64 rsp = regs->Rsp;
+#else
+            const u64 rsp = static_cast<u64>(regs[REG_RSP]);
+#endif
+            // The verified guest leaf has not moved the stack pointer since CALL.
+            if (!rsp || Gow3GuestImage::Offset(*reinterpret_cast<const u64*>(rsp)) != 0x3db5ef)
+                return false;
+        }
+        if (target != address || !rasterizer->WriteDisjointTimerLabel(address, value)) {
+            return false;
+        }
+#ifdef _WIN32
+        regs->Rip += 4;
+#else
+        regs[REG_RIP] += 4;
+#endif
+        return true;
+    }
+
     static bool HandleGuestFault(void* context, void* fault_address) {
         const auto addr = reinterpret_cast<VAddr>(fault_address);
         // gow3: the draw recording thread handles its faults inline too (vk_draw_pipe.h).
@@ -201,6 +259,9 @@ struct PageManager::Impl {
         }
         if (Common::IsWriteError(context)) {
             Gow3Stats::Timer timer{Gow3Stats::t_write_faults};
+            if (!is_gpu_thread && WriteDisjointTimerLabel(context, addr)) {
+                return true;
+            }
             const bool nowait = !is_gpu_thread && IsNoWaitWriteSite(context);
             return rasterizer->OnWriteFault(addr, is_gpu_thread, nowait);
         } else {
@@ -251,7 +312,8 @@ struct PageManager::Impl {
             PageState& state = cached_pages[page];
 
             // Apply the change to the page state
-            const u8 new_count = state.AddDelta<track ? 1 : -1, is_read>();
+            const auto previous_perms = state.Perms();
+            state.AddDelta<track ? 1 : -1, is_read>();
 
             if (auto new_perms = state.Perms(); new_perms != perms) [[unlikely]] {
                 // If the protection changed add pending (un)protect action
@@ -263,7 +325,7 @@ struct PageManager::Impl {
             }
 
             // Only start a new range if the page must be (un)protected
-            if ((new_count == 0 && !track) || (new_count == 1 && track)) {
+            if (previous_perms != perms) {
                 if (range_bytes == 0) {
                     // Start a new potential range
                     range_begin = page;
@@ -315,8 +377,10 @@ struct PageManager::Impl {
             const bool update = mask.Get(page);
 
             // Apply the change to the page state
-            const u8 new_count =
-                update ? state.AddDelta<track ? 1 : -1, is_read>() : state.AddDelta<0, is_read>();
+            const auto previous_perms = state.Perms();
+            if (update) {
+                state.AddDelta<track ? 1 : -1, is_read>();
+            }
 
             if (auto new_perms = state.Perms(); new_perms != perms) [[unlikely]] {
                 // If the protection changed add pending (un)protect action
@@ -333,7 +397,7 @@ struct PageManager::Impl {
             }
 
             // If the page must be (un)protected
-            if ((new_count == 0 && !track) || (new_count == 1 && track)) {
+            if (previous_perms != perms) {
                 if (range_bytes == 0) {
                     // Start a new potential range
                     range_begin = base_page + page;

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <boost/container/small_vector.hpp>
+#include <chrono>
+#include <cstdlib>
+#include "video_core/renderer_vulkan/vk_barrier_merge.h"
 #include "gow3_toggles.h"
 #include "video_core/buffer_cache/buffer.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
@@ -369,6 +372,7 @@ void Runtime::DownloadImage(VideoCore::Image* src, const VideoCore::Buffer* dst,
 }
 
 void Runtime::CopyImage(VideoCore::Image* src, VideoCore::Image* dst) {
+    const TransferMark mark{*this, "image copy", *dst};
     TraceOp("copy into", dst);
     const u32 num_mips = std::min(src->info.resources.levels, dst->info.resources.levels);
 
@@ -471,6 +475,7 @@ void Runtime::CopyImage(VideoCore::Image* src, VideoCore::Image* dst) {
 
 void Runtime::CopyImageWithBuffer(VideoCore::Image* src, VideoCore::Image* dst,
                                   const VideoCore::Buffer* buffer, u64 offset) {
+    const TransferMark mark{*this, "image copy via buffer", *dst};
     TraceOp("copy (buffer) into", dst);
     // gow3: the mips and layers both images have. Upstream asserted one mip and equal layers,
     // which closed Killzone on drivers without VK_KHR_maintenance8 (depth <-> colour copies go
@@ -954,6 +959,32 @@ void Runtime::AccessBuffer(const VideoCore::Buffer* handle, u64 offset, u64 size
 
 void Runtime::FlushBarriers() {
     BeforeImageAccess();
+    static const bool compact = [] {
+        const char* v = std::getenv("GOW3_MERGE_IMAGE_BARRIERS");
+        return v && v[0] == '1';
+    }();
+    static const bool stats = [] {
+        const char* v = std::getenv("GOW3_BARRIER_STATS");
+        return v && v[0] == '1';
+    }();
+    const size_t before = image_barriers.size();
+    if (compact && before > 1) {
+        image_barriers.resize(CompactImageBarriers(std::span<vk::ImageMemoryBarrier2>(
+            image_barriers.data(), image_barriers.size())));
+    }
+    if (stats && (before || memory_barrier.srcStageMask)) {
+        static u64 calls = 0, input = 0, output = 0, memory = 0;
+        static auto window = std::chrono::steady_clock::now();
+        ++calls; input += before; output += image_barriers.size();
+        memory += bool(memory_barrier.srcStageMask);
+        if ((calls & 4095) == 0 && std::chrono::steady_clock::now() - window >= std::chrono::seconds(5)) {
+            std::printf("Barrier compact: %llu flushes, %llu image entries -> %llu, %llu memory barriers\n",
+                (unsigned long long)calls, (unsigned long long)input,
+                (unsigned long long)output, (unsigned long long)memory);
+            calls = input = output = memory = 0;
+            window = std::chrono::steady_clock::now();
+        }
+    }
     vk::DependencyInfo dep_info{};
 
     if (memory_barrier.srcStageMask) {

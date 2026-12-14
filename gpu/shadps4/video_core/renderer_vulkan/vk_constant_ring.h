@@ -9,6 +9,8 @@
 
 #include <array>
 #include <atomic>
+#include <cstdio>
+#include <cstdlib>
 
 #include "common/assert.h"
 #include "common/types.h"
@@ -77,6 +79,14 @@ public:
         pending_tick = tick;
     }
 
+    // Called by stage A alongside draw-pipe statistics; never by the recorder.
+    void ReportPollStats() {
+        std::printf("Constant ring polls: requests %llu, driver queries %llu, empty skips %llu, unsubmitted skips %llu\n",
+            (unsigned long long)retire_requests, (unsigned long long)driver_queries,
+            (unsigned long long)empty_skips, (unsigned long long)unsubmitted_skips);
+        retire_requests = driver_queries = empty_skips = unsubmitted_skips = 0;
+    }
+
 private:
     void Publish(u64 end, u64 tick) {
         const u64 at = stamps_head.load(std::memory_order_relaxed);
@@ -90,9 +100,37 @@ private:
 
     void Retire() {
         auto* semaphore = scheduler.GetWorkSemaphore();
-        semaphore->Refresh();
+        ++retire_requests;
         u64 at = stamps_tail.load(std::memory_order_relaxed);
-        const u64 head = stamps_head.load(std::memory_order_acquire);
+        u64 head = stamps_head.load(std::memory_order_acquire);
+        static const bool demand_poll = [] {
+            const char* value = std::getenv("GOW3_CONSTANT_RING_DEMAND_POLL");
+            return value == nullptr || value[0] == '1';
+        }();
+        if (demand_poll) {
+            // Without a published stamp, no bytes can be retired even if the
+            // GPU has advanced. Stage B will publish on the next submission.
+            if (at == head) {
+                ++empty_skips;
+                return;
+            }
+            const u64 tick = stamps[at % stamps.size()].tick;
+            if (!semaphore->IsFree(tick)) {
+                // A current/future tick cannot have been signalled yet.
+                if (tick >= semaphore->CurrentTick()) {
+                    ++unsubmitted_skips;
+                    return;
+                }
+                semaphore->Refresh();
+                ++driver_queries;
+            }
+        } else {
+            semaphore->Refresh();
+            ++driver_queries;
+            // Preserve the original baseline's publication snapshot after polling.
+            at = stamps_tail.load(std::memory_order_relaxed);
+            head = stamps_head.load(std::memory_order_acquire);
+        }
         while (at < head && semaphore->IsFree(stamps[at % stamps.size()].tick)) {
             retired = stamps[at % stamps.size()].end;
             ++at;
@@ -106,6 +144,7 @@ private:
     };
     Scheduler& scheduler;
     VideoCore::Buffer buffer;
+    u64 retire_requests = 0, driver_queries = 0, empty_skips = 0, unsubmitted_skips = 0; ///< stage A
     u64 position = 0;     ///< stage A
     u64 retired = 0;      ///< stage A: the GPU is done with everything before this
     u64 pending_end = 0, pending_tick = 0, last_published = 0; ///< stage B

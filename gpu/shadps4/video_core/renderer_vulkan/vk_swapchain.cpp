@@ -1,3 +1,4 @@
+#include "gow3_latency.h"
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -16,18 +17,26 @@
 
 namespace Vulkan {
 
-static constexpr vk::SurfaceFormatKHR SURFACE_FORMAT_HDR = {
-    .format = vk::Format::eA2B10G10R10UnormPack32,
-    .colorSpace = vk::ColorSpaceKHR::eHdr10St2084EXT,
-};
 
 Swapchain::Swapchain(const Instance& instance_, const Frontend::WindowSDL& window_)
     : instance{instance_}, window{window_}, surface{CreateSurface(instance.GetInstance(), window)} {
     FindPresentFormat();
     FindPresentMode();
+    // gow3 (as SpartanPort 0d21602): HDR output (GOW3_HDR=1) starts on the HDR10 swapchain and
+    // stays there, so every pass is built for its format; the post process pass expands the game's
+    // SDR picture to it (Presenter::SetHDR).
+    needs_hdr = supports_hdr;
+    if (EmulatorSettings.IsHdrAllowed()) {
+        std::printf("HDR output: %s\n",
+                    supports_hdr ? "on (HDR10)"
+                    : !window.GetWindowInfo().hdr_enabled
+                        ? "off (HDR display or compositor support unavailable)"
+                        : "off (the display offers no HDR10 format)");
+    }
 
     Create(window.GetWidth(), window.GetHeight());
-    ImGui::Core::Initialize(instance, window, image_count, surface_format.format);
+    ImGui::Core::Initialize(instance, window, image_count,
+                            needs_hdr ? SURFACE_FORMAT_HDR.format : surface_format.format);
 }
 
 Swapchain::~Swapchain() {
@@ -54,6 +63,8 @@ void Swapchain::Create(u32 width_, u32 height_) {
     needs_recreation = false;
 
     Destroy();
+    pending_presents.clear();
+    next_present_id = 0;
 
     // gow3 (SpartanPort d6d1aea): a minimized or lost surface postpones the swapchain until
     // the window is back, instead of asserting (alt-tab out of fullscreen).
@@ -107,6 +118,20 @@ void Swapchain::Create(u32 width_, u32 height_) {
     ASSERT_MSG(swapchain_result == vk::Result::eSuccess, "Failed to create swapchain: {}",
                vk::to_string(swapchain_result));
     swapchain = chain;
+    if (needs_hdr && instance.HasHdrMetadata()) {
+        // Rec.2020 / D65 mastering descriptor. Content light levels are unknown:
+        // never report fabricated MaxCLL or MaxFALL for the current scene.
+        const vk::HdrMetadataEXT metadata{
+            .displayPrimaryRed = {0.708f, 0.292f},
+            .displayPrimaryGreen = {0.170f, 0.797f},
+            .displayPrimaryBlue = {0.131f, 0.046f},
+            .whitePoint = {0.3127f, 0.3290f},
+            .maxLuminance = 1000.0f,
+            .minLuminance = 0.0f,
+        };
+        instance.GetDevice().setHdrMetadataEXT(swapchain, metadata);
+        std::puts("HDR output: submitted Rec.2020 metadata");
+    }
 
     SetupImages();
     RefreshSemaphores();
@@ -192,12 +217,35 @@ bool Swapchain::AcquireNextImage() {
     return !needs_recreation;
 }
 
-bool Swapchain::Present() {
+bool Swapchain::Present(u64 frame_tick, u64 display_address) {
     if (!swapchain || present_ready.empty() || image_index >= present_ready.size()) {
         needs_recreation = true;
         return false;
     }
+    const bool feedback = instance.HasPresentWait();
+    // Poll without blocking the baseline. Completion ages are upper bounds sampled at Present,
+    // not scanout timestamps and not input-to-photon measurements.
+    if (feedback) {
+        while (!pending_presents.empty()) {
+            auto& p = pending_presents.front();
+            const auto poll_started_us = Gow3Latency::NowUs();
+            const auto result = instance.GetDevice().waitForPresentKHR(swapchain, p.id, 0);
+            if (result == vk::Result::eTimeout) { p.last_pending_us = poll_started_us; break; }
+            const auto now = std::chrono::steady_clock::now();
+            std::printf("Present feedback: id=%llu result=%d completion_observed_ms=%.3f pending=%zu\n",
+                (unsigned long long)p.id, int(result),
+                std::chrono::duration<double, std::milli>(now - p.submitted).count(), pending_presents.size());
+            if (Gow3Latency::Enabled()) std::printf("LatencyPresent id=%llu tick=%llu address=%llx result=%d after_us=%llu observed_us=%llu\n",
+                (unsigned long long)p.id,(unsigned long long)p.frame_tick,(unsigned long long)p.display_address,
+                int(result),(unsigned long long)p.last_pending_us,(unsigned long long)Gow3Latency::NowUs());
+            pending_presents.pop_front();
+            if (result != vk::Result::eSuccess) break;
+        }
+    }
+    const u64 present_id = ++next_present_id;
+    const vk::PresentIdKHR id_info{.swapchainCount = 1, .pPresentIds = &present_id};
     const vk::PresentInfoKHR present_info = {
+        .pNext = feedback ? &id_info : nullptr,
         .waitSemaphoreCount = 1,
         .pWaitSemaphores = &present_ready[image_index],
         .swapchainCount = 1,
@@ -205,7 +253,16 @@ bool Swapchain::Present() {
         .pImageIndices = &image_index,
     };
 
+    const auto submitted = std::chrono::steady_clock::now();
     auto result = instance.GetPresentQueue().presentKHR(present_info);
+    if (feedback && result == vk::Result::eSuccess) {
+        if (pending_presents.size() >= 256) {
+            std::printf("Present feedback: overflow; measurement incomplete\n");
+            pending_presents.pop_front();
+        }
+        pending_presents.push_back({present_id, submitted, frame_tick, display_address,
+            u64(std::chrono::duration_cast<std::chrono::microseconds>(submitted.time_since_epoch()).count())});
+    }
     if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR ||
         result == vk::Result::eErrorSurfaceLostKHR) {
         needs_recreation = true;
@@ -232,8 +289,15 @@ void Swapchain::FindPresentFormat() {
         std::find_if(formats.begin(), formats.end(), [](const vk::SurfaceFormatKHR& format) {
             return format == SURFACE_FORMAT_HDR;
         }) != formats.end();
-    // Also make sure that user allowed us to use HDR
-    supports_hdr &= EmulatorSettings.IsHdrAllowed();
+    // Also make sure that user allowed us to use HDR, and (gow3) that HDR is on in Windows for the
+    // window's display: a driver can offer the HDR10 format for an SDR desktop too.
+    bool hdr_display = window.GetWindowInfo().hdr_enabled;
+#if defined(__linux__)
+    // Xwayland SDL properties can describe an SDR desktop while Gamescope WSI
+    // advertises a dedicated HDR10 surface format to the game.
+    hdr_display |= std::getenv("GAMESCOPE_WAYLAND_DISPLAY") != nullptr;
+#endif
+    supports_hdr &= EmulatorSettings.IsHdrAllowed() && hdr_display;
 
     // If there is a single undefined surface format, the device doesn't care, so we'll just use
     // RGBA sRGB.
@@ -430,6 +494,7 @@ void Swapchain::SetupImages() {
                vk::to_string(images_result));
     images = std::move(imgs);
     image_count = static_cast<u32>(images.size());
+    std::printf("Present swapchain: actual_images=%u feedback=%d\n", image_count, int(instance.HasPresentWait()));
     images_view.resize(image_count);
     for (u32 i = 0; i < image_count; ++i) {
         if (images_view[i]) {

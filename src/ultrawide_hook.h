@@ -24,8 +24,8 @@ enum { GOW3_ULTRAWIDE_HOOK_LENGTH = 5 };
 static const Gow3Signature gow3_ultrawide_frustum_site = {
     "c5 fa 10 5b 70 c5 fa 10 53 6c c5 f8 28 43 10 c5 f8 29 85 70 ff ff ff", 0};
 
-/* Returns the stub's length (k included), or 0 when the jump back is out of rel32 range. */
-static inline unsigned gow3_ultrawide_build_stub(unsigned char *out, uintptr_t out_address, uintptr_t site, float k) {
+/* Returns the stub's length or 0 when the jump back is out of rel32 range. */
+static inline unsigned gow3_ultrawide_build_stub(unsigned char *out, uintptr_t out_address, uintptr_t site, const float *factor) {
     unsigned n = 0;
     const unsigned char load[] = {0xc5, 0xfa, 0x10, 0x5b, 0x70}; /* vmovss xmm3,[rbx+0x70] */
     memcpy(out + n, load, sizeof load); n += sizeof load;
@@ -35,9 +35,10 @@ static inline unsigned gow3_ultrawide_build_stub(unsigned char *out, uintptr_t o
     if (to_resume < INT32_MIN || to_resume > INT32_MAX) return 0;
     const int32_t r = (int32_t)to_resume;
     out[n++] = 0xe9; memcpy(out + n, &r, 4); n += 4; /* jmp 0x6356ef */
-    const int32_t k_rel = (int32_t)(n - (k_disp + 4));
+    const int64_t factor_rel = (int64_t)(uintptr_t)factor - (int64_t)(out_address + k_disp + 4);
+    if (factor_rel < INT32_MIN || factor_rel > INT32_MAX) return 0;
+    const int32_t k_rel = (int32_t)factor_rel;
     memcpy(out + k_disp, &k_rel, 4);
-    memcpy(out + n, &k, 4); n += 4;
     return n;
 }
 #endif

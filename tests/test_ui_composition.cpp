@@ -25,5 +25,11 @@ int main() {
     assert(ui[0] == 1 && ui[1] == 1); // don't double an already native UI viewport
     const auto larger = Scale(960, 540, 3840, 2160, true);
     assert(larger[0] == 2 && larger[1] == 2);
+    const auto foreground = Fit(1280, 800, 1280, 800, true, true);
+    const auto background = Fit(1280, 800, 1280, 800, false, true);
+    assert(foreground[2] == background[2] && foreground[3] == background[3]);
+    assert(std::abs(foreground[0] * 1920 - background[0] * 1280) < 0.1f);
+    assert(std::abs(foreground[1] * 1080 - background[1] * 800) < 0.1f);
+    assert(Fit(1280, 800, 1280, 800, false)[3] == 0);
     std::puts("UI composition: PASS (menu without camera, HUD, FSR off, viewport scaling)");
 }

@@ -11,6 +11,15 @@ static int vibration_percent=100;
 static uint16_t rumble_low, rumble_high;
 int gow3gpu_overlay_captures_input(void) { return capture; }
 int gow3gpu_vibration_percent(void) { return vibration_percent; }
+void gow3gpu_mouse_configure(int look) { (void)look; }
+int gow3gpu_mouse_sample(float *dx, float *dy, uint32_t *buttons, int *wheel) {
+    *dx=*dy=0; *buttons=0; *wheel=0; return 0;
+}
+void gow3gpu_input_settings(Gow3InputSettings *out) {
+    *out=(Gow3InputSettings){.mouse_sens=1,.mouse_turn_boost=6};
+}
+void gow3gpu_quick_menu_open(void) {}
+
 
 static bool SDLCALL record_rumble(void *userdata, uint16_t low, uint16_t high) {
     (void)userdata;

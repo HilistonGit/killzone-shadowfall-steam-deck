@@ -7,6 +7,7 @@
 #define _GNU_SOURCE
 #include "runtime.h"
 #include "gpu/gow3gpu.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,8 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <sys/uio.h>
+#include <unistd.h>
 #endif
 
 #define USER_ID 1
@@ -134,7 +137,45 @@ static ABI int32_t system_event(void *event) { (void)event; return SYSTEM_NO_EVE
 static ABI int32_t hide_splash(void) { note("SystemService: splash screen hidden"); return 0; }
 static ABI int32_t safe_area(float *info) { if (!info) return SYSTEM_PARAMETER; *info=1.0f; return 0; } /* full screen */
 static ABI int32_t disable_music_player(void) { return 0; }
-static ABI int32_t launch_browser(void) { note("SystemService: web browser request ignored (offline)"); return 0; }
+static ABI int32_t launch_browser(void) {
+    note("SystemService: web browser request ignored (offline)");
+    return 0;
+}
+
+#ifndef _WIN32
+static int32_t deck_menu_command(const char *uri) {
+    const char *folder = getenv("KZSF_MENU_DIR");
+    static const char prefix[] = "https://kzsf.invalid/local-setting/";
+    static const struct { const char *request, *key, *value; } settings[] = {
+        {"540p", "resolution", "540p"}, {"720p", "resolution", "720p"},
+        {"800p", "resolution", "800p"},
+        {"scale_off", "upscaler", "off"}, {"scale_fsr1", "upscaler", "fsr1"},
+        {"scale_fsr3", "upscaler", "fsr3"},
+        {"lod_50", "lod", "50"}, {"lod_60", "lod", "60"}, {"lod_70", "lod", "70"},
+        {"lod_80", "lod", "80"}, {"lod_90", "lod", "90"}, {"lod_100", "lod", "100"},
+        {"exit", "quit", "1"},
+    };
+    if (folder && *folder && uri && !strncmp(uri, prefix, sizeof(prefix) - 1)) {
+        const char *request = uri + sizeof(prefix) - 1;
+        for (size_t i = 0; i < sizeof(settings) / sizeof(settings[0]); ++i) {
+            if (strcmp(request, settings[i].request)) continue;
+            char file[1024], temp[1024];
+            if (snprintf(file, sizeof(file), "%s/%s", folder, settings[i].key) >= (int)sizeof(file) ||
+                snprintf(temp, sizeof(temp), "%s/%s.browser-tmp", folder, settings[i].key) >= (int)sizeof(temp))
+                return -ENAMETOOLONG;
+            FILE *stream = fopen(temp, "w");
+            if (!stream) return -errno;
+            const int wrote = fprintf(stream, "%s\n", settings[i].value);
+            if (fclose(stream) || wrote <= 0) return -EIO;
+            if (rename(temp, file)) return -errno;
+            printf("Deck native menu command: %s=%s\n", settings[i].key, settings[i].value);
+            return 0;
+        }
+        return -EINVAL;
+    }
+    return -ENOENT;
+}
+#endif
 
 /* ---- NetCtl / Net / Http / Ssl: no network ---- */
 static int32_t net_errno;
@@ -622,7 +663,37 @@ static int32_t dialog_term(int i) {
     static ABI int32_t tag##_open(const void *p) { (void)p; return dialog_open(i); } \
     static ABI int32_t tag##_status(void) { return dialog_status(i); } \
     static ABI int32_t tag##_term(void) { return dialog_term(i); }
-DIALOG(profile,3) DIALOG(commerce,4) DIALOG(invitation,7) DIALOG(browser,8)
+DIALOG(profile,3) DIALOG(commerce,4) DIALOG(invitation,7)
+static ABI int32_t browser_init(void) { return dialog_init(8); }
+static ABI int32_t browser_status(void) { return dialog_status(8); }
+static ABI int32_t browser_term(void) { return dialog_term(8); }
+static ABI int32_t browser_open(const void *param) {
+#ifndef _WIN32
+    if (param && getenv("KZSF_MENU_DIR")) {
+        // CUSA00190 v1.81 passed the URL pointer at offset 64 in the Deck trace.
+        // Safely copy the pointer and bounded token before checking the allowlist.
+        uintptr_t url = 0;
+        struct iovec local = {&url, sizeof(url)};
+        struct iovec remote = {(void *)((uintptr_t)param + 64), sizeof(url)};
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == sizeof(url) && url) {
+            char token[64];
+            local = (struct iovec){token, sizeof(token)};
+            remote = (struct iovec){(void *)url, sizeof(token)};
+            const ssize_t size = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
+            if (size > 0 && memchr(token, 0, (size_t)size)) {
+                const int32_t result = deck_menu_command(token);
+                if (result != -ENOENT && result != 0) {
+                    printf("Deck native menu command failed: %d\n", result);
+                }
+            }
+        }
+    }
+#else
+    (void)param;
+#endif
+    // Complete the existing dialog lifecycle so the menu accepts the next input.
+    return dialog_open(8);
+}
 static ABI int32_t commerce_close(void) { return dialog_close(4); }
 static ABI int32_t invitation_close(void) { return dialog_close(7); }
 static ABI int32_t browser_close(void) { return dialog_close(8); }

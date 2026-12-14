@@ -1,0 +1,90 @@
+{
+  "device": "Steam Deck OLED, RADV VANGOGH, Vulkan timestamp period 10 ns",
+  "description": "Isolated 1x1 compute shader, 12 repetitions per target. A: low 32 bits of subgroup clock difference. B: device clock difference times 8, empirically 100 MHz to base guest 800 MHz. Hardware portability and gameplay impact not established.",
+  "results": {
+    "deck-clock-probe": [
+      {
+        "target_guest_ticks": 0,
+        "requested_ms": 0.0,
+        "median_gpu_ms": 0.00172,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 40000,
+        "requested_ms": 0.05,
+        "median_gpu_ms": 0.03986,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 800000,
+        "requested_ms": 1.0,
+        "median_gpu_ms": 0.76376,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 6400000,
+        "requested_ms": 8.0,
+        "median_gpu_ms": 0.99888,
+        "subgroup_end_below_start": 12,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 13333333,
+        "requested_ms": 16.66666625,
+        "median_gpu_ms": 0.5979,
+        "subgroup_end_below_start": 12,
+        "loop_guard_hits": 0,
+        "samples": 12
+      }
+    ],
+    "deck-clock-device-probe": [
+      {
+        "target_guest_ticks": 0,
+        "requested_ms": 0.0,
+        "median_gpu_ms": 0.00224,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 40000,
+        "requested_ms": 0.05,
+        "median_gpu_ms": 0.0518,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 800000,
+        "requested_ms": 1.0,
+        "median_gpu_ms": 1.00176,
+        "subgroup_end_below_start": 4,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 6400000,
+        "requested_ms": 8.0,
+        "median_gpu_ms": 8.0018,
+        "subgroup_end_below_start": 1,
+        "loop_guard_hits": 0,
+        "samples": 12
+      },
+      {
+        "target_guest_ticks": 13333333,
+        "requested_ms": 16.66666625,
+        "median_gpu_ms": 16.6685,
+        "subgroup_end_below_start": 0,
+        "loop_guard_hits": 0,
+        "samples": 12
+      }
+    ]
+  }
+}

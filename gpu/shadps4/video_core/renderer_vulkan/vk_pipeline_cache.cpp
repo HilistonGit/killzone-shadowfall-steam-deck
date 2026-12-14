@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "vk_compile_diag.h"
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -673,6 +674,17 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     }
 }
 
+bool PipelineCache::FinishOfflinePreparation() {
+    StopWarmUp();
+    StopDriverCacheSaver();
+    FinishCompilations();
+    Storage::DataBase::Instance().Flush();
+    const bool saved = DriverCacheEnabled() && SaveDriverCache();
+    std::printf("Pipeline preparation complete: expected=%u ready=%u driver_saved=%u coverage=observed-only\n",
+                warmup_expected, warmup_ready, unsigned(saved));
+    return saved && warmup_expected > 0 && warmup_ready == warmup_expected;
+}
+
 PipelineCache::~PipelineCache() {
     StopWarmUp();
     StopDriverCacheSaver();
@@ -752,6 +764,7 @@ bool PipelineCache::QueueShader(Program& program, HwStage stage, SwStage l_stage
     AsyncJob<bool> capture_job;
     if (!capture_job.Start(*capture_compiler, [this, build, binding] {
         PhaseTimer capture{g_gow3_capture_ns};
+        CompileDiag diag{"shader", build->info.pgm_hash};
         auto [pools, reused] = compiler_pools.Acquire();
         build->pools = std::move(pools);
         if (reused) {
@@ -762,10 +775,13 @@ bool PipelineCache::QueueShader(Program& program, HwStage stage, SwStage l_stage
         // (InjectClipDistanceAttributes adds a fragment input on NVIDIA), and a key made after
         // that never matches again, so every draw queued a new permutation (iss_pc 33378a2).
         const Shader::RuntimeInfo lookup_runtime = build->runtime;
+        diag.Mark("pool_acquire");
         build->ir.emplace(Shader::TranslateProgram(build->code, *build->pools, build->info,
                                                    build->runtime, profile));
+        diag.Mark("translate");
         build->spec = Shader::StageSpecialization(build->info, lookup_runtime, profile, binding);
         build->fetch.Capture(build->info);
+        diag.Mark("specialize_fetch");
         return true;
     })) {
         return false;
@@ -787,18 +803,24 @@ bool PipelineCache::QueueShader(Program& program, HwStage stage, SwStage l_stage
     }
     const bool queued = build->job.Start(*compiler, [this, build] {
         PhaseTimer compile{g_gow3_async_ns};
+        CompileDiag diag{"shader", build->info.pgm_hash};
         Shader::Gcn::ScopedFetchShaderSnapshot snapshot{build->fetch};
         auto spv = Shader::Backend::SPIRV::EmitSPIRV(profile, build->runtime, *build->ir,
                                                     build->binding);
+        diag.Mark("emit_spirv");
         DumpShader(build->code, build->info.pgm_hash, build->info.hw_stage, build->permutation, "bin");
         DumpShader(spv, build->info.pgm_hash, build->info.hw_stage, build->permutation, "spv");
         auto patch = GetShaderPatch(build->info.pgm_hash, build->info.hw_stage,
                                     build->permutation, "spv");
+        diag.Mark("dump_patch_io");
         build->module = CompileSPV(patch && EmulatorSettings.IsPatchShaders() ? *patch : spv,
                                     instance.GetDevice());
+        diag.Mark("shader_module");
         build->binary = std::move(spv);
         build->ir.reset();
+        diag.Mark("ir_destroy");
         compiler_pools.Recycle(std::move(build->pools));
+        diag.Mark("pool_recycle");
         return build;
     }, true);
     if (queued) {
@@ -1450,6 +1472,7 @@ bool PipelineCache::RefreshComputeKey() {
 vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::RuntimeInfo& runtime_info,
                                               const std::span<const u32>& code, size_t perm_idx,
                                               Shader::Backend::Bindings& binding) {
+    ZoneScopedN("ShaderCompile");
     LOG_INFO(Render_Vulkan, "Compiling {} shader {:#x} {}", info.hw_stage, info.pgm_hash,
              perm_idx != 0 ? "(permutation)" : "");
     DumpShader(code, info.pgm_hash, info.hw_stage, perm_idx, "bin");
@@ -1596,6 +1619,70 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
     info.pgm_base = params.Base(); // Needs to be actualized for inline cbuffer address fixup
     info.user_data = params.user_data;
     info.RefreshFlatBuf();
+    static const bool input_memo = [] {
+        const char* v = std::getenv("GOW3_SHADER_INPUT_MEMO");
+        return v && v[0] == '1';
+    }();
+    static const bool verify_memo = [] {
+        const char* v = std::getenv("GOW3_SHADER_INPUT_MEMO_VERIFY");
+        return v && v[0] == '1';
+    }();
+    // No fetch shader, tessellation constants or other external-memory dependencies.
+    // RefreshFlatBuf above is ALWAYS performed, including hits: uniforms and actual
+    // resource addresses must still reach resource binding for this draw.
+    const bool memo_eligible = input_memo && sw_stage == SwStage::Fragment &&
+                               !info.has_fetch_shader;
+    std::array<u32, (Shader::NUM_BUFFERS * sizeof(AmdGpu::Buffer) +
+                     (Shader::NUM_IMAGES + Shader::NUM_FMASKS) * sizeof(AmdGpu::Image) +
+                     Shader::NUM_SAMPLERS * sizeof(AmdGpu::Sampler)) / sizeof(u32)> inputs;
+    size_t input_words = 0;
+    const auto memo_start = binding;
+    const auto memo_runtime = runtime_info;
+    if (memo_eligible) {
+        const auto append = [&](const auto& value) {
+            std::memcpy(inputs.data() + input_words, &value, sizeof(value));
+            input_words += sizeof(value) / sizeof(u32);
+        };
+        for (const auto& resource : info.buffers) {
+            auto sharp = resource.GetSharp(info);
+            // StageSpecialization reads stride/format/swizzle, and bool(sharp),
+            // but never base_address or the nonzero record count. All other bits
+            // are retained; extra differences only cause conservative misses.
+            sharp.base_address = 0;
+            sharp.num_records = sharp.num_records != 0;
+            append(sharp);
+        }
+        for (const auto& resource : info.images) append(resource.GetSharp(info));
+        for (const auto& resource : info.fmasks) append(resource.GetSharp(info));
+        for (const auto& resource : info.samplers) append(resource.GetSharp(info));
+        const bool hit = program->input_memo_valid &&
+            program->input_memo_permutation < program->modules.size() &&
+            program->input_memo_start == binding && program->input_memo_runtime == runtime_info &&
+            program->input_memo_resources.size() == input_words &&
+            std::equal(program->input_memo_resources.begin(), program->input_memo_resources.end(),
+                       inputs.begin());
+        static u64 memo_hits = 0, memo_misses = 0, memo_verified = 0;
+        if (hit) {
+            ++memo_hits;
+            const auto index = program->input_memo_permutation;
+            const auto& cached = program->modules[index];
+            if (verify_memo) {
+                const auto actual = Shader::StageSpecialization(info, runtime_info, profile, binding);
+                ASSERT_MSG(cached.spec == actual, "Shader input memo specialization mismatch");
+                ++memo_verified;
+            }
+            if (((memo_hits + memo_misses) & 0xFFFF) == 0) {
+                std::printf("Shader input memo: %llu hits, %llu misses, %llu verified\n",
+                    (unsigned long long)memo_hits, (unsigned long long)memo_misses,
+                    (unsigned long long)memo_verified);
+            }
+            program->last_used = index;
+            info.AddBindings(binding);
+            return std::make_tuple(&info, cached.module, cached.spec.fetch_shader_data,
+                                   HashCombine(params.hash, index));
+        }
+        ++memo_misses;
+    }
     auto spec = Shader::StageSpecialization(info, runtime_info, profile, binding);
 
     size_t perm_idx = program->modules.size();
@@ -1636,6 +1723,13 @@ PipelineCache::Result PipelineCache::GetProgram(PipelineSelection& sel, HwStage 
         module = it->module;
         perm_idx = std::distance(program->modules.begin(), it);
         perm_hash = HashCombine(params.hash, perm_idx);
+    }
+    if (memo_eligible && module) {
+        program->input_memo_resources.assign(inputs.begin(), inputs.begin() + input_words);
+        program->input_memo_runtime = memo_runtime;
+        program->input_memo_start = memo_start;
+        program->input_memo_permutation = perm_idx;
+        program->input_memo_valid = true;
     }
     return std::make_tuple(&program->info, module,
                            program->modules[perm_idx].spec.fetch_shader_data, perm_hash);

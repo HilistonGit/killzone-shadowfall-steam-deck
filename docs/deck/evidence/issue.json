@@ -1,0 +1,31 @@
+{
+  "status": "confirmed_visual_bug",
+  "reported_by_user": true,
+  "description": "Intermittent full-scene noise/corruption lasting about half a second; user reports repeated occurrence during gameplay.",
+  "automated_evidence": "deck-bench/deck-plan-staging64-campaign-regression-20261119-001919/20261119-001919-chapter-07-staging64-B/before.png",
+  "observations": [
+    "Scene and weapon affected; HUD appears relatively intact.",
+    "Later route000 and route005 screenshots clear."
+  ],
+  "hypotheses": [
+    "Postprocessing input/history resource validity or synchronization; unproven."
+  ],
+  "causality": "Not established. User reports prior occurrences; do not attribute solely to experimental staging layout.",
+  "next": "Catch corrupted frame together with resource/pipeline capture; compare with adjacent clean frame. Do not waive image correctness gate.",
+  "reference_analysis": {
+    "distinct_confirmed_frames_in_reference_pair": 1,
+    "comparison": "All RGB pixels identical between the reported PNG and staging64-B before.png",
+    "region_xywh": [
+      200,
+      120,
+      600,
+      240
+    ],
+    "measurement": "Pearson correlation of discrete Laplacian luminance for pixel offsets 2..160; strongest offset on both axes",
+    "horizontal_peak_px": 128,
+    "horizontal_r": 0.514,
+    "vertical_peak_px": 128,
+    "vertical_r": 0.265,
+    "capture_limitation": "RenderDoc TriggerCapture requests a subsequent frame. A positive tile readback cannot retrospectively capture its source frame; verify the embedded preview separately."
+  }
+}

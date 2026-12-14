@@ -1,0 +1,37 @@
+{
+  "build": "7ff46a47d4868f28a2b3b527768f2b3d0551c9d7a20092557f0b352abd3db67d",
+  "settings": {
+    "resolution": "720p",
+    "lod_percent": 50,
+    "fps": 30,
+    "max_temperature_c": 80
+  },
+  "diagnosis": "Repeated 256 MiB vkAllocateMemory inside vmaCreateImage; observed 75.979 ms out of 76.9 ms image creation in control. Other image API operations were sub-millisecond to a few milliseconds per stall.",
+  "implementation": [
+    "VMA stage instrumentation",
+    "Opt-in bounded 4096 MiB preallocated image pool in 256 MiB blocks",
+    "Image GC excludes reusable free space in the fixed pool; allocation budgets and raw usage reporting unchanged",
+    "Independent yaw/pitch flight look-around and low city route",
+    "Automated Vulkan-stage reports and explicit A/B environment allowlist"
+  ],
+  "rejected": "64 MiB VMA blocks increased allocation frequency and >50ms frames on both levels. Keep unset.",
+  "player_profile_promoted": false,
+  "reason": "Target allocation stall eliminated, but first city pair had 8 versus 5 frames over 50ms; repeat improved to 3 versus 6. Overall combat improvement needs more coverage before global promotion.",
+  "evidence": [
+    "deck-plan-image-create-diagnostic-20261118-095420",
+    "deck-plan-image-block64-20261118-100517",
+    "deck-plan-image-block-repeat-a-20261118-101100",
+    "deck-plan-image-pool4096-20261118-101709",
+    "deck-plan-image-pool-gc-20261118-102924",
+    "deck-plan-image-pool-city-ba-20261118-103429"
+  ],
+  "limits": [
+    "Frame-stage times overlap and are reported for logged stalls, not total GPU execution.",
+    "Forest route partly leaves terrain; useful as resource stress, not representative whole-level gameplay.",
+    "Render camera moves; gameplay streaming origin does not teleport.",
+    "No physical input-to-photon measurement; input/camera executable hashes matched and queue settings unchanged.",
+    "Remaining city stalls include 20\u201364ms temporary device-buffer allocation and upload drains."
+  ],
+  "memory_tradeoff": "Final repeat city VMA device blocks 4504 -> 4880 MiB, RSS 5128 -> 5103 MiB, swap 0 ->31.9 MiB. Forest VMA device blocks 4160 ->4896 MiB.",
+  "manual_test_started": false
+}

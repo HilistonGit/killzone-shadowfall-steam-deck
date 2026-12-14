@@ -1,0 +1,263 @@
+{
+  "route": "Escape CP3, 70 seconds, 720p, LOD 50%, split frame labels on, 60 Hz VBlank, port cap off",
+  "experiment": "B replaced the nanosecond value returned by PM4 GetGpuClock64 with guest GPU ticks. No reproducible benefit; did not promote.",
+  "rea": "At RVA 0x2fdd2d target <=30 enters a branch submitting three label addresses and 0xcb7355 to RVA 0x2f6ce0. At 800 MHz this threshold represents 16.67 ms. Which clock the consuming work actually compares is unverified.",
+  "runs": [
+    {
+      "tag": "A1",
+      "samples": 15,
+      "lock": 1,
+      "target": 30,
+      "highest_five_second_flip_rate": 39.9,
+      "average_fps": 33.496190055706855,
+      "p95_ms": 38.4491,
+      "p99_ms": 42.1577,
+      "max_ms": 167.817,
+      "over_50ms_count": 2
+    },
+    {
+      "tag": "B1",
+      "samples": 15,
+      "lock": 1,
+      "target": 30,
+      "highest_five_second_flip_rate": 37.6,
+      "average_fps": 33.22808466196845,
+      "p95_ms": 38.7198,
+      "p99_ms": 42.0578,
+      "max_ms": 160.033,
+      "over_50ms_count": 1
+    },
+    {
+      "tag": "B2",
+      "samples": 15,
+      "lock": 1,
+      "target": 30,
+      "highest_five_second_flip_rate": 39.3,
+      "average_fps": 33.2215536694271,
+      "p95_ms": 38.7958,
+      "p99_ms": 42.8096,
+      "max_ms": 206.308,
+      "over_50ms_count": 2
+    },
+    {
+      "tag": "A2",
+      "samples": 15,
+      "lock": 1,
+      "target": 30,
+      "highest_five_second_flip_rate": 38.2,
+      "average_fps": 33.20840198130447,
+      "p95_ms": 38.8325,
+      "p99_ms": 41.6734,
+      "max_ms": 80.2897,
+      "over_50ms_count": 1
+    }
+  ],
+  "consumer_analysis": {
+    "source": "Original CUSA00190 executable from isolated REA analysis; ELF file offsets, not runtime RVAs",
+    "shader_hash": "0xfbf186b147497c6c",
+    "binary_info_offset": "0x14ef378",
+    "code_start": "0x14ef2d0",
+    "code_end_inclusive": "0x14ef35c",
+    "reflected_names": [
+      "time_spent",
+      "timer_start",
+      "timer_end",
+      "cIdleTimeTicks"
+    ],
+    "clock_reads": [
+      "0x14ef2d8",
+      "0x14ef31c"
+    ],
+    "clock_instruction_word": "0xc7800000",
+    "loop_backedge": "0x14ef340 -> 0x14ef31c",
+    "runtime_evidence": "The written-binding owner trace records the same shader binding 8 bytes at label offset +0x50.",
+    "translation": "S_MEMTIME -> IR Memtime -> OpReadClockKHR with Subgroup scope when available, otherwise constant 1. This instruction path is independent of PM4 GetGpuClock64.",
+    "open_measurement": "Which backend branch the active shader uses and its tick rate on the Deck are not established by static analysis."
+  },
+  "runtime_idle_shader": {
+    "run": "20261120-132313-ch6-idle-dispatch-profile",
+    "spv_sha256": "4d4f0d6a08169d041b416f894fbdf7e54cb96ae6263080f20348a7763845afec",
+    "shader": "Two OpReadClockKHR instructions, subgroup scope. The threshold is reduced by the incoming end-start delta. The loop writes its own elapsed ticks to binding 3 and exits when they reach the remainder; the no-wait path writes zero.",
+    "measurement": "GPU timestamps from dispatch start to next profiling label; inclusive of intervening commands. Five-second means, not per-frame outliers or time_spent buffer values.",
+    "windows": [
+      {
+        "frames": 134,
+        "total_ms": 37.34,
+        "between_submissions_ms": 15.89,
+        "idle_shader_segment_ms": 0.342,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 114,
+        "total_ms": 43.87,
+        "between_submissions_ms": 22.258,
+        "idle_shader_segment_ms": 0.372,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 138,
+        "total_ms": 36.55,
+        "between_submissions_ms": 15.567,
+        "idle_shader_segment_ms": 0.461,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 150,
+        "total_ms": 33.33,
+        "between_submissions_ms": 15.411,
+        "idle_shader_segment_ms": 0.549,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 156,
+        "total_ms": 32.21,
+        "between_submissions_ms": 13.825,
+        "idle_shader_segment_ms": 0.671,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 165,
+        "total_ms": 30.24,
+        "between_submissions_ms": 13.521,
+        "idle_shader_segment_ms": 0.625,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 175,
+        "total_ms": 28.6,
+        "between_submissions_ms": 11.783,
+        "idle_shader_segment_ms": 0.611,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 186,
+        "total_ms": 26.99,
+        "between_submissions_ms": 10.07,
+        "idle_shader_segment_ms": 0.659,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 178,
+        "total_ms": 28.3,
+        "between_submissions_ms": 11.791,
+        "idle_shader_segment_ms": 0.648,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 188,
+        "total_ms": 26.64,
+        "between_submissions_ms": 10.409,
+        "idle_shader_segment_ms": 0.663,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 179,
+        "total_ms": 28.04,
+        "between_submissions_ms": 12.165,
+        "idle_shader_segment_ms": 0.679,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 162,
+        "total_ms": 30.77,
+        "between_submissions_ms": 14.479,
+        "idle_shader_segment_ms": 0.684,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 148,
+        "total_ms": 33.99,
+        "between_submissions_ms": 15.496,
+        "idle_shader_segment_ms": 0.599,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 169,
+        "total_ms": 29.69,
+        "between_submissions_ms": 11.924,
+        "idle_shader_segment_ms": 0.677,
+        "dispatches_per_frame": 1.0
+      },
+      {
+        "frames": 167,
+        "total_ms": 29.97,
+        "between_submissions_ms": 11.135,
+        "idle_shader_segment_ms": 0.555,
+        "dispatches_per_frame": 1.0
+      }
+    ]
+  },
+  "split_label_wait_sites": {
+    "run": "20261120-132802-ch6-submit-wait-profile",
+    "native_frame_dump": false,
+    "wait_sites_calls_submit_ms_wait_ms": {
+      "buffer_cache.cpp:273": [
+        2450,
+        916.3900000000001,
+        35865.151
+      ],
+      "buffer.cpp:406": [
+        7169,
+        0.7470000000000001,
+        1.4929999999999999
+      ],
+      "vk_presenter.cpp:974": [
+        2450,
+        0.26199999999999996,
+        0.598
+      ],
+      "vk_rasterizer.cpp:1186": [
+        1,
+        0.552,
+        12.116
+      ]
+    },
+    "raw_frames_over_50ms_elapsed_s_and_ms": [
+      [
+        8.715374866,
+        212.899
+      ]
+    ],
+    "dump_control": "Previous trace armed a 203-pass capture at 0.505 s. Long frames ended at 0.908 and 1.330 s, straddling dump completion. Timestamp-only diagnostic retained route screenshots and enabled wait-site aggregation. Not a production optimization or proof of the cause of the remaining single hitch."
+  },
+  "remaining_owner": {
+    "run": "20261120-133222-ch6-split-owner-trace",
+    "instruction_rva": "0x2f8246",
+    "opcode": "mov qword ptr [rax+rcx*8],rdx",
+    "gpu_binding": "0x21ae01000, 8 bytes, shader 0xfbf186b147497c6c",
+    "cpu_last_address_counts_per_window": {
+      "0x21ae01008": 7,
+      "0x21ae01010": 7
+    },
+    "reported_site_faults": 3188,
+    "reported_site_inclusive_ms": 47826.3,
+    "caution": "Fault report groups by RIP and retains only the last address per window. Exact-overlap frequency is unknown. No coherency bypass validated.",
+    "hitches_over_70ms": [
+      [
+        8.767,
+        256.942
+      ]
+    ],
+    "per_address_followup": {
+      "run": "20261120-151321-ch6-label-address-distribution",
+      "counts_and_inclusive_ms": {
+        "0x21ae01008": [
+          843,
+          12035.916
+        ],
+        "0x21ae01010": [
+          2346,
+          35079.056
+        ]
+      },
+      "allocation_constraint": "The guest requests 16-byte alignment. GPU slot +0x50 and CPU slot +0x58 occupy the same aligned 16-byte block. No aligned base can put a page boundary between them. A base shift cannot isolate the GPU slot from both neighbours. A layout change must preserve all indexed readers and writers, including the GPU timer's result consumer."
+    }
+  },
+  "guest_label_timestamp_writer": {
+    "analysis_image": "REA eboot-analysis.elf, first executable LOAD file offset 0x4000, vaddr 0; addresses below are guest RVAs",
+    "call": "At 0x2f8219 compute label destination base + index*8; 0x2f8224 passes event 0x28, 0x2f822b passes data select 4, 0x2f8234 calls RVA 0x5220.",
+    "encoding": "Packet builder preserves r8d in r13d, shifts it left 29, emits header 0xc0044700 and writes selector plus address high to word 3. PM4 opcode 0x47 is EVENT_WRITE_EOP.",
+    "host_path": "PerfCounter (selector 4) writes GetGpuPerfCounter(), based on host TSC scaled to the guest GPU clock (800 MHz in base mode, 911 MHz in Neo). SignalEop writes the value from the host recording/copy synchronization path. No Vulkan execution timestamp is sampled here. GetGpuClock64 uses a different selector.",
+    "limit": "Static proof of the writer semantics. Exact runtime destination relative to the idle compute shader inputs and actual time between the two writes still require correlation."
+  }
+}

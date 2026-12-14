@@ -515,6 +515,9 @@ public:
     }
 
     /// Determines if a format is supported for a set of feature flags.
+    bool HasPresentWait() const { return present_wait; }
+    bool HasHdrMetadata() const { return hdr_metadata; }
+
     [[nodiscard]] bool IsFormatSupported(vk::Format format, vk::FormatFeatureFlags2 flags) const;
 
 private:
@@ -600,6 +603,8 @@ private:
     bool amd_shader_info{};                // gow3: with it, VK_AMD_shader_info when present
     bool compute_shader_derivatives{};
     bool mixed_float_dot_product{}; // gow3: VK_VALVE_shader_mixed_float_dot_product (FSR 4.1.1)
+    bool present_wait{};
+    bool hdr_metadata{};
     bool supports_memory_budget{};
     bool pageable_device_local_memory{}; ///< gow3: VK_EXT_pageable_device_local_memory on
     bool supports_block_texel_view{};

@@ -1,0 +1,19 @@
+# Host staging size class and reserve borrowing
+
+All routes use cold caches, the experimental game-thread 30 FPS deadline, 720p, LOD 50%, and 8 s Tracy windows. Variants within a pair use the same AppImage and camera start. The 80 °C cutoff stayed untriggered.
+
+Moving one reserved 24 MiB device buffer to the host side keeps the reserve at 504 MiB and leaves the 32 MiB class intact. On chapter 5 checkpoint 3 the exact 22,374,400-byte host miss disappeared, but the corresponding device miss appeared. Whole-route p99 fell from 57.44 to 52.50 ms and the worst frame moved from 364 to 370 ms. Chapter 2 checkpoint 2 improved in that pair, but the original layout's 32 MiB misses varied between samples. Do not make this redistribution universal.
+
+The follow-up keeps the original reserve. B permits free oversized preallocated HostUncached buffers for nondeferred requests. It preserves the smallest-fit selection and timeline reuse checks. On chapter 5 checkpoint 3, A reproduced the host dedicated miss and B had no dedicated misses. The main stall allocated 40 MiB host and 64 MiB device in A, versus 16 MiB host and 80 MiB device in B. Nested staging allocation fell from 171.9 to 70.6 ms. Worst present fell from 409 to 305 ms and p99 fell from 65.43 to 58.39 ms. The count over 50 ms rose from 16 to 19. B was resumed after the free-space guard stopped the suite, so this pair is evidence of avoiding the allocation, with limited evidence of overall pacing improvement.
+
+Keep GOW3_STAGING_BORROW_HOST_RESERVE experimental. Confirm the result with repeated reversed pairs and monitor whether the borrowed buffer is then needed by a larger request. Peak temperature in B was 71 °C.
+
+Raw captures under environment/logs/deck-bench/staging-host24-abba-20261122-001103, staging-host-borrow-ab-20261122-002050, and staging-host-borrow-b-20261122-002400.
+
+The full campaign sweep found the same 22,374,400-byte size class on the device side at Cassandra checkpoint 2. Three matching buffers were already recording when the first miss occurred, and three consecutive dedicated allocations followed in the same frame. The associated native stall was 63.5 ms. The route's worst present was a separate 70.0 ms at flight time 11.831 s, outside the initial 8 s Tracy window. Whole-route cadence was 30.00 FPS and active-flight p99 was 38.49 ms. This is independent evidence that the device size class is still useful. Raw evidence is in campaign-deadline-full-20261122-002800, chapter 3 checkpoint 2.
+
+Cassandra checkpoint 4 began at a different spawn from checkpoints 2 and 3. It averaged 29.85 FPS and active-flight p99 was 43.90 ms. Its 113.05 ms active-flight peak at 13.768 s closely matches a native 113.30 ms stall, with a 32.8 ms timestamp residual. That native frame uploaded 291.6 MiB and spent 20.6 ms allocating 56 MiB of device staging. The earlier 273.0 ms native stall reported 28.7 ms in new staging, three dedicated misses across host and device, and 78.5 ms at one upload-batch drain. Neither frame compiled shaders. Compare this with checkpoint 3's separate 204 ms burst with zero new staging before attributing the full runtime cost to the allocator.
+
+The refreshed campaign sweep reproduced this size class on Cassandra checkpoint 2 with catalog 8598. The 86.41 ms present at 24.023 s matched the calibrated 87.25 ms native interval. At frame 2583, five dedicated 22,374,400-byte requests could not reuse buffers of the same class. The matching buffers were recording, with zero submitted and zero retired. Allocation took 40.7 ms for 48 MiB of host and 72 MiB of device staging. No synchronous compile or process swap was observed. This capture recorded Tracy only over 0.7–8.7 s, so further attribution in the 24 s interval needs a focused follow-up.
+
+Raw: environment/logs/deck-bench/campaign-8598-verified-route-refresh-20261122-154852, chapter 3 checkpoint 2.

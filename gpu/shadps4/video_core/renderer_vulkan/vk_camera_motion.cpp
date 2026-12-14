@@ -1,3 +1,4 @@
+#include "gow3_latency.h"
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "video_core/renderer_vulkan/vk_camera_motion.h"
 
@@ -5,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 
 #include "gow3_toggles.h"
 
@@ -53,6 +55,7 @@ CameraMotion::CameraMotion(const Instance& instance_, Scheduler& scheduler_,
     : instance{instance_}, scheduler{scheduler_}, texture_cache{texture_cache_}, runtime{runtime_} {
     const char* env = std::getenv("GOW3_DEBUG_MOTION");
     debug_overlay = env && env[0] == '1';
+    for_benchmark = std::getenv("GOW3_BENCH_CAMERA") != nullptr || Gow3Latency::Enabled();
     const char* upscaler = std::getenv("GOW3_UPSCALER");
     // The upscaler can be switched on from the menu at any time: the camera is always tracked
     // unless GOW3_UPSCALER=none.
@@ -280,6 +283,16 @@ void CameraMotion::OnKillzoneConstants(const float* data) {
     camera.valid = true;
     const std::array<u32, 2> size{u32(data[114]), u32(data[115])};
     if (!frame_has_camera) {
+        if (Gow3Latency::Enabled()) {
+            static unsigned samples = 0;
+            if (samples++ < 20000) {
+                std::printf("LatencyRenderCamera ts_us=%llu matrix=",
+                            (unsigned long long)Gow3Latency::NowUs());
+                for (unsigned i=0;i<camera.inv_view.size();++i)
+                    std::printf("%s%.9g",i ? "," : "",camera.inv_view[i]);
+                std::printf("\n");
+            }
+        }
         previous = current; // the last frame's world camera
         candidate_count = 0;
         // The frame's first G-buffer draws are the scene's: its render size. Later passes with
@@ -349,7 +362,29 @@ void CameraMotion::OnGBufferVelocity(VideoCore::ImageId color) {
     }
 }
 
-void CameraMotion::OnDisplayPass(VideoCore::ImageId frame) {
+void CameraMotion::OnDisplayPass(VideoCore::ImageId frame, u64 display_address) {
+    if (Gow3Latency::Enabled() && current.valid && frame_has_camera) {
+        std::printf("LatencyPose ts_us=%llu address=%llx matrix=", (unsigned long long)Gow3Latency::NowUs(),
+                    (unsigned long long)display_address);
+        for (unsigned i=0;i<current.inv_view.size();++i) std::printf("%s%.9g",i ? "," : "",current.inv_view[i]);
+        std::printf("\n");
+    }
+    // Benchmark read-only pose handshake. No file polling unless explicitly enabled.
+    static const char* pose_path = std::getenv("GOW3_BENCH_CAMERA");
+    if (pose_path && current.valid && frame_has_camera) {
+        std::error_code error;
+        if (std::filesystem::remove(std::string(pose_path) + ".request", error)) {
+            const auto temporary = std::string(pose_path) + ".new";
+            if (FILE* f = std::fopen(temporary.c_str(), "w")) {
+                std::fprintf(f, "{\"inverse_view\":[");
+                for (unsigned i = 0; i < current.inv_view.size(); ++i)
+                    std::fprintf(f, "%s%.9g", i ? "," : "", current.inv_view[i]);
+                std::fprintf(f, "]}\n");
+                std::fclose(f);
+                std::filesystem::rename(temporary, pose_path, error);
+            }
+        }
+    }
     if (debug_overlay && frame && depth_id && current.valid && previous.valid) {
         Overlay(frame);
     }

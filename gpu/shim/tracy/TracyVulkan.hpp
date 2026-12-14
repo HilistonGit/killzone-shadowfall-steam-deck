@@ -1,5 +1,8 @@
 // gow3: profiler disabled.
 #pragma once
+#ifdef KZSF_TRACY
+#include_next <tracy/TracyVulkan.hpp>
+#else
 #include "Tracy.hpp"
 #define TracyVkCtx void*
 #define TracyVkCollect(ctx, cmdbuf)
@@ -8,3 +11,4 @@
 #define TracyVkContextHostCalibrated(...) nullptr
 #define TracyVkDestroy(ctx)
 namespace tracy { struct VkCtxScope { template <class... A> VkCtxScope(A&&...) {} }; }
+#endif

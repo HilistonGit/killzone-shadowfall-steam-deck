@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/gow3-x86_64.AppImage from the Linux build (run `bash build.sh` in the repo root first).
+# Builds dist/KillzoneShadowFall-x86_64.AppImage from the Linux build (run `bash build.sh` in the repo root first).
 # Libraries are bundled with their dependencies, except the ones that must come from the host
 # (glibc, Vulkan loader and drivers, X11/Wayland, GL). The Tk launcher is frozen with PyInstaller, so
 # players need no Python. Needs: ldd, patchelf, curl (appimagetool), python-pyinstaller, tk, pillow, iced-x86.
@@ -9,37 +9,48 @@ cd -- "$(dirname -- "$0")/../.."
 
 appdir=out/AppDir
 rm -rf "$appdir"
-share=$appdir/usr/share/gow3
+share=$appdir/usr/share/kzsf
 mkdir -p "$share/bin/gpu" "$appdir/usr/lib"
 
 install -m755 out/gow3-probe out/gow3-gpu-capabilities "$share/bin/"
 install -m755 out/gpu/libgow3gpu.so "$share/bin/gpu/"
 cp run.py "$share/"
-cp -r scripts patches "$share/"
+cp -r scripts "$share/"
+# Recipe data is optional during development; production coverage must be audited separately.
+if [[ -f shader-catalog/catalog.json ]]; then
+    cp -r shader-catalog "$share/"
+fi
+mkdir -p "$share/patches"
+cp patches/Killzone_Shadow_Fall.xml "$share/patches/"
 mkdir -p "$share/launcher"
-# The icon of the AppImage, the launcher and the game window: packaging/linux/gow3.png when it
-# exists (a local choice), else the launcher's own.
-icon=launcher/gow3.png
-[[ -f packaging/linux/gow3.png ]] && icon=packaging/linux/gow3.png
-install -m644 "$icon" "$share/launcher/gow3.png"
+# Generic project-owned icon: no game artwork is distributed.
+icon=packaging/linux/kzsf.svg
+install -m644 LICENSE "$share/LICENSE"
+mkdir -p "$share/licenses"
+install -m644 gpu/third_party/fonts/LICENSE-DejaVu.txt gpu/third_party/fonts/LICENSE-NotoSans.txt "$share/licenses/"
+tracy_enabled=false
+[[ ${KZSF_TRACY:-OFF} == ON ]] && tracy_enabled=true
+printf '{"tracy":%s,"tracy_version":"0.14.0","renderdoc_api":true}\n' "$tracy_enabled" > "$share/profiling.json"
 
 # The launcher also runs run.py (--run) and the preparation scripts (--script) itself, as on
 # Windows: the standard modules those scripts import come along as hidden imports.
 # iced-x86 (pip install iced-x86==1.21.0): scripts/isa_rewrite.py, CPUs without MOVBE/BMI1/LZCNT.
 hidden=()
-for module in argparse base64 collections hashlib json re shutil struct tempfile xml.etree.ElementTree \
-              urllib.request iced_x86; do
+for module in argparse base64 collections hashlib json re shutil socket struct tempfile threading uuid \
+              xml.etree.ElementTree urllib.request iced_x86 \
+              asyncio ssl http.server http.client http.cookies ipaddress csv zipfile zlib gzip secrets \
+              dataclasses copy datetime queue urllib.parse email.parser contextlib; do
     hidden+=(--hidden-import "$module")
 done
 python3 -c 'import iced_x86' || { echo 'Need iced-x86: pip install iced-x86==1.21.0' >&2; exit 1; }
-python3 -m PyInstaller --noconfirm --clean --log-level WARN --windowed --name gow3-launcher \
+python3 -m PyInstaller --noconfirm --clean --log-level WARN --windowed --name kzsf-launcher \
     --distpath out/pyi-dist --workpath out/pyi-work --specpath out/pyi-work \
-    --paths "$PWD/scripts" "${hidden[@]}" "$PWD/launcher/gow3_launcher_win.py"
-cp -r out/pyi-dist/gow3-launcher/. "$share/"
+    --paths "$PWD/scripts" "${hidden[@]}" "$PWD/launcher/kzsf_launcher.py"
+cp -r out/pyi-dist/kzsf-launcher/. "$share/"
 find "$share" -name __pycache__ -prune -exec rm -r {} +
 install -m755 packaging/linux/AppRun "$appdir/AppRun"
-install -m644 packaging/linux/gow3.desktop "$appdir/gow3.desktop"
-install -m644 "$icon" "$appdir/gow3.png"
+install -m644 packaging/linux/kzsf.desktop "$appdir/kzsf.desktop"
+install -m644 "$icon" "$appdir/kzsf.svg"
 
 # Host-provided libraries: bundling any of these breaks drivers or the display connection.
 excluded='^(ld-linux.*|libc|libm|libdl|librt|libpthread|libresolv|libutil|libnsl|libanl|libvulkan|libGL|libGLX|libGLdispatch|libEGL|libOpenGL|libgbm|libdrm.*|libX11|libX11-xcb|libxcb.*|libXau|libXdmcp|libXext|libXfixes|libXrender|libXi|libXcursor|libXrandr|libwayland-.*|libasound|libudev|libpulse.*|libfontconfig|libfreetype|libOpenCL|libva.*|libvdpau|libvpl|libnvidia-.*|libcuda|libz|libstdc\+\+|libgcc_s)\.so'
@@ -90,6 +101,6 @@ if [[ -z $tool ]]; then
 fi
 mkdir -p dist
 # Written aside and moved over: replacing a running AppImage in place fails ("Text file busy").
-ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" dist/gow3-x86_64.AppImage.new
-mv -f dist/gow3-x86_64.AppImage.new dist/gow3-x86_64.AppImage
-ls -lh dist/gow3-x86_64.AppImage
+ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" dist/KillzoneShadowFall-x86_64.AppImage.new
+mv -f dist/KillzoneShadowFall-x86_64.AppImage.new dist/KillzoneShadowFall-x86_64.AppImage
+ls -lh dist/KillzoneShadowFall-x86_64.AppImage

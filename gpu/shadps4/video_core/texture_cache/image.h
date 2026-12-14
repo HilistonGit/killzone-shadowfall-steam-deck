@@ -40,6 +40,10 @@ DECLARE_ENUM_FLAG_OPERATORS(ImageFlagBits)
 
 /// gow3: prints the host images alive (count, bytes, largest formats) for the VRAM report.
 void ReportImageMemory();
+u64 ReusableImageReserveBytes(VmaAllocator allocator);
+// Optional bounded image-memory pool, owned by the Vulkan allocator's instance.
+void InitializeImageReserve(VmaAllocator allocator);
+void DestroyImageReserve(VmaAllocator allocator);
 
 struct UniqueImage {
     explicit UniqueImage() = default;
@@ -51,9 +55,10 @@ struct UniqueImage {
     UniqueImage& operator=(const UniqueImage&) = delete;
 
     UniqueImage(UniqueImage&& other)
-        : allocator{std::exchange(other.allocator, VK_NULL_HANDLE)},
+        : device{other.device}, allocator{std::exchange(other.allocator, VK_NULL_HANDLE)},
           allocation{std::exchange(other.allocation, VK_NULL_HANDLE)},
-          image{std::exchange(other.image, VK_NULL_HANDLE)}, image_ci{std::move(other.image_ci)} {}
+          image{std::exchange(other.image, VK_NULL_HANDLE)}, image_ci{std::move(other.image_ci)},
+          size_bytes{std::exchange(other.size_bytes, 0)} {}
     UniqueImage& operator=(UniqueImage&& other) {
         if (this == &other) return *this;
         Destroy();
@@ -62,10 +67,12 @@ struct UniqueImage {
         allocator = std::exchange(other.allocator, VK_NULL_HANDLE);
         allocation = std::exchange(other.allocation, VK_NULL_HANDLE);
         image_ci = std::move(other.image_ci);
+        size_bytes = std::exchange(other.size_bytes, 0);
         return *this;
     }
 
     void Create(const vk::ImageCreateInfo& image_ci);
+    void RetireCompleted();
 
     void Destroy();
 

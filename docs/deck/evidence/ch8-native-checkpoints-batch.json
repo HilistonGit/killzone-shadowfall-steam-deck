@@ -1,0 +1,115 @@
+{
+  "build_catalog": 8332,
+  "settings": "720p, LOD 50%, native lock enabled, port limit off",
+  "survey": [
+    {
+      "name": "20261120-142555-campaign-chapter-08-checkpoint-02",
+      "position": [
+        77.019577,
+        -2317,
+        1731.33606
+      ],
+      "rss_peak_mib": 5170.87109375,
+      "recipe_delta": 0,
+      "average_fps": 46.86432522159791,
+      "p95_ms": 33.2932,
+      "p99_ms": 33.5795,
+      "over_50ms_count": 1,
+      "max_ms": 69.1508
+    },
+    {
+      "name": "20261120-142555-campaign-chapter-08-checkpoint-03",
+      "position": [
+        44.1159325,
+        -730.222168,
+        9.61963463
+      ],
+      "rss_peak_mib": 5162.71875,
+      "recipe_delta": 0,
+      "average_fps": 36.46468125638679,
+      "p95_ms": 42.7397,
+      "p99_ms": 47.4799,
+      "over_50ms_count": 12,
+      "max_ms": 57.5632
+    },
+    {
+      "name": "20261120-142555-campaign-chapter-08-checkpoint-04",
+      "position": [
+        56.7310486,
+        -520.483643,
+        35.1074524
+      ],
+      "rss_peak_mib": 5353.31640625,
+      "recipe_delta": 92,
+      "average_fps": 38.195829830779786,
+      "p95_ms": 35.1197,
+      "p99_ms": 40.5145,
+      "over_50ms_count": 9,
+      "max_ms": 195.576
+    }
+  ],
+  "batch_abba": [
+    {
+      "name": "20261120-143435-ch8-cp04-batch-A1",
+      "position": [
+        56.7310333,
+        -520.483704,
+        35.1074562
+      ],
+      "rss_peak_mib": 5293.453125,
+      "recipe_delta": 0,
+      "average_fps": 39.61564914350602,
+      "p95_ms": 33.8974,
+      "p99_ms": 39.4841,
+      "over_50ms_count": 5,
+      "max_ms": 83.8383
+    },
+    {
+      "name": "20261120-143435-ch8-cp04-batch-A2",
+      "position": [
+        56.7310486,
+        -520.483643,
+        35.1074562
+      ],
+      "rss_peak_mib": 5365.5234375,
+      "recipe_delta": 0,
+      "average_fps": 39.73334814233394,
+      "p95_ms": 34.0276,
+      "p99_ms": 38.4444,
+      "over_50ms_count": 6,
+      "max_ms": 104.577
+    },
+    {
+      "name": "20261120-143435-ch8-cp04-batch-B1",
+      "position": [
+        56.7310333,
+        -520.483704,
+        35.1074562
+      ],
+      "rss_peak_mib": 5287.80859375,
+      "recipe_delta": 0,
+      "average_fps": 39.64236876474234,
+      "p95_ms": 33.9251,
+      "p99_ms": 39.6129,
+      "over_50ms_count": 9,
+      "max_ms": 160.206
+    },
+    {
+      "name": "20261120-143435-ch8-cp04-batch-B2",
+      "position": [
+        56.7310486,
+        -520.483643,
+        35.1074562
+      ],
+      "rss_peak_mib": 5321.3203125,
+      "recipe_delta": 0,
+      "average_fps": 40.0336520591572,
+      "p95_ms": 33.7535,
+      "p99_ms": 38.1724,
+      "over_50ms_count": 6,
+      "max_ms": 116.265
+    }
+  ],
+  "recipe_followup": "92 newly observed graphics keys archived with dependencies on D; no name/content conflicts found. Not yet cold-cache validated.",
+  "decision": "Keep upload batch at 128 MiB."
+}

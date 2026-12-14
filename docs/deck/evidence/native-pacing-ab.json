@@ -1,0 +1,198 @@
+[
+  {
+    "suite": "native-lock-abba-20261120-050635",
+    "name": "20261120-050635-native-lock-A1",
+    "build": "83673ee58ecbe94416e58998305c557ee7894dfcf8b787cdfc18b7f810518ed7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2072,
+      "duration_s": 69.9596641,
+      "average_fps": 29.6170661574117,
+      "p50_ms": 33.3275,
+      "p95_ms": 33.4349,
+      "p99_ms": 33.469,
+      "max_ms": 1000.98,
+      "over_35ms_count": 6,
+      "over_50ms_count": 3
+    },
+    "game_sample": null,
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 30 FPS"
+    ]
+  },
+  {
+    "suite": "native-lock-abba-20261120-050635",
+    "name": "20261120-050635-native-lock-B1",
+    "build": "83673ee58ecbe94416e58998305c557ee7894dfcf8b787cdfc18b7f810518ed7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2022,
+      "duration_s": 69.9514852,
+      "average_fps": 28.90574795115286,
+      "p50_ms": 33.3551,
+      "p95_ms": 50.1236,
+      "p99_ms": 50.3192,
+      "max_ms": 99.8828,
+      "over_35ms_count": 353,
+      "over_50ms_count": 173
+    },
+    "game_sample": null,
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  },
+  {
+    "suite": "native-lock-abba-20261120-050635",
+    "name": "20261120-050635-native-lock-B2",
+    "build": "83673ee58ecbe94416e58998305c557ee7894dfcf8b787cdfc18b7f810518ed7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2016,
+      "duration_s": 69.9321499,
+      "average_fps": 28.82794255407269,
+      "p50_ms": 33.3535,
+      "p95_ms": 50.136,
+      "p99_ms": 50.3671,
+      "max_ms": 200.623,
+      "over_35ms_count": 352,
+      "over_50ms_count": 194
+    },
+    "game_sample": null,
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  },
+  {
+    "suite": "native-lock-abba-20261120-050635",
+    "name": "20261120-050635-native-lock-A2",
+    "build": "83673ee58ecbe94416e58998305c557ee7894dfcf8b787cdfc18b7f810518ed7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2099,
+      "duration_s": 69.96074589999999,
+      "average_fps": 30.00253889517207,
+      "p50_ms": 33.3294,
+      "p95_ms": 33.4505,
+      "p99_ms": 33.5231,
+      "max_ms": 67.9236,
+      "over_35ms_count": 3,
+      "over_50ms_count": 2
+    },
+    "game_sample": null,
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 30 FPS"
+    ]
+  },
+  {
+    "suite": "native-present-bccb-20261120-051853",
+    "name": "20261120-051853-native-present-B1",
+    "build": "933224a06b1dcce844c3e3308ec7e0a61d9e5ea021c73637bc4b75c7e64e46c7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2017,
+      "duration_s": 69.9166112,
+      "average_fps": 28.848652206987975,
+      "p50_ms": 33.34,
+      "p95_ms": 50.1463,
+      "p99_ms": 50.3462,
+      "max_ms": 135.522,
+      "over_35ms_count": 363,
+      "over_50ms_count": 190
+    },
+    "game_sample": {
+      "profile_lock": 1,
+      "engine_target_fps": 30
+    },
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  },
+  {
+    "suite": "native-present-bccb-20261120-051853",
+    "name": "20261120-051853-native-present-C1",
+    "build": "933224a06b1dcce844c3e3308ec7e0a61d9e5ea021c73637bc4b75c7e64e46c7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2035,
+      "duration_s": 69.9210998,
+      "average_fps": 29.104233283241353,
+      "p50_ms": 33.5785,
+      "p95_ms": 43.0218,
+      "p99_ms": 45.9328,
+      "max_ms": 140.548,
+      "over_35ms_count": 839,
+      "over_50ms_count": 4
+    },
+    "game_sample": {
+      "profile_lock": 1,
+      "engine_target_fps": 30
+    },
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  },
+  {
+    "suite": "native-present-bccb-20261120-051853",
+    "name": "20261120-051853-native-present-C2",
+    "build": "933224a06b1dcce844c3e3308ec7e0a61d9e5ea021c73637bc4b75c7e64e46c7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2017,
+      "duration_s": 69.953277,
+      "average_fps": 28.833531272594996,
+      "p50_ms": 33.7752,
+      "p95_ms": 43.1361,
+      "p99_ms": 46.0259,
+      "max_ms": 110.18,
+      "over_35ms_count": 858,
+      "over_50ms_count": 5
+    },
+    "game_sample": {
+      "profile_lock": 1,
+      "engine_target_fps": 30
+    },
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  },
+  {
+    "suite": "native-present-bccb-20261120-051853",
+    "name": "20261120-051853-native-present-B2",
+    "build": "933224a06b1dcce844c3e3308ec7e0a61d9e5ea021c73637bc4b75c7e64e46c7",
+    "level": [
+      "escape"
+    ],
+    "metrics": {
+      "frames": 2008,
+      "duration_s": 69.9170916,
+      "average_fps": 28.71973009815528,
+      "p50_ms": 33.3632,
+      "p95_ms": 50.1227,
+      "p99_ms": 50.3435,
+      "max_ms": 133.539,
+      "over_35ms_count": 362,
+      "over_50ms_count": 169
+    },
+    "game_sample": {
+      "profile_lock": 1,
+      "engine_target_fps": 30
+    },
+    "videoout": [
+      "VideoOut: vblank 60 Hz, frame limit 0 FPS"
+    ]
+  }
+]

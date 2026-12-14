@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2025-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "gow3_streaming_diag.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "video_core/renderer_vulkan/vk_pending_draws.h"
 #include "common/debug.h"
+#include "video_core/renderdoc.h"
 #include "common/thread.h"
 #include "core/debug_state.h"
 #include "core/emulator_settings.h"
@@ -303,9 +305,20 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
 
 void VideoOutDriver::Flip(const Request& req) {
     // Update HDR status before presenting, then present the frame (gow3: on the swap thread).
-    RunPresenter([this, frame = req.frame, hdr = req.port->is_hdr] {
+    RunPresenter([this, frame = req.frame, hdr = req.port->is_hdr,
+                  prepared_at = req.prepared_at] {
+        // Diagnostic only: CPU frame handoff age, NOT input-to-photon latency.
+        static const bool timing = EmulatorSettingsImpl::Flag("GOW3_PRESENT_TIMING", false);
+        const auto begin = timing ? std::chrono::steady_clock::now()
+                                  : std::chrono::steady_clock::time_point{};
         presenter->SetHDR(hdr);
         presenter->Present(frame);
+        if (timing) {
+            const auto end = std::chrono::steady_clock::now();
+            std::printf("Present timing: ready_to_present_ms=%.3f present_cpu_ms=%.3f\n",
+                std::chrono::duration<double, std::milli>(begin - prepared_at).count(),
+                std::chrono::duration<double, std::milli>(end - begin).count());
+        }
     });
     Vulkan::gow3_flip_count.fetch_add(1, std::memory_order_relaxed);
     Vulkan::FrameCapture::OnFlip(req.index >= 0 ? req.port->buffer_slots[req.index].address_left
@@ -376,6 +389,35 @@ void VideoOutDriver::Flip(const Request& req) {
         const u64 t_now[6] = {Gow3Stats::t_resident.load(), Gow3Stats::t_protect.load(),
                               Gow3Stats::t_image_create.load(), Gow3Stats::t_refresh.load(),
                               Gow3Stats::t_staging.load(), Gow3Stats::t_host_wait.load()};
+        const u64 upload_now[] = {
+            Gow3Stats::t_upload_host_prepare.load(), Gow3Stats::t_upload_detile_prepare.load(),
+            Gow3Stats::t_upload_record.load(), Gow3Stats::t_staging_alloc.load(),
+            Gow3Stats::staging_new_host_bytes.load(), Gow3Stats::staging_new_device_bytes.load()};
+        static u64 last_upload[6]{};
+        if (stall) {
+            std::printf("       upload CPU prepare: host %.1f ms, detile %.1f ms, record %.1f ms; "
+                        "nested staging allocation %.1f ms; new staging host %.1f MiB, device %.1f MiB\n",
+                        (upload_now[0] - last_upload[0]) / 1e6,
+                        (upload_now[1] - last_upload[1]) / 1e6,
+                        (upload_now[2] - last_upload[2]) / 1e6,
+                        (upload_now[3] - last_upload[3]) / 1e6,
+                        (upload_now[4] - last_upload[4]) / 1048576.0,
+                        (upload_now[5] - last_upload[5]) / 1048576.0);
+        }
+        std::copy(std::begin(upload_now), std::end(upload_now), std::begin(last_upload));
+        const u64 service_now[] = {Gow3Stats::t_detile_pipeline.load(), Gow3Stats::detile_pipeline_count.load(),
+                                  Gow3Stats::t_upload_batch_wait.load(), Gow3Stats::upload_batches.load()};
+        static u64 last_service[4]{};
+        if (stall) {
+            std::printf("       service pipelines: %llu in %.1f ms; upload batch drains %llu in %.1f ms\n",
+                static_cast<unsigned long long>(service_now[1] - last_service[1]),
+                (service_now[0] - last_service[0]) / 1e6,
+                static_cast<unsigned long long>(service_now[3] - last_service[3]),
+                (service_now[2] - last_service[2]) / 1e6);
+        }
+        std::copy(std::begin(service_now), std::end(service_now), std::begin(last_service));
+        StreamingDiag::Frame(stall);
+
         static u64 last_draws, last_dispatches, last_subs, last_sys, last_user, last_invol, last_vol;
         const u64 draws = Gow3Stats::draws.load(), dispatches = Gow3Stats::dispatches.load(),
                   subs = Gow3Stats::submissions.load(), sys_us = Gow3Stats::gpu_sys_us.load(),
@@ -643,6 +685,7 @@ void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_
             .flip_arg = flip_arg,
             .index = index,
             .eop = is_eop,
+            .prepared_at = std::chrono::steady_clock::now(),
         });
     }
     request_cv.notify_one();
@@ -713,13 +756,15 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
 
     // gow3: with a frame limit (uncapped presets) a queued flip is presented as soon as it
     // arrives and its slot allows, between vblanks, instead of on the next vblank tick.
-    bool immediate_flips = frame_limit != 0;
+    const char *native_present = std::getenv("GOW3_NATIVE_IMMEDIATE_PRESENT");
+    const bool present_on_request = native_present && native_present[0] == '1' && native_present[1] == 0;
+    bool immediate_flips = frame_limit != 0 || present_on_request;
 
     while (!token.stop_requested()) {
         if (const u32 limit = current_limit(); limit != frame_limit) {
             frame_limit = limit;
             frame_period = limit ? std::chrono::nanoseconds(1000000000 / limit) : std::chrono::nanoseconds(0);
-            immediate_flips = limit != 0;
+            immediate_flips = limit != 0 || present_on_request;
             next_flip = std::chrono::steady_clock::now();
             std::printf("VideoOut: frame limit %u FPS\n", limit);
         }
@@ -751,6 +796,7 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
                 }
             } else {
                 Flip(request);
+                VideoCore::PollCaptureRequest();
                 FRAME_END;
             }
         }
@@ -791,7 +837,7 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
                     break; // next vblank
                 }
             }
-            if (std::chrono::steady_clock::now() < next_flip) {
+            if (frame_limit && std::chrono::steady_clock::now() < next_flip) {
                 if (next_flip >= tick_deadline) {
                     break;
                 }
@@ -800,8 +846,9 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
             const auto now = std::chrono::steady_clock::now();
             const auto request = receive_request();
             if (request) {
-                next_flip = std::max(next_flip + frame_period, now - frame_period);
+                if (frame_limit) next_flip = std::max(next_flip + frame_period, now - frame_period);
                 Flip(request);
+                VideoCore::PollCaptureRequest();
                 FRAME_END;
             }
         }

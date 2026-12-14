@@ -225,10 +225,12 @@ public:
                                               ImageId cache_img_id);
 
     /// Creates a new image with provided image info and copies subresources from image_id
+    [[nodiscard]] ImageId AllocateImage(const ImageInfo& info);
     [[nodiscard]] ImageId ExpandImage(const ImageInfo& info, ImageId image_id);
 
     /// Reuploads image contents.
-    void RefreshImage(Image& image);
+    void RefreshImage(Image& image, std::span<const u8> owned = {});
+    void PrepareReadyTextures();
 
     /// Retrieves the sampler that matches the provided S# descriptor.
     /// extra_lod_bias: gow3, added to the S#'s bias (reduced scene rendering).
@@ -464,6 +466,17 @@ private:
     PageManager& tracker;
     BlitHelper blit_helper;
     TileManager tile_manager;
+    struct PreparedTexture {
+        ImageId id;
+        u64 hash;
+        bool allocation_only = false;
+        std::chrono::steady_clock::time_point created;
+    };
+    std::deque<PreparedTexture> prepared_textures;
+    std::chrono::steady_clock::time_point preload_last{}, preload_report{};
+    u64 preload_uploaded = 0, preload_hits = 0, preload_stale = 0;
+    u64 preload_expired = 0, preload_hit_bytes = 0;
+    u64 mip_allocated = 0, mip_adopted = 0, mip_expired = 0;
     Common::SlotVector<Image> slot_images;
     Common::SlotVector<ImageView> slot_image_views;
     tsl::robin_map<u64, Sampler> samplers;

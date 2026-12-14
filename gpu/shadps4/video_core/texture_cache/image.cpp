@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <string_view>
+#include "gow3_streaming_diag.h"
 #include "gow3_toggles.h"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <deque>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <ranges>
@@ -101,12 +106,27 @@ ImageMemory& LiveImages() {
     static ImageMemory memory;
     return memory;
 }
-void NoteImage(VmaAllocator allocator, VmaAllocation allocation, vk::Format format, bool created) {
+void NoteImage(VmaAllocator allocator, VmaAllocation allocation, const vk::ImageCreateInfo& ci, bool created) {
+    StreamingDiag::Scope timing{StreamingDiag::ImageAccounting};
     VmaAllocationInfo info{};
     vmaGetAllocationInfo(allocator, allocation, &info);
     auto& m = LiveImages();
     std::scoped_lock lock{m.mutex};
-    auto& entry = m.by_format[u32(format)];
+    static const bool trace_target = [] {
+        const char* value = std::getenv("GOW3_TRACE_IMAGE_LIFETIME");
+        return value && std::string_view(value) == "1";
+    }();
+    if (trace_target && info.size == 11206656) {
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        std::printf("Image lifetime: %s ts_us=%lld allocation=%p format=%u extent=%ux%ux%u "
+                    "mips=%u layers=%u samples=%u usage=%x flags=%x tiling=%u type=%u memory_type=%u\n",
+                    created ? "create" : "release", static_cast<long long>(us),
+                    static_cast<void*>(allocation), u32(ci.format), ci.extent.width, ci.extent.height,
+                    ci.extent.depth, ci.mipLevels, ci.arrayLayers, u32(ci.samples), u32(ci.usage),
+                    u32(ci.flags), u32(ci.tiling), u32(ci.imageType), info.memoryType);
+    }
+    auto& entry = m.by_format[u32(ci.format)];
     if (created) {
         ++entry.first, entry.second += info.size, ++m.count, m.bytes += info.size;
     } else {
@@ -115,7 +135,187 @@ void NoteImage(VmaAllocator allocator, VmaAllocation allocation, vk::Format form
 }
 } // namespace
 
+namespace {
+struct ImageReserve { VmaPool pool{}; VmaPool overflow{}; u32 memory_type{}; };
+std::mutex reserve_mutex;
+std::map<VmaAllocator, ImageReserve> image_reserves;
+using ReuseClock = std::chrono::steady_clock;
+struct RetiredImage {
+    vk::ImageCreateInfo ci;
+    vk::Image image;
+    VmaAllocation allocation;
+    ReuseClock::time_point retired;
+};
+std::map<VmaAllocator, std::deque<RetiredImage>> retired_images;
+constexpr VkDeviceSize reuse_bytes = 11206656;
+
+bool ReuseCandidate(const vk::ImageCreateInfo& ci) {
+    static const bool enabled = [] {
+        const char* value = std::getenv("GOW3_REUSE_STREAM_IMAGES");
+        return value && std::string_view(value) == "1";
+    }();
+    return enabled && !ci.pNext && !ci.pQueueFamilyIndices && ci.queueFamilyIndexCount == 0 &&
+           ci.sharingMode == vk::SharingMode::eExclusive && ci.initialLayout == vk::ImageLayout::eUndefined &&
+           ci.imageType == vk::ImageType::e2D && ci.extent.height == 4096 && ci.extent.depth == 1 &&
+           (ci.extent.width == 4096 || ci.extent.width == 2048) && ci.mipLevels == 13 &&
+           ci.arrayLayers == 1 && ci.samples == vk::SampleCountFlagBits::e1;
+}
+
+void DropOldest(VmaAllocator allocator, std::deque<RetiredImage>& entries) {
+    const auto& entry = entries.front();
+    vmaDestroyImage(allocator, entry.image, entry.allocation);
+    entries.pop_front();
+}
+
+ImageReserve GetImageReserve(VmaAllocator allocator) {
+    static const bool enabled = [] {
+        const char* value = std::getenv("GOW3_IMAGE_RESERVE_MB");
+        return value && *value && *value != '0';
+    }();
+    if (!enabled) return {};
+    std::scoped_lock lock{reserve_mutex};
+    auto it = image_reserves.find(allocator);
+    return it == image_reserves.end() ? ImageReserve{} : it->second;
+}
+}
+
+// Query the actual resource, including dedicated-allocation requirements.
+// VMA rejects mandatory dedicated allocations in a fixed-block pool (and asserts
+// in debug builds), so they must bypass it before calling vmaCreateImage.
+static bool CanUseImageReserve(VmaAllocator allocator, const VkImageCreateInfo& info,
+                               u32 memory_type, VkDeviceSize* required_bytes = nullptr) {
+    VmaAllocatorInfo owner{};
+    vmaGetAllocatorInfo(allocator, &owner);
+    const auto& api = VULKAN_HPP_DEFAULT_DISPATCHER;
+    VkImage probe{};
+    if (api.vkCreateImage(owner.device, &info, nullptr, &probe) != VK_SUCCESS) return false;
+    VkMemoryDedicatedRequirements dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+    VkMemoryRequirements2 requirements{VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, &dedicated};
+    const VkImageMemoryRequirementsInfo2 query{VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2,
+                                              nullptr, probe};
+    api.vkGetImageMemoryRequirements2(owner.device, &query, &requirements);
+    if (required_bytes) *required_bytes = requirements.memoryRequirements.size;
+    api.vkDestroyImage(owner.device, probe, nullptr);
+    return !dedicated.requiresDedicatedAllocation &&
+           (requirements.memoryRequirements.memoryTypeBits & (1u << memory_type));
+}
+
+void InitializeImageReserve(VmaAllocator allocator) {
+    const char* value = std::getenv("GOW3_IMAGE_RESERVE_MB");
+    if (!value || !*value) return;
+    char* end{};
+    const unsigned long mib = std::strtoul(value, &end, 10);
+    if (*end || !mib || mib > 4096 || mib % 64) return;
+    const VkImageCreateInfo probe{
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM,
+        .extent = {1024, 1024, 1}, .mipLevels = 1, .arrayLayers = 1,
+        .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };
+    const VmaAllocationCreateInfo allocation{
+        .flags = VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT,
+        .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+    };
+    ImageReserve reserve;
+    if (vmaFindMemoryTypeIndexForImageInfo(allocator, &probe, &allocation,
+                                         &reserve.memory_type) != VK_SUCCESS) return;
+    VmaBudget budgets[VK_MAX_MEMORY_HEAPS]{};
+    vmaGetHeapBudgets(allocator, budgets);
+    const VkPhysicalDeviceMemoryProperties* properties{};
+    vmaGetMemoryProperties(allocator, &properties);
+    const auto& budget = budgets[properties->memoryTypes[reserve.memory_type].heapIndex];
+    const VkDeviceSize bytes = VkDeviceSize(mib) << 20;
+    if (budget.usage >= budget.budget || bytes > budget.budget - budget.usage) return;
+    // Large opt-in reserves are committed before level loading in bounded
+    // blocks. Runtime allocation never grows this pool; incompatible images
+    // and exhaustion retain the normal VMA path below.
+    VkDeviceSize block_bytes = mib <= 512 ? bytes : VkDeviceSize(256) << 20;
+    if (const char* block_env = std::getenv("GOW3_IMAGE_RESERVE_BLOCK_MB")) {
+        char* block_end{};
+        const auto block_mib = std::strtoul(block_env, &block_end, 10);
+        if (block_end != block_env && !*block_end && block_mib >= 64 && block_mib <= 1024 &&
+            (block_mib & (block_mib - 1)) == 0 && mib % block_mib == 0) {
+            block_bytes = VkDeviceSize(block_mib) << 20;
+        }
+    }
+    std::printf("GPU: image reserve block size %llu MiB, total %lu MiB\n",
+                (unsigned long long)(block_bytes >> 20), mib);
+    const size_t block_count = size_t(bytes / block_bytes);
+    if (bytes % block_bytes) return;
+    const char* overflow_env = std::getenv("GOW3_IMAGE_RESERVE_LARGE_OVERFLOW");
+    const bool split = block_count >= 2 && overflow_env && std::string_view(overflow_env) == "1";
+    const size_t general_blocks = block_count - size_t(split);
+    VmaPoolCreateInfo pool{
+        .memoryTypeIndex = reserve.memory_type,
+        .blockSize = block_bytes, .minBlockCount = general_blocks, .maxBlockCount = general_blocks,
+    };
+    const VkResult result = vmaCreatePool(allocator, &pool, &reserve.pool);
+    if (result != VK_SUCCESS) {
+        std::printf("GPU: image reserve unavailable (%d); normal allocation retained\n", result);
+        return;
+    }
+    if (split) {
+        pool.minBlockCount = pool.maxBlockCount = 1;
+        if (vmaCreatePool(allocator, &pool, &reserve.overflow) != VK_SUCCESS) {
+            vmaDestroyPool(allocator, reserve.pool);
+            std::printf("GPU: split image reserve unavailable; normal allocation retained\n");
+            return;
+        }
+    }
+    std::scoped_lock lock{reserve_mutex};
+    image_reserves.emplace(allocator, reserve);
+    std::printf("GPU: image reserve %lu MiB, memory type %u; bounded pool with normal fallback\n",
+                mib, reserve.memory_type);
+}
+
+void DestroyImageReserve(VmaAllocator allocator) {
+    std::scoped_lock lock{reserve_mutex};
+    if (auto cached = retired_images.find(allocator); cached != retired_images.end()) {
+        while (!cached->second.empty()) DropOldest(allocator, cached->second);
+        retired_images.erase(cached);
+    }
+    auto it = image_reserves.find(allocator);
+    if (it != image_reserves.end()) {
+        if (it->second.overflow) vmaDestroyPool(allocator, it->second.overflow);
+        vmaDestroyPool(allocator, it->second.pool);
+        image_reserves.erase(it);
+    }
+}
+
+static VmaStatistics ImagePoolUsage(VmaAllocator allocator, const ImageReserve& reserve) {
+    VmaStatistics total{};
+    vmaGetPoolStatistics(allocator, reserve.pool, &total);
+    if (reserve.overflow) {
+        VmaStatistics extra{};
+        vmaGetPoolStatistics(allocator, reserve.overflow, &extra);
+        total.blockBytes += extra.blockBytes;
+        total.allocationBytes += extra.allocationBytes;
+        total.allocationCount += extra.allocationCount;
+        total.blockCount += extra.blockCount;
+    }
+    return total;
+}
+
+u64 ReusableImageReserveBytes(VmaAllocator allocator) {
+    const auto reserve = GetImageReserve(allocator);
+    if (!reserve.pool) return 0;
+    const auto stats = ImagePoolUsage(allocator, reserve);
+    return stats.blockBytes - stats.allocationBytes;
+}
+
 void ReportImageMemory() {
+    {
+        std::scoped_lock lock{reserve_mutex};
+        for (const auto& [allocator, reserve] : image_reserves) {
+            const auto stats = ImagePoolUsage(allocator, reserve);
+            std::printf("VRAM: image reserve %u allocations, %llu MiB used / %llu MiB reserved\n",
+                        stats.allocationCount, (unsigned long long)(stats.allocationBytes >> 20),
+                        (unsigned long long)(stats.blockBytes >> 20));
+        }
+    }
     auto& m = LiveImages();
     std::vector<std::pair<u64, std::pair<u32, u64>>> formats;
     {
@@ -136,23 +336,57 @@ void ReportImageMemory() {
 
 UniqueImage::~UniqueImage() {
     if (image) {
-        NoteImage(allocator, allocation, image_ci.format, false);
+        NoteImage(allocator, allocation, image_ci, false);
         vmaDestroyImage(allocator, image, allocation);
     }
 }
 
 void UniqueImage::Destroy() {
     if (image) {
-        NoteImage(allocator, allocation, image_ci.format, false);
+        NoteImage(allocator, allocation, image_ci, false);
         vmaDestroyImage(allocator, image, allocation);
         image = vk::Image{};
         allocation = {};
     }
 }
 
+void UniqueImage::RetireCompleted() {
+    if (!image || size_bytes != reuse_bytes || !ReuseCandidate(image_ci)) return;
+    std::scoped_lock lock{reserve_mutex};
+    if (!image_reserves.contains(allocator)) return;
+    auto& entries = retired_images[allocator];
+    if (entries.size() == 2) DropOldest(allocator, entries);
+    entries.push_back({image_ci, image, allocation, ReuseClock::now()});
+    NoteImage(allocator, allocation, image_ci, false);
+    image = vk::Image{};
+    allocation = {};
+    size_bytes = 0;
+}
+
 void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
+    StreamingDiag::ImageContext image_context;
+    StreamingDiag::Scope timing{StreamingDiag::ImageAlloc};
     this->image_ci = image_ci;
     ASSERT(!image);
+    if (ReuseCandidate(image_ci)) {
+        std::scoped_lock lock{reserve_mutex};
+        const auto cached = retired_images.find(allocator);
+        if (cached != retired_images.end()) {
+            auto& entries = cached->second;
+            const auto cutoff = ReuseClock::now() - std::chrono::seconds(2);
+            while (!entries.empty() && entries.front().retired < cutoff) DropOldest(allocator, entries);
+            const auto it = std::ranges::find(entries, image_ci, &RetiredImage::ci);
+            if (it != entries.end()) {
+                image = it->image;
+                allocation = it->allocation;
+                size_bytes = reuse_bytes;
+                entries.erase(it);
+                NoteImage(allocator, allocation, image_ci, true);
+                if (StreamingDiag::Enabled()) std::printf("Image reuse: completed backing adopted\n");
+                return;
+            }
+        }
+    }
     const VmaAllocationCreateInfo alloc_ci = {
         .flags = VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT,
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
@@ -165,8 +399,43 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
     const VkImageCreateInfo image_ci_unsafe = static_cast<VkImageCreateInfo>(image_ci);
     VkImage unsafe_image{};
     VmaAllocationInfo alloc_info{};
-    VkResult result = vmaCreateImage(allocator, &image_ci_unsafe, &alloc_ci, &unsafe_image,
-                                     &allocation, &alloc_info);
+    VkResult result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    // Select with the exact image description. Formats, usage, tiling and extension
+    // chains may require a different memory type than the startup probe.
+    const auto reserve = GetImageReserve(allocator);
+    VkDeviceSize reserve_request_bytes{};
+    if (reserve.pool && CanUseImageReserve(allocator, image_ci_unsafe, reserve.memory_type,
+                                          &reserve_request_bytes)) {
+        auto pooled = alloc_ci;
+        pooled.pool = reserve.pool;
+        pooled.flags |= VMA_ALLOCATION_CREATE_NEVER_ALLOCATE_BIT;
+        result = vmaCreateImage(allocator, &image_ci_unsafe, &pooled, &unsafe_image,
+                                &allocation, &alloc_info);
+        // Preserve one block for large images that cannot fit the remaining general ranges.
+        if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY && reserve.overflow &&
+            reserve_request_bytes >= (VkDeviceSize(5) << 20)) {
+            pooled.pool = reserve.overflow;
+            result = vmaCreateImage(allocator, &image_ci_unsafe, &pooled, &unsafe_image,
+                                    &allocation, &alloc_info);
+        }
+        if (result != VK_SUCCESS && StreamingDiag::Enabled()) {
+            static std::atomic<unsigned> misses{0};
+            if (misses.fetch_add(1, std::memory_order_relaxed) < 128) {
+                VmaDetailedStatistics stats{};
+                vmaCalculatePoolStatistics(allocator, reserve.pool, &stats);
+                std::printf("Image reserve miss: request=%llu free=%llu largest=%llu allocations=%u result=%d\n",
+                    (unsigned long long)reserve_request_bytes,
+                    (unsigned long long)(stats.statistics.blockBytes - stats.statistics.allocationBytes),
+                    (unsigned long long)stats.unusedRangeSizeMax, stats.statistics.allocationCount,
+                    int(result));
+            }
+        }
+    }
+    // Pool exhaustion, an incompatible memory type or mandatory dedicated
+    // allocation uses the existing path; no resource is omitted or substituted.
+    if (result != VK_SUCCESS)
+        result = vmaCreateImage(allocator, &image_ci_unsafe, &alloc_ci, &unsafe_image,
+                                &allocation, &alloc_info);
     // Over Windows' VRAM budget (it moves with the other programs open): let the driver page to
     // system memory instead of closing the game.
     if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
@@ -185,7 +454,7 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
                vk::to_string(vk::Result{result}));
     image = vk::Image{unsafe_image};
     size_bytes = alloc_info.size;
-    NoteImage(allocator, allocation, image_ci.format, true);
+    NoteImage(allocator, allocation, image_ci, true);
 }
 
 Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
@@ -229,15 +498,18 @@ Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
         .usage = usage_flags,
         .flags = flags,
     };
-    auto image_format_properties =
-        instance.GetPhysicalDevice().getImageFormatProperties2(format_info);
+    const auto query_format=[&] {
+        StreamingDiag::Scope timing{StreamingDiag::ImageFormatQuery};
+        return instance.GetPhysicalDevice().getImageFormatProperties2(format_info);
+    };
+    auto image_format_properties=query_format();
     // gow3: storage usage is speculative (see ImageUsageFlags). Drivers that refuse it for a
     // format (AMD's Windows driver for BC6H) get the image without it: creating the unsupported
     // combination anyway loses the device a few frames later.
     if (image_format_properties.result == vk::Result::eErrorFormatNotSupported &&
         (usage_flags & vk::ImageUsageFlagBits::eStorage)) {
         format_info.usage = usage_flags & ~vk::ImageUsageFlagBits::eStorage;
-        image_format_properties = instance.GetPhysicalDevice().getImageFormatProperties2(format_info);
+        image_format_properties = query_format();
         if (image_format_properties.result == vk::Result::eSuccess) {
             usage_flags = format_info.usage;
             format_features = FormatFeatureFlags(usage_flags);

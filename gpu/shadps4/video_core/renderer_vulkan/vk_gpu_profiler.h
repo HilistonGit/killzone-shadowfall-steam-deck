@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// gow3: GOW3_GPU_PROFILE=1 — GPU time per render pass, dispatch and upscaler run. A timestamp is
+// gow3: GOW3_GPU_PROFILE=1 вЂ” GPU time per render pass, dispatch and upscaler run. A timestamp is
 // written where each of them starts (and at the frame end); the time to the next timestamp is
 // charged to its label, barriers and copies recorded in between included. Results are read four
 // frames later and printed every 5 s: GPU ms per frame by label.
@@ -54,6 +54,7 @@ public:
 
     /// At the display pass: closes the frame's last segment, reads an old frame's results.
     void BeginFrame();
+    void EndIdleDispatch(u64 id, u64 start_key);
 
 private:
     GpuProfiler(const Instance& instance, Scheduler& scheduler);
@@ -69,8 +70,14 @@ private:
     Scheduler& scheduler;
     vk::UniqueQueryPool pool;
     double period_ns = 1.0;
+    bool log_frames = false;
+    bool log_frame_passes = false;
+    u64 display_sequence = 0;
+    std::array<u64, NumSlices> display_ids{};
+    std::array<long long, NumSlices> display_us{};
     u32 slice = 0;
     std::array<std::vector<u64>, NumSlices> keys; ///< label of each timestamp but the last
+    std::array<std::unordered_map<u32, u64>, NumSlices> idle_ids;
     std::array<u32, NumSlices> used{};
     std::array<bool, NumSlices> pending{};
     std::unordered_map<u64, std::string> described;

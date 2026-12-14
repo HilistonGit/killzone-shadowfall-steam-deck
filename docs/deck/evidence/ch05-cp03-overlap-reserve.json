@@ -1,0 +1,140 @@
+{
+  "runs": [
+    {
+      "arm": "A",
+      "archive": "environment/logs/deck-bench/ch05-cp03-reserve-ab-20261121-223230/20261121-223230-ch05-cp03-overlap-reserve-A",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "worst": {
+        "start_s": 2.516506061,
+        "end_s": 3.067515061,
+        "frame_ms": 551.009,
+        "context_start_s": 0,
+        "context_end_s": 8.067515061,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ]
+      },
+      "p99_ms": 45.2034,
+      "frames_over_50_ms": 2,
+      "allocation_ms": 320.9,
+      "new_host_mib": 56.0,
+      "new_device_mib": 176.0
+    },
+    {
+      "arm": "B",
+      "archive": "environment/logs/deck-bench/ch05-cp03-reserve-ab-20261121-223230/20261121-223230-ch05-cp03-overlap-reserve-B",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "worst": {
+        "start_s": 2.482899637,
+        "end_s": 2.772580637,
+        "frame_ms": 289.681,
+        "context_start_s": 0,
+        "context_end_s": 7.772580637,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "p99_ms": 44.8272,
+      "frames_over_50_ms": 2,
+      "allocation_ms": 92.7,
+      "new_host_mib": 56.0,
+      "new_device_mib": 96.0
+    },
+    {
+      "arm": "B",
+      "archive": "environment/logs/deck-bench/ch05-cp03-reserve-ba-20261121-223725/20261121-223725-ch05-cp03-overlap-reserve-B",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:64:1,d:16:10,d:24:3,d:32:1,d:64:1",
+      "worst": {
+        "start_s": 2.499972548,
+        "end_s": 2.991381548,
+        "frame_ms": 491.409,
+        "context_start_s": 0,
+        "context_end_s": 7.991381548,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ]
+      },
+      "p99_ms": 55.0353,
+      "frames_over_50_ms": 6,
+      "allocation_ms": 249.9,
+      "new_host_mib": 56.0,
+      "new_device_mib": 96.0
+    },
+    {
+      "arm": "A",
+      "archive": "environment/logs/deck-bench/ch05-cp03-reserve-ba-20261121-223725/20261121-223725-ch05-cp03-overlap-reserve-A",
+      "build": "082a0c9e6c7f6dce8ff5beb541308ae5c11f503483c805769a7cf222bdb15bd3",
+      "layout": "h:16:2,h:24:2,h:32:1,h:160:1,d:16:4,d:24:3,d:32:1,d:64:1",
+      "worst": {
+        "start_s": 2.532536657,
+        "end_s": 2.917278657,
+        "frame_ms": 384.742,
+        "context_start_s": 0,
+        "context_end_s": 7.917278657000001,
+        "telemetry_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ]
+      },
+      "p99_ms": 43.7567,
+      "frames_over_50_ms": 2,
+      "allocation_ms": 186.2,
+      "new_host_mib": 40.0,
+      "new_device_mib": 192.0
+    }
+  ],
+  "scope": "Verified checkpoint flight. Less staging allocation volume in both pairs, opposite frame-time results."
+}

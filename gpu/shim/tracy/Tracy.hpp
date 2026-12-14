@@ -1,10 +1,14 @@
 // gow3: profiler disabled; Tracy macros compile to nothing.
 #pragma once
+#ifdef KZSF_TRACY
+#include_next <tracy/Tracy.hpp>
+#else
 #include <cstddef>
 #include <cstdint>
 #define TracyFile __FILE__
 #define TracyLine __LINE__
 #define TracyFunction __func__
+#define ZoneNamedN(var, name, active) ((void)sizeof(active))
 #define ZoneScoped
 #define ZoneScopedN(name)
 #define ZoneScopedC(color)
@@ -27,3 +31,4 @@ struct LockableCtx { explicit LockableCtx(const SourceLocationData*) {} void Bef
 struct Profiler { bool IsConnected() const { return false; } };
 inline Profiler& GetProfiler() { static Profiler p; return p; }
 } // namespace tracy
+#endif

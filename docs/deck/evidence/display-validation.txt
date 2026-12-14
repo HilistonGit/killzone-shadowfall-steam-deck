@@ -1,0 +1,88 @@
+20261120-042038-display-540p-hdr0
+Scene resolution: 3D scene 960x540, display and UI 1920x1080 (views at image+0x50fe57), live quality changes
+  server hdr output enabled:     true
+[Gamescope WSI] Creating swapchain for xid: 0x60002f - oldSwapchain: (nil) - provided minImageCount: 2 - minImageCount: 2 - format: VK_FORMAT_B8G8R8A8_UNORM - colorspace: VK_COLOR_SPACE_SRGB_NONLINEAR_KHR - flip: true
+{
+  "frames": 359,
+  "duration_s": 11.9644072,
+  "average_fps": 30.00566547083085,
+  "low_1pct_fps": 29.848696955134425,
+  "p50_ms": 33.326,
+  "p95_ms": 33.4319,
+  "p99_ms": 33.4549,
+  "max_ms": 33.5327,
+  "frametime_stddev_ms": 0.06386442591812357,
+  "over_30fps_budget_count": 157,
+  "over_30fps_budget_pct": 43.73259052924791,
+  "over_20ms_count": 359,
+  "over_20ms_pct": 100.0,
+  "over_33ms_count": 359,
+  "over_33ms_pct": 100.0,
+  "over_35ms_count": 0,
+  "over_35ms_pct": 0.0,
+  "over_40ms_count": 0,
+  "over_40ms_pct": 0.0,
+  "over_50ms_count": 0,
+  "over_50ms_pct": 0.0
+}
+
+20261120-042038-display-720p-hdr1
+HDR output: on (HDR10)
+HDR output: SDR picture expanded, paper white 200 nits (GOW3_HDR_PAPER_WHITE); frame generation off
+Scene resolution: 3D scene 1280x720, display and UI 1920x1080 (views at image+0x50fe57), live quality changes
+  server hdr output enabled:     true
+[Gamescope WSI] Creating swapchain for xid: 0x60002f - oldSwapchain: (nil) - provided minImageCount: 2 - minImageCount: 2 - format: VK_FORMAT_A2B10G10R10_UNORM_PACK32 - colorspace: VK_COLOR_SPACE_HDR10_ST2084_EXT - flip: true
+{
+  "frames": 358,
+  "duration_s": 11.9348299,
+  "average_fps": 29.996238153339746,
+  "low_1pct_fps": 29.83444864447183,
+  "p50_ms": 33.3361,
+  "p95_ms": 33.4427,
+  "p99_ms": 33.5009,
+  "max_ms": 33.5339,
+  "frametime_stddev_ms": 0.06399409415254596,
+  "over_30fps_budget_count": 186,
+  "over_30fps_budget_pct": 51.95530726256983,
+  "over_20ms_count": 358,
+  "over_20ms_pct": 100.0,
+  "over_33ms_count": 358,
+  "over_33ms_pct": 100.0,
+  "over_35ms_count": 0,
+  "over_35ms_pct": 0.0,
+  "over_40ms_count": 0,
+  "over_40ms_pct": 0.0,
+  "over_50ms_count": 0,
+  "over_50ms_pct": 0.0
+}
+
+20261120-042038-display-800p-hdr1
+HDR output: on (HDR10)
+HDR output: SDR picture expanded, paper white 200 nits (GOW3_HDR_PAPER_WHITE); frame generation off
+Scene resolution: 3D scene 1280x800, display and UI 1920x1080 (views at image+0x50fe57), live quality changes
+  server hdr output enabled:     true
+[Gamescope WSI] Creating swapchain for xid: 0x60002f - oldSwapchain: (nil) - provided minImageCount: 2 - minImageCount: 2 - format: VK_FORMAT_A2B10G10R10_UNORM_PACK32 - colorspace: VK_COLOR_SPACE_HDR10_ST2084_EXT - flip: true
+{
+  "frames": 358,
+  "duration_s": 11.9340098,
+  "average_fps": 29.998299481872387,
+  "low_1pct_fps": 29.694870359619724,
+  "p50_ms": 33.3328,
+  "p95_ms": 33.4395,
+  "p99_ms": 33.4712,
+  "max_ms": 33.9151,
+  "frametime_stddev_ms": 0.0805040276618078,
+  "over_30fps_budget_count": 177,
+  "over_30fps_budget_pct": 49.44134078212291,
+  "over_20ms_count": 358,
+  "over_20ms_pct": 100.0,
+  "over_33ms_count": 356,
+  "over_33ms_pct": 99.44134078212291,
+  "over_35ms_count": 0,
+  "over_35ms_pct": 0.0,
+  "over_40ms_count": 0,
+  "over_40ms_pct": 0.0,
+  "over_50ms_count": 0,
+  "over_50ms_pct": 0.0
+}
+

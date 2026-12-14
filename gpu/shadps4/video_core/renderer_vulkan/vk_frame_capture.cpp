@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <cstring>
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 
 #include <algorithm>
@@ -299,6 +300,12 @@ void FrameCapture::Buffer(u64 stage_hash, u32 slot, VAddr address, const void* d
     const u64 bytes = std::min<u64>(size, 1024) & ~u64(3);
     std::string out = std::format("  buffer stage {:016x} slot {} at {:#x} size {}:", stage_hash,
                                   slot, address, size);
+    // Timers are integer counters. A decimal float dump loses bits and NaN payloads.
+    if (stage_hash == 0xfbf186b147497c6cULL && bytes >= sizeof(u32)) {
+        u32 ticks;
+        std::memcpy(&ticks, data, sizeof(ticks));
+        out += std::format(" first_u32={:#010x}", ticks);
+    }
     const auto* words = static_cast<const float*>(data);
     for (u64 i = 0; i < bytes / 4; ++i) {
         if (i % 8 == 0) {

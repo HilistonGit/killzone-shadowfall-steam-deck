@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Killzone Shadow Fall (PC port) launcher for Windows (Tkinter).
+"""Killzone Shadow Fall (PC port) launcher for Windows and Linux (Tkinter).
 
 One window: the game folder (CUSA00190, version 01.81, from the player's own dump), basic
 graphics options (settings.ini, shared with the in-game menu), keyboard and controller mapping
 (GOW3_KEY_MAP / GOW3_PAD_MAP), and shortcuts to saves, logs and the cache.
 
-Everything the port writes lives in user/ beside the launcher:
+Data defaults to user/ beside the launcher; KZSF_USER_DIR overrides it.
+The Linux AppImage sets a writable data directory outside its read-only mount:
   user/launcher.json   launcher choices (game folder, language, mappings)
   user/settings.ini    game options (GOW3_CONFIG; the in-game menu writes it too)
   user/out/            the prepared game image (GOW3_DATA_DIR/out; rebuilt when missing)
@@ -55,7 +56,8 @@ PS4_DIR = USER_DIR / 'ps4'
 LOGS_DIR = USER_DIR / 'logs'
 UPDATE_DIR = USER_DIR / 'update'
 # FSR 4 shaders, downloaded by the launcher (kzsf_fsr4.py); the game reads GOW3_FSR4_DIR.
-FSR4_DIR = PORT_DIR / 'fsr4_shaders'
+FSR4_DIR = Path(os.environ.get('GOW3_FSR4_DIR',
+    PORT_DIR / 'fsr4_shaders' if WINDOWS else USER_DIR / 'fsr4_shaders'))
 KEEP_LOGS = 10
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
@@ -301,6 +303,7 @@ TEXTS = {
         'cant_start': 'No se pudo iniciar el juego:\n{error}',
         'fix_folder': 'Primero elegí una carpeta del juego válida (pestaña Juego).',
         'footer_hint': 'Port nativo para Windows · usa tu propio dump',
+        'footer_hint_linux': 'Linux experimental · usa tu propio dump',
         'donate': 'Apoyar con PayPal',
         'discord_join': 'Ports Discord',
     },
@@ -515,6 +518,7 @@ TEXTS = {
         'cant_start': 'The game could not start:\n{error}',
         'fix_folder': 'Choose a valid game folder first (Game tab).',
         'footer_hint': 'Native Windows port · uses your own dump',
+        'footer_hint_linux': 'Experimental Linux port · uses your own dump',
         'donate': 'Support with PayPal',
         'discord_join': 'Ports Discord',
     },
@@ -792,7 +796,7 @@ FPS_LIMITS = ('30', '60', '144', '240', '0')
 # Above 60 the game is not vblank paced: vblank runs at 480 Hz and the present thread caps the rate
 # (GOW3_FPS_LIMIT). The engine measures frame time with the guest TSC, so game speed is unchanged.
 EXPERIMENTAL_FPS = ('144', '240', '0')
-RENDER_RESOLUTIONS = ('720p', 'native', '1440p', '1800p', '4K')  # patches/Killzone_Shadow_Fall.xml
+RENDER_RESOLUTIONS = ('720p', 'native', '1440p', '1800p', '4K', '540p', '800p')  # patches/Killzone_Shadow_Fall.xml
 ANISOTROPY = ('0', '2', '4', '8', '16')
 MIP_BIASES = ('-2.0', '-1.0', '-0.5', '0', '0.5', '1.0', '2.0')
 LOD_DISTANCES = ('50', '75', '100', '150', '200', '300')
@@ -1070,7 +1074,15 @@ def prune_logs():
 def game_env(settings, graphics, needs_update):
     """The game's environment for these options."""
     env = dict(os.environ)
+    if sys.platform.startswith("linux") and env.get("GAMESCOPE_WAYLAND_DISPLAY"):
+        display_menu = Path(settings["game_dir"]) / "interface/menu/view/settings/displaysettings.gum"
+        if display_menu.is_file():
+            env.setdefault("KZSF_NATIVE_DISPLAY_MENU", "1")
+        env.setdefault("GOW3_HDR", "1")
+        if env["GOW3_HDR"] == "1":
+            env.setdefault("ENABLE_GAMESCOPE_WSI", "1")
     env.update({
+        'SDL_APP_ID': 'kzsf',
         'GOW3_GAME_DIR': settings['game_dir'],
         'GOW3_DATA_DIR': str(USER_DIR),
         'GOW3_USER_DIR': str(PS4_DIR),
@@ -1107,6 +1119,25 @@ def game_env(settings, graphics, needs_update):
         'GOW3_SAVEDATA_ID': TITLE_ID,
         'GOW3_LANGUAGE': os.environ.get('GOW3_LANGUAGE', str(game_language_id(settings))),
     })
+    if env.get('KZSF_NATIVE_DISPLAY_MENU') == '1':
+        from deck_native_menu import SIZES, prepare
+        from graphics_options import write_keys
+        menu = USER_DIR / 'native-menu'
+        pending = menu / 'resolution'
+        if pending.is_file():
+            selected = pending.read_text().strip()
+            if selected in SIZES:
+                write_keys(SETTINGS_FILE, {'render_resolution': selected})
+                graphics = dict(graphics, render_resolution=selected)
+                pending.unlink()
+        selected = graphics['render_resolution']
+        if selected in SIZES:
+            # Scanout stays at the Deck's native size while the scene and HUD targets
+            # can switch; the application's spatial filter needs a larger viewport.
+            env['GOW3_WINDOW_SIZE'] = ('1280x800' if env.get('GAMESCOPE_WAYLAND_DISPLAY')
+                                       else SIZES[selected].replace('×', 'x'))
+        prepare(settings['game_dir'], menu, selected, os.environ.get('KZSF_INIT_NATIVE_LOCK') == '1')
+        env['KZSF_MENU_DIR'] = str(menu)
     # Upscaling method (any saved value but 'patch'): above 1080p the game stays at 1080p (run.py
     # drops the patch) and FSR 3.1 reaches the output, with the UI and videos drawn at that size.
     # No host scene proxies (their round trips broke foliage lighting). The port jitters the scene
@@ -1163,7 +1194,20 @@ def game_env(settings, graphics, needs_update):
         env['GOW3_FRAME_GEN'] = 'off'
         for key in ('GOW3_UPSCALER', 'GOW3_SCENE_NATIVE', 'GOW3_JITTER', 'GOW3_NATIVE_AA', 'GOW3_RENDER_RES'):
             env.pop(key, None)
-    if graphics['fps_limit'] in EXPERIMENTAL_FPS:
+    # Diagnostic alternative to the legacy 720p patch: keep the game's display/UI
+    # coordinate system native and reduce only scene targets, then compose at720p.
+    # Explicit opt-in until HUD, decoded movies and pacing have been verified.
+    deck_sizes = {'540p': '960x540', '800p': '1280x800'}
+    if os.environ.get('GOW3_NATIVE_UI_720') == '1' or env.get('KZSF_NATIVE_DISPLAY_MENU') == '1':
+        deck_sizes['720p'] = '1280x720'
+    if size := deck_sizes.get(graphics['render_resolution']):
+        env.update(GOW3_RENDER_RES=size, GOW3_OUTPUT_RES=size,
+                   GOW3_SCENE_NATIVE='1', GOW3_UPSCALER='off', GOW3_JITTER='0',
+                   GOW3_FRAME_GEN='off')
+        env.pop('GOW3_NATIVE_AA', None)
+    if os.environ.get('KZSF_NATIVE_FRAME_PACING') == '1':
+        env.update(GOW3_VBLANK_HZ='60', GOW3_FPS_LIMIT='0')
+    elif graphics['fps_limit'] in EXPERIMENTAL_FPS:
         env['GOW3_VBLANK_HZ'] = '0'
         env['GOW3_FPS_LIMIT'] = graphics['fps_limit']
     else:
@@ -1247,7 +1291,11 @@ class Launcher:
         self.process = None
         self.capturing = None
         self.images = {}
-        self.scale = max(1.0, root.winfo_fpixels('1i') / 96.0)
+        # Fit the full window, including decorations, on handheld displays.
+        screen_w, screen_h = root.winfo_screenwidth(), root.winfo_screenheight()
+        self.scale = min(max(1.0, root.winfo_fpixels('1i') / 96.0),
+                         max(0.5, (screen_w - 40) / 980),
+                         max(0.5, (screen_h - 80) / 840))
         root.title('Killzone Shadow Fall')
         root.configure(bg=BG)
         root.minsize(self.px(900), self.px(780))
@@ -1256,7 +1304,7 @@ class Launcher:
         self.build()
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.update_info = None
-        if self.settings.get('check_updates', True):
+        if WINDOWS and self.settings.get('check_updates', True):
             self.check_updates(quiet=True)
         if kzsf_update.failed_update(UPDATE_DIR):
             root.after(500, lambda: self.messagebox.showwarning('Killzone Shadow Fall', tr('update_previous_failed'),
@@ -1266,7 +1314,7 @@ class Launcher:
         return int(value * self.scale)
 
     def font(self, size, weight='normal', family=UI_FONT):
-        return (family, size, weight)
+        return (family, max(8, round(size * min(1.0, self.scale))), weight)
 
     def style(self):
         s = self.ttk.Style(self.root)
@@ -1305,7 +1353,7 @@ class Launcher:
         self.body = tk.Frame(self.root, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
         self.body.pack(fill='both', expand=True, padx=self.px(28), pady=(0, self.px(12)))
         tk.Label(footer, text='Lesca', fg=MARK, bg=BG, font=self.font(9, 'bold')).pack(side='left')
-        tk.Label(footer, text=f'  v{VERSION}  ·  {tr("footer_hint")}', fg=MUTED, bg=BG,
+        tk.Label(footer, text=f'  v{VERSION}  ·  {tr("footer_hint" if WINDOWS else "footer_hint_linux")}', fg=MUTED, bg=BG,
                  font=self.font(9)).pack(side='left')
         # Optional support link (voluntary; the port is free): a small PayPal badge next to the version,
         # like the README's.
@@ -1333,7 +1381,7 @@ class Launcher:
         self.tabs = [('game', tr('tab_game'), self.game_tab), ('graphics', tr('tab_graphics'), self.graphics_tab),
                      ('controls', tr('tab_controls'), self.controls_tab),
                      ('cheats', tr('tab_cheats'), self.cheats_tab),
-                     ('online', self.ot('tab_online') + ' (beta)', self.online_tab),
+                     *([('online', self.ot('tab_online') + ' (beta)', self.online_tab)] if WINDOWS else []),
                      ('advanced', tr('tab_advanced'), self.advanced_tab)]
         self.tab_labels = {}
         for key, title, _ in self.tabs:
@@ -1395,8 +1443,22 @@ class Launcher:
                 canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), 'units')
         holder.bind('<Configure>', layout)
         canvas.bind('<Configure>', layout)
-        canvas.bind('<Enter>', lambda _e: canvas.bind_all('<MouseWheel>', wheel))
-        canvas.bind('<Leave>', lambda _e: canvas.unbind_all('<MouseWheel>'))
+        def linux_wheel(event):
+            if not fits():
+                canvas.yview_scroll(-1 if event.num == 4 else 1, 'units')
+
+        def bind_wheel(_event):
+            canvas.bind_all('<MouseWheel>', wheel)
+            canvas.bind_all('<Button-4>', linux_wheel)
+            canvas.bind_all('<Button-5>', linux_wheel)
+
+        def unbind_wheel(_event):
+            for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+                canvas.unbind_all(sequence)
+
+        canvas.bind('<Enter>', bind_wheel)
+        canvas.bind('<Leave>', unbind_wheel)
+        canvas.bind('<Destroy>', unbind_wheel)
         dict((k, f) for k, _, f in self.tabs)[key](frame)
 
     def set_language(self, code):
@@ -1707,7 +1769,7 @@ class Launcher:
                     self.set_window_size, tr('window_size_help'))
         self.choice(parent, tr('render_res'), RENDER_RESOLUTIONS,
                     ['720p (1280 × 720)', tr('res_native'), '1440p (2560 × 1440)', '1800p (3200 × 1800)',
-                     '4K (3840 × 2160)'], self.graphics['render_resolution'],
+                     '4K (3840 × 2160)', '540p (960 × 540)', '800p (1280 × 800)'], self.graphics['render_resolution'],
                     lambda v: self.set_graphic('render_resolution', v), tr('render_res_help'))
         ultrawide = self.settings.get('ultrawide') if self.settings.get('ultrawide') in ULTRAWIDE else 'off'
 
@@ -2255,17 +2317,21 @@ class Launcher:
                     self.graphics['frames_queued'], lambda v: self.set_graphic('frames_queued', v))
         self.tk.Frame(parent, bg=LINE, height=1).pack(fill='x', pady=self.px(14))
         self.heading(parent, tr('updates'))
-        var = self.tk.BooleanVar(value=bool(self.settings.get('check_updates', True)))
+        if not WINDOWS:
+            self.button(parent, tr('update_notes'),
+                        lambda: webbrowser.open(kzsf_update.RELEASES_PAGE)).pack(anchor='w')
+        else:
+            var = self.tk.BooleanVar(value=bool(self.settings.get('check_updates', True)))
 
-        def changed():
-            self.settings['check_updates'] = var.get()
-            save_launcher(self.settings)
-        row = self.tk.Frame(parent, bg=PANEL)
-        row.pack(fill='x', pady=self.px(4))
-        self.ttk.Checkbutton(row, text=tr('check_updates'), variable=var, command=changed).pack(side='left')
-        self.button(row, tr('check_updates_now'), lambda: self.check_updates(quiet=False)).pack(
-            side='left', padx=self.px(16))
-        self.images.setdefault('vars', []).append(var)
+            def changed():
+                self.settings['check_updates'] = var.get()
+                save_launcher(self.settings)
+            row = self.tk.Frame(parent, bg=PANEL)
+            row.pack(fill='x', pady=self.px(4))
+            self.ttk.Checkbutton(row, text=tr('check_updates'), variable=var, command=changed).pack(side='left')
+            self.button(row, tr('check_updates_now'), lambda: self.check_updates(quiet=False)).pack(
+                side='left', padx=self.px(16))
+            self.images.setdefault('vars', []).append(var)
         discord = self.tk.BooleanVar(value=bool(self.settings.get('discord_rpc', True)))
 
         def discord_changed():
@@ -2297,6 +2363,11 @@ class Launcher:
 
     def check_updates(self, quiet):
         """Asks GitHub for a newer release in the background; quiet: no message when none or offline."""
+        if not WINDOWS:
+            if not quiet:
+                webbrowser.open(kzsf_update.RELEASES_PAGE)
+            return
+
         def work():
             try:
                 # KZSF_UPDATE_AS_VERSION: test the update flow from an older version number.
@@ -2329,6 +2400,9 @@ class Launcher:
         self.update_bar = bar
 
     def install_update(self):
+        if not WINDOWS:
+            webbrowser.open(kzsf_update.RELEASES_PAGE)
+            return
         release = self.update_info
         if self.process is not None:
             self.messagebox.showwarning('Killzone Shadow Fall', tr('update_close_game'), parent=self.root)
@@ -2498,7 +2572,7 @@ def main():
             traceback.print_exc()
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
-    root = tk.Tk()
+    root = tk.Tk(className='kzsf')
     icon = PORT_DIR / 'launcher' / 'kzsf.ico'
     if icon.is_file():
         try:

@@ -168,3 +168,15 @@ class Follow(unittest.TestCase):
         self.assertEqual([r['name'] for r in guarded], ['test-0402'])
         self.assertEqual(guarded[0]['env']['GOW3_BENCH_SURVIVAL'], '1')
         self.assertEqual(guarded[0]['env']['KZSF_BENCH_SECTION_TRACE'], '1')
+
+    def test_rooftop_triplet_preserves_door_and_upload_approach(self):
+        from deck_grounded_campaign import rooftop_triplet
+        a, b, c = [rooftop_triplet('test', 'build', 'seed', x)
+                   for x in ('base', 'retain', 'both')]
+        self.assertEqual(a[0], b[0])
+        self.assertEqual(a[0], c[0])
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_TRIPLET_LEVEL'), 'Section_Rooftops_2')
+        self.assertEqual(a, b)
+        self.assertEqual(c[1]['env']['KZSF_TIMER_LABEL_LEVEL'], 'Section_Rooftops_2')
+        self.assertEqual(sum(e['input'] == 'circle' for e in a[0]['capture']), 1)
+        self.assertEqual(a[0]['capture'][-8]['at_s'], 73)

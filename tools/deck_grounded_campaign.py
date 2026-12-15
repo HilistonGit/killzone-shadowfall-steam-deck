@@ -323,3 +323,25 @@ def industrial_comparison(name, build, seed, *, candidate):
     if candidate:
         env['GOW3_RETAIN_DESCENT_LEVEL'] = 'Section_Industrial'
     return with_native_probes(scene, run)
+
+
+def rooftop_triplet(name, build, seed, variant):
+    """Separate upload reuse from the CPU timer switch during the door approach."""
+    from deck_follow import configure
+    if variant not in ('base', 'retain', 'both'):
+        raise ValueError('Unknown door experiment')
+    scene, run = packaged(name, build, 6, 3, seed)
+    configure(scene, run, (6, 3))
+    scene['expected_observed_section'] = 'Section_Rooftops_2'
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 70]
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t <= 70]
+    run['seconds'] = 73
+    env = run['env']
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',
+               GOW3_BENCH_FLIGHT='14,56,0,0,0,0,0')
+    if variant != 'base':
+        env['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Section_Rooftops_2'
+    if variant == 'both':
+        env.pop('KZSF_COURTYARD_PROFILE')
+        env['KZSF_TIMER_LABEL_LEVEL'] = 'Section_Rooftops_2'
+    return with_native_probes(scene, run)

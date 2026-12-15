@@ -237,18 +237,37 @@ def landing_comparison(name, build, seed, *, candidate):
     configure(scene, run, (8, 3))
     scene['expected_start_section'] = 'Section_Landing'
     env = run['env']
-    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1',
-               GOW3_PRESENT_FEEDBACK='1')
+    env['KZSF_COURTYARD_PROFILE'] = 'auto'
     if candidate:
         env.pop('KZSF_COURTYARD_PROFILE')
         env.update(KZSF_TIMER_LABEL_LEVEL='Section_Landing',
                    GOW3_GUARDED_COPY_LEVEL='Section_Landing',
                    GOW3_DIRECT_COPY_LEVEL='Section_Landing')
-    # Preserve the identical 14–50 s look window. Isolate input after release.
+    return with_native_probes(scene, run)
+
+
+def elevator_comparison(name, build, seed, *, candidate):
+    """Test gradual retirement of idle host blocks only in the vertical shaft."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 3, 2, seed)
+    configure(scene, run, (3, 2), vertical=True)
+    scene['expected_start_section'] = 'section_new_elevator'
+    env = run['env']
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1')
+    if candidate:
+        env['GOW3_TRIM_HOST_LEVEL'] = scene['expected_start_section']
+    return with_native_probes(scene, run)
+
+
+def with_native_probes(scene, run):
+    run['env'].update(GOW3_INPUT_LATENCY_TRACE='1', GOW3_PRESENT_FEEDBACK='1')
+    start, length = map(float, run['env']['GOW3_BENCH_FLIGHT'].split(',')[:2])
+    if start + length > run['seconds'] - 3:
+        raise ValueError('Insufficient native camera settling interval')
     for i in range(8):
         t = run['seconds'] + 2*i
         scene['capture'].append(dict(at_s=t, input='rx=255' if i % 2 == 0 else 'rx=0',
                                      seconds=.18))
-    scene['screenshots_s'].extend([52, 69])
+    scene['screenshots_s'].extend([run['seconds'] - 1, run['seconds'] + 16])
     run['seconds'] += 18
     return scene, run

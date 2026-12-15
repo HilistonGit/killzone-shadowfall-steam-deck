@@ -71,3 +71,15 @@ class Follow(unittest.TestCase):
         self.assertEqual(list(unreviewed_peaks(frames, phases)), [
             dict(at_s=5.1, ms=150, crosses_boundary=True),
             dict(at_s=11, ms=100, crosses_boundary=False)])
+
+    def test_vertical_comparison_changes_only_scoped_trim(self):
+        from deck_grounded_campaign import elevator_comparison
+        a, b = [elevator_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_TRIM_HOST_LEVEL'), 'section_new_elevator')
+        self.assertEqual(a, b)
+        scene, run = a
+        self.assertEqual(run['env']['GOW3_BENCH_FOLLOW'], 'vertical')
+        self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
+        self.assertEqual(run['max_temp'], 80)
+        self.assertEqual(scene['capture'][-8]['at_s'], 53)
+        self.assertEqual(run['seconds'], 71)

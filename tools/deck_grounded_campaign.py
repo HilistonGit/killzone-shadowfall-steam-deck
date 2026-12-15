@@ -291,3 +291,16 @@ def drain_comparison(name, build, seed, card, *, candidate):
     scene['expected_start_section'] = sections[card]
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_PIPE_PARK='1' if candidate else '0')
     return with_native_probes(scene, run)
+
+
+def rooftop_wait_probe(name, build, seed):
+    """Replay the original 06-02 cut of the 19:20 survey with scheduler sampling."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 6, 2, seed)
+    configure(scene, run, (6, 2))
+    marker = next(e for e in scene['capture'] if e['input'] == 'l1')
+    marker.update(at_s=59, input='rx=58', seconds=.65)
+    scene['main_wait_sample'] = dict(thread='main', start_s=54, seconds=15)
+    scene['expected_start_section'] = 'Section_Rooftops_1'
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
+    return scene, run

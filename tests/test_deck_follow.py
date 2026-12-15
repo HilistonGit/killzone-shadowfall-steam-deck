@@ -109,3 +109,14 @@ class Follow(unittest.TestCase):
             self.assertGreaterEqual(event['at_s'], start)
             self.assertLessEqual(event['at_s'] + event['seconds'], start + length)
         self.assertNotIn('GOW3_BENCH_PLAYER_GUARD', run['env'])
+
+    def test_rooftop_interactions_and_original_wait_probe(self):
+        from deck_grounded_campaign import rooftop_wait_probe
+        routes, plan = priority_plan('test', 'build', 'seed', '/bench')
+        for card, button in [('06-02', 'l1'), ('06-03', 'circle')]:
+            scene = routes[plan['runs'][PRIORITY.index(card)]['scenario']]
+            self.assertEqual(sum(e['input'] == button for e in scene['capture']), 1)
+        scene, run = rooftop_wait_probe('probe', 'build', 'seed')
+        self.assertIn(dict(at_s=59, input='rx=58', seconds=.65), scene['capture'])
+        self.assertFalse(any(e['input'] == 'l1' for e in scene['capture']))
+        self.assertEqual(scene['main_wait_sample']['thread'], 'main')

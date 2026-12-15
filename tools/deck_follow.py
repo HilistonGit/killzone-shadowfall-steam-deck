@@ -59,6 +59,19 @@ def configure(scene, run, card, *, vertical=False):
                  (28, 'ly=0', 2), (30.4, 'ry=0', 1.6), (32.2, 'ly=0', 5),
                  (38, 'ly=255', 2), (40.5, 'ry=255', 1.6), (43, 'ly=255', 3)]
         events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (6, 3):
+        # The 44 s screenshot showed the door prompt at the end of the approach.
+        # Leave time for the opening animation before moving through the doorway.
+        events = [e for e in events if e['at_s'] < 44 or e['at_s'] >= 54]
+        events.extend([dict(at_s=44.4, input='circle', seconds=.35),
+                       dict(at_s=48, input='ly=28', seconds=3.25)])
+        events.sort(key=lambda e: e['at_s'])
+    if card == (6, 2):
+        # The vent marker prompt appears at 59 s. Avoid changing the aim until
+        # the command has been delivered. Review subsequent movement separately.
+        events = [e for e in events if e['at_s'] != 59]
+        events.append(dict(at_s=59.25, input='l1', seconds=.25))
+        events.sort(key=lambda e: e['at_s'])
     if card == (6, 4):
         events.extend([dict(at_s=54, input='ly=24', seconds=2.4),
                        dict(at_s=57, input='ly=220', seconds=1.1)])

@@ -14,7 +14,9 @@ def selection(chapter,checkpoint):
     steps=[]
     def pulse(button,wait=.5):
         # This card overshot to the last chapter with the default D-pad pulse.
-        if (chapter,checkpoint)==(7,2) and button in ('down','right'):
+        if (chapter, checkpoint) == (6, 4) and button == 'right':
+            steps.extend([dict(input=button, seconds=.075), dict(seconds=wait)])
+        elif (chapter,checkpoint)==(7,2) and button in ('down','right'):
             steps.extend([dict(input=button,seconds=.08),dict(seconds=max(wait,.85))])
         else:
             steps.extend([dict(input=button,seconds=.15),dict(seconds=wait)])
@@ -22,7 +24,7 @@ def selection(chapter,checkpoint):
     for _ in range(chapter-1):
         if chapter == 6:
             # A held direction can skip from chapter 1 to the epilogue in five presses.
-            steps.extend([dict(input='down', seconds=.10), dict(seconds=1)])
+            steps.extend([dict(input='down', seconds=.075 if checkpoint == 4 else .10), dict(seconds=1)])
         else:
             pulse('down')
     if chapter == 9:

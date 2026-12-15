@@ -85,6 +85,18 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                 (89, 'ly=240', 4), (94, 'ly=32', 3)]
         events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
                       if t + length <= end)
+    if card == (5, 4):
+        # The approach faces +Y. The Shanty rail at Y=236.56 turns the
+        # walkway along X. Keep the 22 s approach comparable, then strafe.
+        events = [e for e in events if e['at_s'] + e['seconds'] <= 32]
+        path = [(32, 'ly=224', .65), (33, 'lx=245', 3.5), (37, 'lx=228', 2),
+                (40, 'ly=28', 2), (43, 'ly=224', 2), (46, 'lx=16', 4),
+                (51, 'lx=28', 4), (56, 'lx=21', 3), (60, 'ly=42', 2),
+                (63, 'ly=238', 2), (66, 'lx=232', 4), (71, 'lx=224', 3),
+                (75, 'ly=230', 3), (79, 'lx=26', 2), (82, 'ly=34', 3),
+                (86, 'lx=230', 3), (90, 'ly=227', 3)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
+                      if t + length <= end)
     if card == (3, 3):
         # The console at the end of the crew walkway shows an OWL prompt
         # at 50 s. Try it once, then back out even if the interaction fails.

@@ -17,6 +17,16 @@ class Follow(unittest.TestCase):
             self.assertLessEqual(a['at_s'] + a['seconds'], b['at_s'])
         self.assertLessEqual(events[-1]['at_s'] + events[-1]['seconds'], run['seconds'])
 
+    def test_shanty_walkway(self):
+        from deck_grounded_campaign import coverage_plan
+        routes, suite = coverage_plan("extra", "build", "seed", "/bench")
+        run = next(r for r in suite['runs'] if r['name'].endswith('-0504'))
+        events = routes[run['scenario']]['capture']
+        self.assertIn(dict(at_s=20, input='ly=40', seconds=2), events)
+        self.assertIn(dict(at_s=33, input='lx=245', seconds=3.5), events)
+        for a, b in zip(events, events[1:]):
+            self.assertLessEqual(a['at_s']+a['seconds'], b['at_s'])
+
     def test_one_off_coverage(self):
         from deck_grounded_campaign import REMAINING, coverage_plan, LEVELS
         routes, suite = coverage_plan("extra", "build", "seed", "/bench")

@@ -1315,3 +1315,9 @@ Same series 0404 Tower 10–40 s cinematic median 30 p99 43.54 ms max 55.16. Ret
 coverage-1215-232340-1-1-0502 Section_Urban flags 000. route-004 at 20 s shows RS prompt. Analog-only route repeats the attack. At 19–24 s median 22.38 FPS p99 52.55 ms, not representative of the subsequent carriage. Switch to deck_train_reference.json with R3, section verification, natural view, no flight oscillation. New 45 s capture uses 2 s warmup versus historical 80 s. Require deck_train_phase.review_train_phase image matches before comparing later gameplay. Queued platform-1215-235910-0502-1a/2b/3b/4a with timer label candidate for Section_Urban only. Do not assume the previous eab5c12e gain transfers to 45ff1789.
 
 0503 Section_Canyon at 14–96 s median 30.02 FPS p99 35.82 ms max 66.84 ms, two >50. Camera remained near the railing, not a full traversal.
+
+### 2026-12-16 — Shanty and queued controls
+
+coverage-1215-232340-1-1-1-0504, Section_Shanty. Approach 14–32 s median 30.06 FPS p95/p99 37.13/49.83 ms, 5 >50, max 66.83 at 22.387 s, unique submit overlap 49.877 ms, no staging. 32–96 s confined at the railing (Y=236.56), p99 35.66 ms, excluded from traversal. route-015 shows walkway. Preserve approach and test movement parallel to rail in future plans. Verify X range exceeds 2.56 and clearance visually.
+
+Remote platform-1215-235910 audit before launch. Both 0101 and 0502 ABBA plans use identical paired build 45ff1789, seed patriot-1215-120933, scenario per card, 720p, 50% LOD, 80 C. Native pacing in launcher sets GOW3_VBLANK_HZ=60 and GOW3_FPS_LIMIT=0 despite scenario fps_limit setting. Only Childhood guarded/direct or Urban timer selection differs in requested environments. Actual flags and phase matches must still be verified.

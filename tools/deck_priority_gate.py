@@ -4,6 +4,7 @@ Invoke from the active benchmark session only. Exit 75 means retry later.
 No daemon, crontab, service or changes to the player's Steam shortcut.
 """
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -33,8 +34,11 @@ def remaining(bench, previous, name):
             raise ValueError('Not a startup focus failure')
         readings = [json.loads(line)['max_sensor_c'] for line in
                     (folder / 'thermal.jsonl').read_text().splitlines() if line.strip()]
-        if not readings or max(readings) >= run['max_temp']:
+        if not readings or not all(math.isfinite(v) and 0 < v < run['max_temp'] for v in readings):
             raise ValueError('No safe temperature history')
+        if index == 0 and plan.get('resumed_after_focus'):
+            raise ValueError('Repeated focus loss on the same card')
+        plan['resumed_after_focus'] = True
         plan['runs'] = plan['runs'][index:]
         for item in plan['runs']:
             item['name'] = name + item['name'][len(previous):]
@@ -71,7 +75,7 @@ def dispatch(root, name, first_due, shortcut):
         if shutil.disk_usage(root).free < 8 * 1024**3:
             raise RuntimeError('Less than 8 GiB available for survey')
         if retry:
-            if last.get('retry') or now - last['start'] > 7200:
+            if now - last['start'] > 7200:
                 raise ValueError('Retry unavailable')
             data = remaining(bench, last['name'], name)
             if not plan.exists():

@@ -47,6 +47,21 @@ class Survey(unittest.TestCase):
             thermal.write_text('{"max_sensor_c":65}')
             rest = remaining(bench, name, name+'-1')
             self.assertEqual([x['name'] for x in rest['runs']], [name+'-1-1', name+'-1-2'])
+            retry = name+'-1'
+            (bench / (retry+'.json')).write_text(json.dumps(rest))
+            (bench / (retry+'.status')).write_text('{"exit_code":1}')
+            for run in rest['runs']:
+                d = bench / 'runs' / run['name']
+                d.mkdir()
+                (d/'manifest.json').write_text(json.dumps(m))
+                (d/'thermal.jsonl').write_text('{"max_sensor_c":65}')
+            with self.assertRaisesRegex(ValueError, 'same card'):
+                remaining(bench, retry, retry+'-1')
+            (bench/'runs'/rest['runs'][0]['name']/'manifest.json').write_text('{"status":"captured"}')
+            self.assertEqual(len(remaining(bench, retry, retry+'-1')['runs']), 1)
+            thermal.write_text('{"max_sensor_c":NaN}')
+            with self.assertRaises(ValueError):
+                remaining(bench, name, retry)
             thermal.write_text('{"max_sensor_c":80}')
             with self.assertRaises(ValueError):
                 remaining(bench, name, name+'-1')

@@ -98,3 +98,14 @@ class Follow(unittest.TestCase):
             self.assertGreaterEqual(probes[0]['at_s'], max(e['at_s'] + e['seconds'] for e in scene['capture'][:-8]))
             self.assertLess(max(scene['screenshots_s']), run['seconds'])
             self.assertEqual(len(set(scene['screenshots_s'])), len(scene['screenshots_s']))
+
+    def test_platform_motion_inside_follow_window(self):
+        routes, plan = priority_plan('test', 'build', 'seed', '/bench')
+        run = plan['runs'][PRIORITY.index('04-02')]
+        scene = routes[run['scenario']]
+        start, length = map(float, run['env']['GOW3_BENCH_FLIGHT'].split(',')[:2])
+        self.assertTrue(scene['capture'][0]['input'].startswith('lx='))
+        for event in scene['capture']:
+            self.assertGreaterEqual(event['at_s'], start)
+            self.assertLessEqual(event['at_s'] + event['seconds'], start + length)
+        self.assertNotIn('GOW3_BENCH_PLAYER_GUARD', run['env'])

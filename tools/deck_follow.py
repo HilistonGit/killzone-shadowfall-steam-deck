@@ -38,7 +38,7 @@ def configure(scene, run, card, *, vertical=False):
                       GOW3_BENCH_LOOK='0.58,11,0.54,8' if vertical else '0.88,12,0.17,7')
     # Preserve bespoke routes. Else steer through alternating short arcs and
     # back away before turning, instead of holding forward against geometry.
-    if not vertical and card in {(4, 1), (5, 1), (2, 3), (4, 2), (3, 5)}:
+    if not vertical and card in {(4, 1), (5, 1), (2, 3), (3, 5)}:
         return
     events = []
     for i, t in enumerate(range(start, end - 9, 10)):
@@ -72,6 +72,18 @@ def configure(scene, run, card, *, vertical=False):
                  (160, 'ly=40', 2), (163, 'lx=202', 1.25),
                  (166, 'rx=66', .85), (169, 'ly=30', 2),
                  (172, 'ly=220', 1.6), (175, 'rx=42', .8), (178, 'ly=48', 2)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (4, 2):
+        # Start after the anchor is live. Move laterally across the platform
+        # before turning right toward the objective. Never push into the rail.
+        route = [(14, 'lx=218', 1.4), (16, 'rx=212', .9),
+                 (18, 'ly=28', 1.8), (21, 'ly=218', 1.2),
+                 (23, 'lx=42', 1.25), (25, 'rx=54', .8),
+                 (27, 'lx=32', 1.6), (30, 'lx=224', 1.55),
+                 (33, 'ly=210', .9), (35, 'rx=202', .75),
+                 (37, 'ly=32', 1.7), (40, 'ly=215', 1.5),
+                 (43, 'rx=52', .8), (45, 'lx=48', 1.7),
+                 (48, 'lx=212', 1.5)]
         events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
     if card == (8, 3):
         route = [(15, 'lx=196', 1.25), (17, 'rx=188', .6),

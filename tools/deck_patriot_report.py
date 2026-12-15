@@ -11,13 +11,17 @@ def summarize(folder):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
         raise ValueError(f'Incomplete run: {folder}')
+    if manifest.get('level_asset_identity') != ['terrorist_attack']:
+        raise ValueError('Wrong chapter assets')
+    end = manifest['duration_s']
+    move = {235: 177, 197: 150}[end]
     with (folder / 'frames.csv').open() as f:
         next(f)
         next(f)
         frames = [(float(r['elapsed']) / 1e9, float(r['frametime']), float(r['gpu_load']))
                   for r in csv.DictReader(f)]
     print(folder.name, len(frames), 'frames')
-    for a, b in [(0, 60), (60, 80), (80, 105), (105, 135), (135, 177), (177, 235)]:
+    for a, b in [(0, 60), (60, 80), (80, 105), (105, 135), (135, move), (move, end)]:
         rows = [(dt, t, g) for t, dt, g in frames if a <= t < b]
         if not rows:
             raise ValueError(f'Missing window {a}-{b}')

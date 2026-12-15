@@ -5,7 +5,7 @@ from pathlib import Path
 from deck_campaign_scenario import selection
 
 
-def plan(name, build, section=None):
+def plan(name, build, section=None, original=False):
     base = Path(__file__).parent
     scenario = json.loads((base / 'deck-scenario-ch05-crowd-walk.json').read_text())
     run = json.loads((base / 'deck-plan-ch05-grounded-walk.json').read_text())['runs'][0]
@@ -17,7 +17,19 @@ def plan(name, build, section=None):
     scenario['setup'][-1]['seconds'] = 2
     for event in scenario['capture']:
         event['at_s'] += 175
-    run.update(name=name, level='chapter-04', scenario=name+'.route.json', seconds=235,
+    if not original:
+        # The straight line ends at an open shaft. Approach the left planter,
+        # strafe out of the corner and cross back toward the bridge.
+        scenario['id'] = 'patriot-intro-plaza-v2'
+        route = [(150, 'lx=70 ly=10', 4), (154, 'lx=0', 3),
+                 (157, 'ly=0', 5), (162, 'ly=255', 3),
+                 (165, 'lx=255', 7), (172, 'ly=0', 5),
+                 (177, 'lx=255 ly=200', 4), (181, 'ly=0', 6),
+                 (187, 'lx=0 ly=165', 5), (192, 'ly=0', 4)]
+        scenario['capture'] = [dict(at_s=t, input=pad, seconds=duration)
+                               for t, pad, duration in route]
+        scenario['screenshots_s'] = [2, 55, 90, 120, 145, 155, 161, 171, 177, 186, 195]
+    run.update(name=name, level='chapter-04', scenario=name+'.route.json', seconds=235 if original else 197,
                build=build, max_temp=80)
     env = run['env']
     env.pop('GOW3_BENCH_LOOK', None)
@@ -34,10 +46,11 @@ if __name__ == '__main__':
     parser.add_argument('name')
     parser.add_argument('build')
     parser.add_argument('--section', help='B only: exact observed game section')
+    parser.add_argument('--original', action='store_true', help='Reproduce the v1 A/B only')
     args = parser.parse_args()
     if not args.name or Path(args.name).name != args.name:
         parser.error('expected a simple run name')
-    scenario, run = plan(args.name, args.build, args.section)
+    scenario, run = plan(args.name, args.build, args.section, args.original)
     run['scenario'] = str(Path(run['scenario']).resolve())
     for filename, obj in [(run['scenario'], scenario), (args.name+'.json', {'runs': [run]})]:
         with open(filename, 'x') as out:

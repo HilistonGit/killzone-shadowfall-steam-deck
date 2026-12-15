@@ -297,6 +297,8 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
         std::printf("Courtyard warm: claim frame=%llu size=%llu\n",
                     (unsigned long long)frame, (unsigned long long)size);
         best->first_use_deadline = 0;
+        const char* retire = std::getenv("GOW3_COURTYARD_RETIRE");
+        best->quick_retire = retire && std::strcmp(retire, "1") == 0;
     }
     if (best->warm_remaining) {
         std::printf("Courtyard warm: early claim at %llu MiB remaining\n",
@@ -404,9 +406,16 @@ void StagingBufferPool::TrimRing(Ring& ring, u64 keep, u64 idle_frames) {
 void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_frames) {
     std::erase_if(cache, [this, idle_frames](const LargeBuffer& entry) {
         // The intro lasts ~4000 ticks. Only the unused scene hint gets extra time.
-        return !entry.reserved && !entry.held && frame >= entry.first_use_deadline &&
-               frame - entry.last_used_frame >= idle_frames &&
-               scheduler.IsFree(entry.tick);
+        const u64 keep = entry.quick_retire ? std::min<u64>(90, idle_frames) : idle_frames;
+        if (entry.reserved || entry.held || frame < entry.first_use_deadline ||
+            frame - entry.last_used_frame < keep || !scheduler.IsFree(entry.tick)) {
+            return false;
+        }
+        if (entry.quick_retire) {
+            std::printf("Courtyard warm: retire frame=%llu idle=%llu\n",
+                        (unsigned long long)frame, (unsigned long long)(frame - entry.last_used_frame));
+        }
+        return true;
     });
 }
 

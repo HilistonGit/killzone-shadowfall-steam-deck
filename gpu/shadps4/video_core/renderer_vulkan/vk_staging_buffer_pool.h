@@ -70,6 +70,7 @@ private:
         bool reserved = false;
         u64 warm_remaining = 0;
         u64 first_use_deadline = 0;
+        bool quick_retire = false;
     };
 
     static constexpr size_t NUM_TYPES = 3;

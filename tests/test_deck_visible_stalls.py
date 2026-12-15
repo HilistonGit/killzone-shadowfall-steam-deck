@@ -19,6 +19,16 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual([m['request'] for m in first['ring_misses']], [11187200])
         self.assertEqual(second['dedicated_misses'], [])
 
+    def test_nested_staging_scope(self):
+        rows = list(native_rows('LatencyFrame ts_us=3500000\nStall: 103.0 ms frame\n'
+            '       upload CPU prepare: host 0.1 ms, detile 60.4 ms, record 0.1 ms; '
+            'nested staging allocation 60.3 ms; new staging host 0.0 MiB, device 24.0 MiB\n'
+            'LatencyFrame ts_us=3600000\nStall: 100.0 ms frame\n', 1))
+        self.assertEqual(rows[0]['staging_alloc_ms'], 60.3)
+        self.assertEqual(rows[0]['new_host_mib'], 0)
+        self.assertEqual(rows[0]['new_device_mib'], 24)
+        self.assertNotIn('staging_alloc_ms', rows[1])
+
     def test_native_scope(self):
         rows = list(native_rows('LatencyFrame ts_us=3500000 address=0 tick=5\n'
             'Stall: 103.8 ms frame\n       ms in: protect 99.7, image create 0.1\n'

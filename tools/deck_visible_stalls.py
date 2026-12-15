@@ -22,6 +22,9 @@ def native_rows(log, origin):
             for label, pattern in [('protect_ms', r'protect ([\d.]+), image create'),
                                    ('write_fault_ms', r'write faults ([\d.]+) ms'),
                                    ('uploads_mb', r'([\d.]+) MB image uploads'),
+                                   ('staging_alloc_ms', r'nested staging allocation ([\d.]+) ms'),
+                                   ('new_host_mib', r'new staging host ([\d.]+) MiB'),
+                                   ('new_device_mib', r'new staging host [\d.]+ MiB, device ([\d.]+) MiB'),
                                    ('draws', r'(\d+) draws,'),
                                    ('kernel_ms', r'kernel ([\d.]+) ms')]:
                 m = re.search(pattern, line)

@@ -110,7 +110,7 @@ def scheduler_samples(tasks, origin, start, end):
             waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
 
 
-def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=()):
+def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=(), workers=None):
     """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
     poses = [(int(seq), int(t), view) for seq, t, view in re.findall(
         r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', errors)]
@@ -128,6 +128,10 @@ def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=())
         gap['guest_update_gap_ms'] = matches[0] if len(matches) == 1 else None
         if stats := scheduler_samples(tasks, origin, start, end):
             gap['main_thread'] = stats
+        if workers and gap.get('submit_bounds_s'):
+            for key, samples in workers.items():
+                if stats := scheduler_samples(samples, origin, *gap['submit_bounds_s']):
+                    gap[key + '_during_submit'] = stats
         if recorder_tasks and gap.get('submit_bounds_s'):
             if stats := scheduler_samples(recorder_tasks, origin, *gap['submit_bounds_s']):
                 gap['draw_recorder_during_submit'] = stats
@@ -218,8 +222,14 @@ def review(folder, phases=None):
     if (folder / 'recorder-wait.csv').is_file():
         with (folder / 'recorder-wait.csv').open() as stream:
             recorder_tasks = list(csv.DictReader(stream))
+    workers = {}
+    for key in ('vulkan', 'copy0', 'copy1'):
+        path = folder / (key + '-wait.csv')
+        if path.is_file():
+            with path.open() as stream:
+                workers[key] = list(csv.DictReader(stream))
     return guest_evidence(rows, errors.read_text(errors='replace') if errors.is_file() else '',
-                          origin, tasks, gpu_tasks, recorder_tasks)
+                          origin, tasks, gpu_tasks, recorder_tasks, workers)
 
 
 if __name__ == '__main__':

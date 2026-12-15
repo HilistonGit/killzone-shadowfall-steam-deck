@@ -38,6 +38,17 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual(gap["long_submit_overlap_ms"], 70)
         self.assertIsNone(gap["submit_wait_ms"])
 
+    def test_downstream_samples(self):
+        from deck_visible_stalls import guest_evidence
+        rows = [dict(frame_gap=dict(end_s=2, gap_ms=100, submit_bounds_s=[1.95, 2]))]
+        samples = [dict(monotonic_s=t, state="R", wchan="0", cpu_ns=100, ready_ns=200)
+                   for t in (1.91, 1.96, 1.98, 2.01)]
+        workers = {"vulkan": samples, "copy0": samples[:2], "copy1": samples}
+        gap = guest_evidence(rows, "", 0, [], workers=workers)[0]["frame_gap"]
+        self.assertEqual(gap["vulkan_during_submit"]["samples"], 2)
+        self.assertEqual(gap["copy1_during_submit"]["samples"], 2)
+        self.assertNotIn("copy0_during_submit", gap)
+
     def test_native_scope(self):
         rows = list(native_rows('LatencyFrame ts_us=3500000 address=0 tick=5\n'
             'Stall: 103.8 ms frame\n       ms in: protect 99.7, image create 0.1\n'

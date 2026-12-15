@@ -1035,6 +1035,13 @@ def run(args):
                     names = {'gpu': 'shadPS4:GpuComm'}
                     if main_wait.get('recorder'):
                         names['recorder'] = 'gow3:DrawRec'
+                        # The two front-end threads can sleep together. Sample
+                        # downstream workers in the same bounded diagnostic only.
+                        if scenario.get('expected_observed_section') in (
+                                'Section_Rooftops_2', 'Section_Industrial'):
+                            names.update(vulkan='gow3:VkRecorder', copy0='gow3:Copy0',
+                                         copy1='gow3:Copy1')
+                            targets['main'] = tasks / str(pid)
                     current = [(task, text(task / 'comm').strip()) for task in tasks.iterdir()]
                     for key, name in names.items():
                         found = [task for task, comm in current if comm == name]

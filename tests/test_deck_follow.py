@@ -32,7 +32,7 @@ class Follow(unittest.TestCase):
             self.assertEqual((run["resolution"], run["max_temp"]), ("720p", 80))
             self.assertEqual(run["env"]["GOW3_BENCH_SURVIVAL"], "1")
             self.assertLess(max(scene["screenshots_s"]), run["seconds"])
-            if card == "09-04":
+            if card in ("01-01", "09-04"):
                 self.assertFalse(scene["capture"])
                 self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
             else:

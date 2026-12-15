@@ -1271,3 +1271,7 @@ b1812872 на прежних данных. На 01-02 в интервале 157,
 
 - 0902 Section_Base, 14–49 s median 30.11 FPS, p95/p99 37.42/38.96 ms. Only 20.913 s exceeded 50 ms (59.55 ms, 20.3 ms staging, 64 MiB device, no screenshot overlap).
 - 0905 Section_Stahl_Base, 14–60 s median 30.02 FPS, p95/p99 36.57/42.96 ms, three >50 ms, max 56.46. Exclude the late confined segment from traversal claims. The auto route pushed into the marked door at y=-41.33 (route-018 onward). Next generated route retreats at 58 s and reapproaches. Confirm positive Y travel and visual clearance on Deck before counting this leg. No production changes.
+
+### 2026-12-16 — prologue coverage
+
+coverage-1215-232340-0101 observed prologue. Frames from the first 100 s show a planetary cinematic followed by story footage. BenchFlight rejected the late camera marker. Keep this failure, never treat it as traversal. Schedule 01-01 as a passive cinematic sample with no skip, no player inputs and no flight requirement. Retry coverage-1215-232340-1 starts at 0101 under the same runner lock and temperature checks. Preserve normal flight validation elsewhere.

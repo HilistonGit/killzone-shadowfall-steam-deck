@@ -16,7 +16,7 @@ def selection(chapter,checkpoint):
         # This card overshot to the last chapter with the default D-pad pulse.
         if (chapter, checkpoint) == (6, 4) and button == 'right':
             steps.extend([dict(input=button, seconds=.075), dict(seconds=wait)])
-        elif (chapter,checkpoint)==(7,2) and button in ('down','right'):
+        elif (chapter, checkpoint) in ((7, 2), (8, 2), (8, 4), (8, 5)) and button in ('down','right'):
             steps.extend([dict(input=button,seconds=.08),dict(seconds=max(wait,.85))])
         else:
             steps.extend([dict(input=button,seconds=.15),dict(seconds=wait)])

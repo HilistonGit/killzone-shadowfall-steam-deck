@@ -1329,3 +1329,9 @@ coverage-1215-232340-1-1-1-0702 SpaceDive 14–96 s median 30.03 FPS p99 35.64 m
 0704 Maintenance 14–40 s median 29.74 p99 51.17 ms. 24.379 s peak 190 ms overlaps a screenshot, 21.525 s peak 112.066 ms independent of screenshots. Tick 2654: two matching blocks recording in each pool, one device and three host wrong sizes. 46.592 ms in two new allocations for 22374400 bytes each. Experimental a619d73 permits idle 32 MiB dynamic block reuse only on exact Section_Maintenance with GOW3_BORROW32_LEVEL, non-deferred host/device, retaining scheduler checks. Confirm borrow log and misses before attributing any gain. New comparison excludes shots around both spikes and tests input after the route.
 
 0801 pyrrhus_deep first 100 s shows ongoing story dialogue. Record passive sample, no flight claim.
+
+### 2026-12-16 — Pyrrhus selection and Maintenance build
+
+coverage-1215-232340-1-1-1-1-0801 dialogue 2–98 s median 60.03 FPS p99 16.86 peak 48.03, no gameplay section identified. Reject 0802 from the same series: epilogue observed. Retry from 0802 with 80 ms direction pulses and >=850 ms release for 0802, 0804, 0805 only.
+
+Maintenance-a619d73.AppImage SHA256 9d3a084f6f1bfafe12ed7d5303fdf8cb48d78aadc4a609e17e3c66a99b0f1704 matched WSL, D: and Deck. Experimental only. Added four 0704 runs into platform-1215-235910 after 0502. No installed player changes.

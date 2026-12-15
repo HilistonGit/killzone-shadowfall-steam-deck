@@ -36,6 +36,16 @@ class Follow(unittest.TestCase):
         for a, b in zip(events, events[1:]):
             self.assertLessEqual(a['at_s']+a['seconds'], b['at_s'])
 
+    def test_pyrrhus_short_selection(self):
+        from deck_campaign_scenario import selection
+        for checkpoint in (2, 4, 5):
+            steps = selection(8, checkpoint)
+            directions = [i for i, step in enumerate(steps) if step.get('input') in ('down', 'right')]
+            self.assertEqual(len(directions), 8 + checkpoint - 1)
+            for i in directions:
+                self.assertEqual(steps[i]['seconds'], .08)
+                self.assertGreaterEqual(steps[i+1]['seconds'], .85)
+
     def test_one_off_coverage(self):
         from deck_grounded_campaign import REMAINING, coverage_plan, LEVELS
         routes, suite = coverage_plan("extra", "build", "seed", "/bench")

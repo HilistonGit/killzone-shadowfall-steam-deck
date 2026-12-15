@@ -102,6 +102,15 @@ class Follow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checkpoint respawn'):
             check(log, poses, 'surface', (8, 4))
 
+    def test_arena_staging_window(self):
+        from deck_grounded_campaign import coverage_plan
+        routes, suite = coverage_plan("extra", "build", "seed", "/bench")
+        run = next(r for r in suite['runs'] if r['name'].endswith('-0805'))
+        scene = routes[run['scenario']]
+        self.assertFalse(any(11 <= t <= 18 for t in scene['screenshots_s']))
+        self.assertEqual(scene['capture'][0]['at_s'], 14)
+        self.assertEqual(next(e['input'] for e in scene['capture'] if e['at_s']==24), 'lx=245')
+
     def test_growth_backtrack(self):
         routes, suite = priority_plan('test', 'build', 'seed', '/bench')
         run = suite['runs'][PRIORITY.index('03-06')]

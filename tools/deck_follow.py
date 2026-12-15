@@ -105,6 +105,18 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                 (89, 'ly=240', 4), (94, 'ly=32', 3)]
         events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
                       if t + length <= end)
+    if card == (8, 5):
+        # Keep the first 10 seconds of motion, then sidestep the sofa
+        # through the blue-lit corridor to the right (route-005).
+        events = [e for e in events if e['at_s'] < 24]
+        path = [(24, 'lx=245', 2.8), (27, 'ly=24', 3), (31, 'lx=205', 1.4),
+                (33, 'ly=32', 3), (37, 'rx=188', .65), (38, 'ly=28', 3),
+                (42, 'ly=220', 1.1), (44, 'lx=54', 2), (47, 'ly=40', 3),
+                (51, 'rx=65', .65), (52, 'ly=26', 3), (56, 'ly=238', 2)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path)
+        end = 60
+        run['seconds'] = 63
+        run['env']['GOW3_BENCH_FLIGHT'] = '14,46,0,0,0,0,0'
     if card == (8, 4):
         # Keep the initial heading up the narrow slope. On the old path
         # strafe input led to four falls and checkpoint resets.
@@ -207,6 +219,9 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                        dict(at_s=47, input='ly=220', seconds=1.1)])
     scene['capture'] = events
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
+    if card == (8, 5):
+        # No screenshot operation at the 14 s staging burst.
+        scene['screenshots_s'] = [2, 10, 19, 24, 28, 33, 39, 45, 50, 56, 61]
 
 
 def check(log, poses, mode, card=None):

@@ -1343,3 +1343,7 @@ coverage-1215-232340-1-1-1-1-1-0802 pyrrhus_deep / Section_Low_Alt_Dive verified
 ### 2026-12-16 — Ruins reset detection
 
 coverage-1215-232340-1-1-1-1-1-0804 Section_Ruins. Four 155–166 ms spikes at 32.89, 52.91, 74.28 and 94.42 correspond to four returns to the exact spawn XY (56.731, -520.484) after falling. Reject the old traversal. New check detects the short jump back to spawn after falling below Z 33.5 and rejects this recording. Initial 14–23 s gameplay 28.92 FPS p99 61.33 ms max 85.94. Later 35–43, 55–64 and 76–86 s approach medians 28.94, 29.53, 29.60. New path uses straight movement up the ramp, queued as retry-0804.
+
+### 2026-12-16 — Ruins Arena
+
+coverage-1215-232340-1-1-1-1-1-0805 Section_Ruins_Arena 14–30 s 30.11 FPS p99 50.70 ms. 14.114/14.466 s peaks 81.51/100.91 ms both overlap screenshot, with nested staging 28.2/37.0 ms and 16/32 MiB fresh device allocations. Do not assign the whole gap to allocation. Rear wall and sofa dominated the late sample. Queued retry-0805 retains movement to 24 s, removes screenshots around the staging burst and sidesteps toward the corridor in route-005. Confirm X travel and visuals on replay.

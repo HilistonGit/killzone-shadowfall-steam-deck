@@ -1,0 +1,38 @@
+"""Grounded screening runs. Requested checkpoints are not proof of actual gameplay."""
+from deck_campaign_scenario import LEVELS, selection
+from deck_patriot_plan import plan
+
+# Menu inventory from campaign-deadline-full. Some cards contain video only.
+CARD_COUNTS = (2, 3, 6, 4, 4, 4, 4, 5, 5, 1)
+PRIORITY = ('01-02', '02-01', '02-03', '03-02', '03-05', '03-06', '04-01',
+            '04-02', '04-03', '05-01', '06-01', '06-02', '06-03', '06-04',
+            '07-01', '07-03', '08-03', '09-02', '09-05')
+
+
+def grounded(name, build, chapter, checkpoint, catalog, seed=None):
+    if chapter not in LEVELS or not 1 <= checkpoint <= CARD_COUNTS[chapter - 1]:
+        raise ValueError('Unknown campaign card')
+    patriot = (chapter, checkpoint) == (4, 1)
+    scene, run = plan(name, build, 'Courtyard' if patriot else None)
+    if not patriot:
+        setup = selection(chapter, checkpoint)
+        setup[-1]['seconds'] = 2
+        # Analog input alone cannot press the B/X movie skip sequence.
+        # Alternate diagonals and reversing to avoid sustained pressure against a wall.
+        route = [(0, 'ly=0', 4), (4, 'lx=15 ly=60', 3), (7, 'ly=0 rx=160', 1),
+                 (8, 'ly=0', 4), (12, 'ly=255', 2), (14, 'lx=255 ly=75', 4),
+                 (18, 'ly=0 rx=95', 1), (19, 'ly=0', 5)]
+        seconds = 180 if (chapter, checkpoint) == (9, 4) else 100
+        events = [dict(at_s=base + t, input=pad, seconds=length)
+                  for base in range(4, seconds - 23, 24) for t, pad, length in route]
+        scene.update(id=f'grounded-{chapter:02}-{checkpoint:02}', setup=setup,
+                     requested_chapter=chapter, requested_checkpoint=checkpoint,
+                     expected_asset_levels=[LEVELS[chapter]], capture=events,
+                     screenshots_s=[2] + list(range(10, seconds, 10)) + [seconds - 2])
+        run.update(level=f'chapter-{chapter:02}', seconds=seconds)
+    run['env']['KZSF_SHADER_CATALOG_DIR'] = catalog
+    run['env']['GOW3_SHADER_RESIDENCY_STATS'] = '1'
+    if seed:
+        run.update(cache='seeded', cache_seed=seed)
+    return scene, run
+

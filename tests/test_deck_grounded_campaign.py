@@ -1,0 +1,40 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from deck_grounded_campaign import CARD_COUNTS, PRIORITY, grounded
+from deck_campaign_scenario import LEVELS
+
+
+class Grounded(unittest.TestCase):
+    def test_inventory(self):
+        names = set()
+        for chapter, count in enumerate(CARD_COUNTS, 1):
+            for checkpoint in range(1, count + 1):
+                name = f'{chapter:02}-{checkpoint:02}'
+                names.add(name)
+                with self.subTest(card=name):
+                    scene, run = grounded(name, 'build', chapter, checkpoint, 'catalog', 'seed')
+                    self.assertEqual(scene['expected_asset_levels'], [LEVELS[chapter]])
+                    self.assertEqual(scene['requested_checkpoint'], checkpoint)
+                    self.assertEqual(run['max_temp'], 80)
+                    self.assertEqual(run['cache_seed'], 'seed')
+                    self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
+                    self.assertFalse(any(key.startswith(('GOW3_BENCH_FLIGHT', 'GOW3_BENCH_LOOK'))
+                                         for key in run['env']))
+                    end = 0
+                    for event in scene['capture']:
+                        self.assertGreaterEqual(event['at_s'], end)
+                        self.assertRegex(event['input'], r'^[lr][xy]=\d+( [lr][xy]=\d+)*$')
+                        end = event['at_s'] + event['seconds']
+                    self.assertLessEqual(end, run['seconds'])
+                    self.assertLess(max(scene['screenshots_s']), run['seconds'])
+        self.assertEqual(len(names), 38)
+        self.assertEqual(len(set(PRIORITY)), 19)
+        self.assertTrue(set(PRIORITY) <= names)
+
+    def test_unknown_checkpoint(self):
+        with self.assertRaises(ValueError):
+            grounded('test', 'build', 4, 5, 'catalog')
+

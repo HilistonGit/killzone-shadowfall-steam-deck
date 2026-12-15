@@ -76,3 +76,14 @@ class Survey(unittest.TestCase):
         self.assertEqual(b['env'].pop(key), a['env'].pop(key) + ',Section_01')
         self.assertNotIn('Section_01', b['env']['GOW3_DIRECT_COPY_LEVEL'])
         self.assertEqual(a, b)
+
+    def test_isolated_ring_comparison(self):
+        from deck_grounded_campaign import forest_comparison
+        scene, a = forest_comparison('same', 'build', 'seed', 'labels')
+        other, b = forest_comparison('same', 'build', 'seed', 'retry')
+        self.assertEqual(scene, other)
+        self.assertEqual(b['env'].pop('GOW3_RETRY_RING_LEVEL'), 'Section_01')
+        self.assertEqual(a, b)
+        self.assertEqual(len([s for s in scene['capture'] if s['at_s'] > 100]), 6)
+        for before, after in zip(scene['capture'], scene['capture'][1:]):
+            self.assertLessEqual(before['at_s'] + before['seconds'], after['at_s'])

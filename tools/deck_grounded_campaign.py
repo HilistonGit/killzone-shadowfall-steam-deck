@@ -199,3 +199,19 @@ def forest_labels(name, build, seed, *, enabled=False):
     env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard,Tower' + (',Section_01' if enabled else ''),
                GOW3_GUARDED_COPY_LEVEL=copies, GOW3_DIRECT_COPY_LEVEL=copies)
     return scene, run
+
+
+def forest_comparison(name, build, seed, variant):
+    """Separate steady FPS and upload reuse. Include pulse probes after the route."""
+    if variant not in ('base', 'labels', 'retry'):
+        raise ValueError('Unknown Forest variant')
+    scene, run = forest_labels(name, build, seed, enabled=variant != 'base')
+    run['seconds'] = 115
+    run['env'].update(GOW3_INPUT_LATENCY_TRACE='1', GOW3_PRESENT_FEEDBACK='1')
+    if variant == 'retry':
+        run['env']['GOW3_RETRY_RING_LEVEL'] = 'Section_01'
+    for i, t in enumerate((102, 104, 106, 108, 110, 112)):
+        scene['capture'].append(dict(at_s=t, input='rx=255' if i % 2 == 0 else 'rx=0',
+                                     seconds=.18))
+    scene['screenshots_s'].append(114)
+    return scene, run

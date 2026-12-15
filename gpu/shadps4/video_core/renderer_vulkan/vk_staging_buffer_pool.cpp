@@ -507,8 +507,21 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
     // Extend only their existing rounded device blocks; leave allocation and reuse gates alone.
     const bool triplet = &cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
                          KzsfLevelProfile::retain_triplet_section.load(std::memory_order_relaxed);
+    // Trains re-requests 32 and 24 MiB after 325 and 380 ticks respectively.
+    const bool platform = &cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
+                          KzsfLevelProfile::retain_platform_section.load(std::memory_order_relaxed);
+    KzsfLevelProfile::PlatformRetention platform_budget;
     unsigned kept24 = 0;
-    std::erase_if(cache, [this, idle_frames, retained, descent32, descent64, triplet, &kept24](const LargeBuffer& entry) {
+    std::erase_if(cache, [this, idle_frames, retained, descent32, descent64, triplet, &kept24,
+                          platform, &platform_budget](const LargeBuffer& entry) {
+        if (platform && !entry.reserved && !entry.held && !entry.quick_retire &&
+            !entry.first_use_deadline &&
+            platform_budget.Keep(entry.buffer->SizeBytes(), frame - entry.last_used_frame)) {
+            if (frame - entry.last_used_frame == idle_frames && TraceStagingMisses())
+                std::printf("Staging platform: frame=%llu size=%llu\n",
+                            (unsigned long long)frame, (unsigned long long)entry.buffer->SizeBytes());
+            return false;
+        }
         if (triplet && kept24 < 3 && !entry.reserved && !entry.held && !entry.quick_retire &&
             !entry.first_use_deadline && entry.buffer->SizeBytes() == 24 * 1_MB &&
             frame - entry.last_used_frame < 900) {

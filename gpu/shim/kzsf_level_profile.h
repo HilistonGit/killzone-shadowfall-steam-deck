@@ -5,6 +5,25 @@
 #include <cstring>
 
 namespace KzsfLevelProfile {
+inline std::atomic<bool> retain_platform_section{false};
+
+// Per-trim budget, only for previously allocated device blocks. No new reservation.
+struct PlatformRetention {
+    unsigned kept24 = 0, kept32 = 0;
+    bool Keep(std::uint64_t bytes, std::uint64_t age) {
+        if (age >= 480) return false;
+        if (bytes == (24ull << 20) && kept24 < 4) {
+            ++kept24;
+            return true;
+        }
+        if (bytes == (32ull << 20) && kept32 == 0) {
+            ++kept32;
+            return true;
+        }
+        return false;
+    }
+};
+
 inline std::atomic<bool> retain_triplet_section{false};
 inline std::atomic<bool> retain_descent_section{false};
 inline std::atomic<bool> retain_device64_section{false};
@@ -30,6 +49,10 @@ inline bool MatchesSection(const char* sections, const char* active) {
 }
 // Called by GPU startup and the section observer, outside the fault handler.
 inline void Enter(const char* section) {
+    retain_platform_section.store(
+        section && std::strcmp(section, "Trains") == 0 &&
+        MatchesSection(std::getenv("GOW3_RETAIN_PLATFORM_LEVEL"), section),
+        std::memory_order_relaxed);
     retain_triplet_section.store(
         MatchesSection(std::getenv("GOW3_RETAIN_TRIPLET_LEVEL"), section),
         std::memory_order_relaxed);

@@ -511,3 +511,17 @@ def patriot_recorder(name, build, seed):
     run['profile'] = 'cpu'
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
     return scene, run
+
+
+def spaceweld_noise(name, build, seed):
+    """Match the 07-01 survey through the observed 220s visual defect."""
+    scene, run = packaged(name, build, 7, 1, seed)
+    scene.update(expected_observed_section='Section_SpaceWeld',
+                 native_burst_frames=30, native_burst_stride=1, native_burst_capture_s=219.75)
+    # Keep HUD, full scene and neighbour frames. Do not block on a Gamescope
+    # screenshot during the burst or include this diagnostic in timing rankings.
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 218] + [223, 228]
+    run['seconds'] = 230
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 230]
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
+    return scene, run

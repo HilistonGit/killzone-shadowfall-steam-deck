@@ -708,6 +708,11 @@ def run(args):
                                       not 0 <= renderdoc_step < len(scenario.get("setup", []))):
         raise ValueError("renderdoc_setup_step requires a RenderDoc run and an existing setup step")
     burst_step = scenario.get("native_burst_setup_step")
+    burst_at = scenario.get("native_burst_capture_s")
+    if burst_at is not None and (not burst or burst_step is not None or args.profile == "renderdoc"
+                                 or type(burst_at) not in (int, float)
+                                 or not 0 <= burst_at < args.seconds):
+        raise ValueError("native_burst_capture_s requires a bounded native burst inside the timed route")
     stride = scenario.get("native_burst_stride", 1)
     if type(stride) is not int or not 1 <= stride <= 30:
         raise ValueError("native_burst_stride must be between 1 and 30")
@@ -912,7 +917,7 @@ def run(args):
             write(dest / 'world-camera-proof.json', proof)
             if expected is not None and not distance <= tolerance:
                 raise RuntimeError(f'Checkpoint origin mismatch: {position}, expected {expected}')
-        if burst and burst_step is None:
+        if burst and burst_step is None and burst_at is None:
             (dest / "native-shot.trigger").touch()
         snapshot(env, dest / 'before.png')
         control = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -1028,6 +1033,11 @@ def run(args):
             if pacing_base is not None and elapsed >= next_pacing_sample:
                 pacing_samples.append({'elapsed_s': round(elapsed, 3), 'state': pacing_snapshot()})
                 next_pacing_sample = elapsed + 5
+            if burst_at is not None and elapsed >= burst_at:
+                (dest / "native-shot.trigger").touch()
+                event_log.append(dict(action="native_burst_requested", elapsed_s=elapsed,
+                                      scheduled_s=burst_at))
+                burst_at = None
             if main_wait and not wait_sampled and elapsed >= wait_start_s:
                 tasks = Path(f'/proc/{pid}/task')
                 targets = {wait_thread: tasks / str(pid)}
@@ -1207,6 +1217,10 @@ def run(args):
             flight = deck_camera.validate_flight(text(dest / 'capture-errors.log'), overrides['GOW3_BENCH_FLIGHT'], scenario.get('flight_validation'))
             write(dest / 'flight-proof.json', flight)
             manifest['flight_verified'] = True
+        if scenario.get("native_burst_capture_s") is not None:
+            saved = len(set(native_shots.glob("*.png")) - prior_native_shots)
+            if saved != burst:
+                raise RuntimeError(f"Timed native burst saved {saved} of {burst} requested frames")
         manifest['guest_visibility_probe'] = bool(scenario.get('guest_visibility_probe'))
         manifest.update(status='captured', frames_sha256=digest(dest / 'frames.csv'),
                         scene_verified=False, validation='Review before/after screenshots before comparison')

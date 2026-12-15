@@ -60,6 +60,21 @@ class Follow(unittest.TestCase):
         self.assertLess(129, run['seconds'])
         self.assertEqual(run['max_temp'], 80)
 
+    def test_spaceweld_noise(self):
+        from deck_grounded_campaign import spaceweld_noise
+        routes, suite = priority_plan('test', 'build', 'seed', '/bench')
+        original = routes[suite['runs'][PRIORITY.index('07-01')]['scenario']]
+        scene, run = spaceweld_noise('test', 'build', 'seed')
+        self.assertEqual(scene['setup'], original['setup'])
+        self.assertEqual(scene['capture'], [e for e in original['capture']
+                                            if e['at_s'] + e['seconds'] <= run['seconds']])
+        self.assertFalse(any(218 <= t <= 222 for t in scene['screenshots_s']))
+        self.assertEqual(scene['native_burst_frames'], 30)
+        self.assertEqual(scene['native_burst_stride'], 1)
+        self.assertEqual(scene['native_burst_capture_s'], 219.75)
+        self.assertNotIn('GOW3_BENCH_FLIGHT', run['env'])
+        self.assertEqual(run['max_temp'], 80)
+
     def test_motion(self):
         def samples(z):
             poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, i*z]) for i in range(20)]

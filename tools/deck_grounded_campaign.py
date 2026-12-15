@@ -408,3 +408,19 @@ def industrial_upper_probes(name, build, seed, *, candidate):
     run['env']['GOW3_BENCH_FLIGHT'] = '14,16,0,0,0,0,0'
     return with_native_probes(scene, run)
 
+
+
+def wait_diagnostic(name, build, seed, card):
+    """Diagnostic only. Keep the two high-overhead collectors on different runs."""
+    if card == (4, 1):
+        scene, run = courtyard_ring_comparison(name, build, seed, candidate=False)
+        run['env']['GOW3_FAULT_PROFILE'] = '1'
+        scene['main_wait_sample'] = dict(thread='gpu', start_s=115, seconds=15)
+    elif card == (6, 3):
+        scene, run = rooftop_triplet(name, build, seed, 'both')
+        scene.update(syscall_capture_start_s=26, syscall_stack_filter='futex')
+        run['profile'] = 'syscall-stacks'
+    else:
+        raise ValueError('Unknown diagnostic window')
+    return scene, run
+

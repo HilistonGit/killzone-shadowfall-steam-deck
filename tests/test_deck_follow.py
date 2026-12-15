@@ -133,6 +133,19 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_wait_diagnostics(self):
+        from deck_grounded_campaign import wait_diagnostic
+        a, b = [wait_diagnostic('test', 'build', 'seed', c) for c in ((4, 1), (6, 3))]
+        self.assertEqual(a[0]['main_wait_sample'], dict(thread='gpu', start_s=115, seconds=15))
+        self.assertEqual(a[1]['env']['GOW3_FAULT_PROFILE'], '1')
+        self.assertNotIn('GOW3_FAULT_PROFILE', b[1]['env'])
+        self.assertEqual(b[1]['profile'], 'syscall-stacks')
+        self.assertEqual(b[0]['syscall_stack_filter'], 'futex')
+        self.assertEqual(b[0]['syscall_capture_start_s'], 26)
+        for scene, run in (a, b):
+            self.assertEqual(run['max_temp'], 80)
+            self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
+
     def test_industrial_upper_probes(self):
         from deck_grounded_campaign import industrial_upper_probes
         a, b = [industrial_upper_probes('test', 'build', 'seed', candidate=x) for x in (False, True)]

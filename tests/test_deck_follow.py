@@ -121,6 +121,18 @@ class Follow(unittest.TestCase):
         self.assertFalse(any(e['input'] == 'l1' for e in scene['capture']))
         self.assertEqual(scene['main_wait_sample']['thread'], 'main')
 
+    def test_industrial_copy_comparison(self):
+        from deck_grounded_campaign import industrial_copy_comparison
+        for retain in (True, False):
+            a, b = [industrial_copy_comparison('test', 'build', 'seed', candidate=x,
+                                                retain=retain) for x in (False, True)]
+            self.assertEqual('GOW3_RETAIN_DESCENT_LEVEL' in b[1]['env'], retain)
+            self.assertEqual(a[1]['env'].pop('KZSF_COURTYARD_PROFILE'), 'auto')
+            for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL',
+                        'GOW3_DIRECT_COPY_LEVEL'):
+                self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
+            self.assertEqual(a, b)
+
     def test_industrial_comparison(self):
         from deck_grounded_campaign import industrial_comparison
         from deck_follow import industrial_window

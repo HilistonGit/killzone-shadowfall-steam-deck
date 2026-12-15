@@ -345,3 +345,16 @@ def rooftop_triplet(name, build, seed, variant):
         env.pop('KZSF_COURTYARD_PROFILE')
         env['KZSF_TIMER_LABEL_LEVEL'] = 'Section_Rooftops_2'
     return with_native_probes(scene, run)
+
+
+def industrial_copy_comparison(name, build, seed, *, candidate, retain=False):
+    """Hold the staging policy fixed while changing Industrial's section profile."""
+    scene, run = industrial_comparison(name, build, seed, candidate=retain)
+    if candidate:
+        env = run['env']
+        env.pop('KZSF_COURTYARD_PROFILE')
+        env.update(KZSF_TIMER_LABEL_LEVEL='Section_Industrial',
+                   GOW3_GUARDED_COPY_LEVEL='Section_Industrial',
+                   GOW3_DIRECT_COPY_LEVEL='Section_Industrial')
+    return scene, run
+

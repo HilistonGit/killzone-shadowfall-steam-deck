@@ -69,9 +69,10 @@ def frame_gaps(log, origin):
                 if end - begin > 5000:
                     waits.append((begin, end))
     for start, end, misses in gaps:
-        near = [(b-a)/1000 for a, b in waits if start <= a < end and abs(b-end) <= 5000]
+        near = [(a, b) for a, b in waits if start <= a < end and abs(b-end) <= 5000]
         yield dict(end_s=round(end/1e6-origin, 6), gap_ms=(end-start)/1000,
-                   ring_misses=misses, submit_wait_ms=near[0] if len(near) == 1 else None)
+                   ring_misses=misses, submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,
+                   submit_bounds_s=[t/1e6-origin for t in near[0]] if len(near) == 1 else None)
 
 
 def attach_gaps(rows, gaps):
@@ -82,9 +83,22 @@ def attach_gaps(rows, gaps):
     return rows
 
 
-def guest_evidence(rows, errors, origin, tasks):
-    """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
+def scheduler_samples(tasks, origin, start, end):
+    """CPU-side scheduler counters, not GPU execution time."""
     from collections import Counter
+    samples = [s for s in tasks if start <= float(s['monotonic_s'])-origin < end]
+    if len(samples) >= 2:
+        first, last = samples[0], samples[-1]
+        return dict(samples=len(samples),
+            covered_ms=round((float(last['monotonic_s'])-float(first['monotonic_s']))*1000, 3),
+            cpu_ms=(int(last['cpu_ns'])-int(first['cpu_ns']))/1e6,
+            ready_ms=(int(last['ready_ns'])-int(first['ready_ns']))/1e6,
+            states=dict(Counter(s['state'] for s in samples)),
+            waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
+
+
+def guest_evidence(rows, errors, origin, tasks, gpu_tasks=()):
+    """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
     poses = [(int(seq), int(t), view) for seq, t, view in re.findall(
         r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', errors)]
     intervals = [(a/1e6-origin, b/1e6-origin, (b-a)/1000)
@@ -99,15 +113,11 @@ def guest_evidence(rows, errors, origin, tasks):
         matches = [ms for a, b, ms in intervals
                    if min(b, end)-max(a, start) >= .7*(end-start)]
         gap['guest_update_gap_ms'] = matches[0] if len(matches) == 1 else None
-        samples = [s for s in tasks if start <= float(s['monotonic_s'])-origin < end]
-        if len(samples) >= 2:
-            first, last = samples[0], samples[-1]
-            gap['main_thread'] = dict(samples=len(samples),
-                covered_ms=round((float(last['monotonic_s'])-float(first['monotonic_s']))*1000, 3),
-                cpu_ms=(int(last['cpu_ns'])-int(first['cpu_ns']))/1e6,
-                ready_ms=(int(last['ready_ns'])-int(first['ready_ns']))/1e6,
-                states=dict(Counter(s['state'] for s in samples)),
-                waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
+        if stats := scheduler_samples(tasks, origin, start, end):
+            gap['main_thread'] = stats
+        if gpu_tasks and gap.get('submit_bounds_s'):
+            if stats := scheduler_samples(gpu_tasks, origin, *gap['submit_bounds_s']):
+                gap['gpu_command_thread_during_submit'] = stats
     return rows
 
 
@@ -137,8 +147,12 @@ def review(folder, phases=None):
     if wait_file.is_file():
         with wait_file.open() as stream:
             tasks = list(csv.DictReader(stream))
+    gpu_tasks = []
+    if (folder / 'gpu-wait.csv').is_file():
+        with (folder / 'gpu-wait.csv').open() as stream:
+            gpu_tasks = list(csv.DictReader(stream))
     return guest_evidence(rows, errors.read_text(errors='replace') if errors.is_file() else '',
-                          origin, tasks)
+                          origin, tasks, gpu_tasks)
 
 
 if __name__ == '__main__':

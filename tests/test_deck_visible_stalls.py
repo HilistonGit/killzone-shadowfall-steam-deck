@@ -51,3 +51,20 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual(gap['main_thread']['waits'], {'futex': 2})
         for altered in (log.replace('seq=8', 'seq=9'), log[:-1] + 'c'):
             self.assertIsNone(guest_evidence(rows, altered, 1, tasks)[0]['frame_gap']['guest_update_gap_ms'])
+
+    def test_submit_samples_only_inside_unique_wait(self):
+        from deck_visible_stalls import guest_evidence, frame_gaps
+        line = 'LatencySubmitDone ts_us=1060000 release_us=1100000 wait_at_end=1\n'
+        tasks = [dict(monotonic_s=t, state='S', wchan='futex', cpu_ns=100, ready_ns=200)
+                 for t in (1.01, 1.07, 1.09, 1.12)]
+        for count in (1, 2):
+            log = 'LatencyFrame ts_us=1000000\n'+line*count+'LatencyFrame ts_us=1100000'
+            gap, = frame_gaps(log, 1)
+            guest_evidence([dict(frame_gap=gap)], '', 1, [], tasks)
+            self.assertNotIn('main_thread', gap)
+            key = 'gpu_command_thread_during_submit'
+            if count == 1:
+                self.assertEqual(gap[key]['samples'], 2)
+                self.assertEqual(gap[key]['covered_ms'], 20)
+            else:
+                self.assertNotIn(key, gap)

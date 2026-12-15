@@ -25,7 +25,9 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
     # Enter() also enables timer labels for a guarded copy section.
     sections = 'Courtyard,Tower' if mode == 'auto' else 'Courtyard'
     copies = sections + ',Section_Growth_Chamber,Section_Wall' if mode == 'auto' else sections
-    env.update(KZSF_TIMER_LABEL_LEVEL=sections, GOW3_GUARDED_COPY_LEVEL=copies,
+    # Timer labels can be useful independently of either resource copy path.
+    timers = sections + ',Section_Base' if mode == 'auto' else sections
+    env.update(KZSF_TIMER_LABEL_LEVEL=timers, GOW3_GUARDED_COPY_LEVEL=copies,
                GOW3_DIRECT_COPY_LEVEL=copies)
     return True
 

@@ -50,10 +50,17 @@ def rank_windows(report, phases=()):
     Do not give a gameplay label to windows crossing a transition.
     """
     ranked = []
+    phases = list(phases)
     for row in report['windows']:
-        labels = [label for start, end, label in phases
-                  if start <= row['start'] and row['end'] <= end]
-        phase = labels[0] if len(labels) == 1 else 'unreviewed'
+        labels = [(start, end, label) for start, end, label in phases
+                  if start < row['end'] and end > row['start']]
+        if len(labels) != 1:
+            continue
+        start, end, phase = labels[0]
+        if phase not in ('play', 'gameplay', 'cutscene') or start > row['start'] or end < row['end']:
+            continue
+        if row.get('first_frame_start', row['start']) < start:
+            continue
         # Require a full sample before flagging a sustained low frame rate.
         fps = row['median_fps'] if row['end'] - row['start'] >= 10 else float('inf')
         if row['max_ms'] > 500 or fps < 20:
@@ -97,7 +104,7 @@ def review_flags(sections, windows):
     return flags
 
 
-def screen(folder):
+def screen(folder, phases=None):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
         raise ValueError('Missing completed capture')
@@ -112,23 +119,32 @@ def screen(folder):
     errors = (folder / 'capture-errors.log').read_text(errors='replace')
     sections = re.findall(r'BenchSection: .*? name=(\S+)', errors)
     proof = folder / 'catalog-startup.log'
+    phase_file = folder / 'reviewed-phases.json'
+    if phases is None:
+        phases = json.loads(phase_file.read_text()) if phase_file.exists() else []
     result = dict(catalog_import=catalog_import(proof.read_text(errors='replace')) if proof.is_file() else None,
                   assets=manifest.get('level_asset_identity'), sections=sections,
                   review='Confirm scene and movement visually before classifying gameplay',
                   shader_reports=shader_waits(game),
                   compile_waits_ms=[int(t) for t in re.findall(r'Shaders: waited (\d+) ms', game)],
                   windows=[])
-    for start in range(0, duration, 10):
-        end = min(start + 10, duration)
-        rows = [(dt, t) for t, dt in frames if start <= t < end]
+    boundaries = {t for a, b, _ in phases for t in (a, b)}
+    measured = [(t, dt) for t, dt in frames
+                if not any(t - dt / 1000 < edge <= t for edge in boundaries)]
+    edges = sorted({0, duration, *range(0, duration, 10),
+                    *(t for t in boundaries if 0 < t < duration)})
+    for start, end in zip(edges, edges[1:]):
+        rows = [(dt, t) for t, dt in measured if start <= t < end]
         if not rows:
+            if phases:
+                continue
             raise ValueError(f'No frames in window starting at {start}')
         ms = sorted(dt for dt, _ in rows)
         peak, at = max(rows)
         result['windows'].append(dict(start=start, end=end, median_fps=round(1000/median(ms), 2),
             p95=round(ms[int(.95*len(ms))], 2), p99=round(ms[int(.99*len(ms))], 2),
             max_ms=round(peak, 2), at_s=round(at, 3), over50=sum(dt > 50 for dt in ms),
-            over100=sum(dt > 100 for dt in ms), excess_ms=round(excess_ms(frames, start, end))))
+            over100=sum(dt > 100 for dt in ms), excess_ms=round(excess_ms(measured, start, end))))
     result['review_flags'] = review_flags(sections, result['windows'])
     telemetry = folder / 'telemetry.json'
     if telemetry.is_file():
@@ -137,6 +153,8 @@ def screen(folder):
             if row['max_ms'] > 500:
                 row['enclosed_pressure'] = peak_pressure(
                     result['pressure_intervals'], row['at_s'], row['max_ms'])
+    result['rank'] = rank_windows(result, phases)
+    result['needs_phase_review'] = not bool(phases)
     return result
 
 
@@ -147,6 +165,6 @@ if __name__ == '__main__':
         result = screen(folder)
         (folder / 'grounded-windows.json').write_text(json.dumps(result, indent=2))
         print(folder.name, result['assets'], result['sections'], result['compile_waits_ms'])
-        for row in sorted(result['windows'], key=lambda r: -r['excess_ms'])[:4]:
+        for row in result['rank'][:4]:
             print(row)
 

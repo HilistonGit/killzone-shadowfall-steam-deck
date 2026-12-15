@@ -6,7 +6,7 @@ from stat import S_ISREG
 
 from PIL import Image, ImageDraw
 
-from deck_grounded_report import rank_windows, screen
+from deck_grounded_report import screen
 from deck_visual_noise import distributed_noise_score
 
 
@@ -26,7 +26,7 @@ def collect(sftp, bench, output, run):
         if not S_ISREG(entry.st_mode) or not re.fullmatch(r'[a-zA-Z0-9_.-]+', filename):
             continue
         if not filename.endswith(('.json', '.png', '.csv', '.jsonl', 'capture-game.log',
-                                  'capture-errors.log')):
+                                  'capture-errors.log', 'catalog-startup.log', 'extra-shader-recipes.zip')):
             continue
         dest = folder / filename
         if dest.exists() and dest.stat().st_size == entry.st_size:
@@ -39,8 +39,8 @@ def collect(sftp, bench, output, run):
     return summarize(folder)
 
 
-def summarize(folder, phases=()):
-    report = screen(folder)
+def summarize(folder, phases=None):
+    report = screen(folder, phases)
     images = sorted(folder.glob('route-*.png'))
     scores = []
     if images:
@@ -53,6 +53,6 @@ def summarize(folder, phases=()):
                 sheet.paste(im, (x, y))
                 ImageDraw.Draw(sheet).text((x, y + 90), path.name)
         sheet.save(folder / 'sheet.jpg')
-    report.update(noise=max(scores, default=None), rank=rank_windows(report, phases))
+    report.update(noise=max(scores, default=None))
     (folder / 'grounded-windows.json').write_text(json.dumps(report, indent=2))
     return report

@@ -31,9 +31,31 @@ class Pressure(unittest.TestCase):
         rows = [dict(base, start=10, end=11, median_fps=17), dict(base, max_ms=501),
                 dict(base, start=11, end=21, max_ms=100)]
         r = rank_windows(dict(windows=rows), [(5, 21, 'play')])
-        self.assertEqual([x['priority'] for x in r], [0, 1, 3])
-        self.assertEqual(r[0]['phase'], 'unreviewed')
+        self.assertEqual([x['priority'] for x in r], [1, 3])
+        self.assertEqual(rank_windows(dict(windows=rows)), [])
+        phases = [(0, 10, 'loading'), (10, 21, 'cutscene')]
+        self.assertEqual(len(rank_windows(dict(windows=rows), phases)), 2)
+        self.assertEqual(rank_windows(dict(windows=rows), phases)[0]['phase'], 'cutscene')
+        self.assertFalse(rank_windows(dict(windows=rows), phases + [(0, 21, 'loading')]))
         self.assertEqual(r[1]['phase'], 'play')
+
+    def test_visible_phase_excludes_frame_spanning_load(self):
+        from deck_grounded_report import screen
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory(dir='.') as folder:
+            root = Path(folder)
+            (root / 'manifest.json').write_text('{"status":"captured","duration_s":10}')
+            for log in ('capture-game.log', 'capture-errors.log'):
+                (root / log).touch()
+            (root / 'frames.csv').write_text(
+                'fps,frametime,elapsed\n1,1000,5100000000\n30,33,6000000000\n10,101,9900000000\n')
+            self.assertFalse(screen(root)['rank'])
+            report = screen(root, [(0, 5, 'loading'), (5, 10, 'play')])
+            self.assertEqual(len(report['rank']), 1)
+            row = report['rank'][0]
+            self.assertEqual(row['max_ms'], 101)
+            self.assertLess(row['excess_ms'], 70)
+            self.assertEqual(row['priority'], 1)
 
     def test_enclosed_samples(self):
         from deck_grounded_report import peak_pressure

@@ -365,7 +365,36 @@ static uint64_t patch_tcb_loads(const Segment *segments, uint64_t count) {
 /* ucontext gregs of IsaRegs.gpr (x86 numbering). */
 static const int isa_gregs[16]={REG_RAX,REG_RCX,REG_RDX,REG_RBX,REG_RSP,REG_RBP,REG_RSI,REG_RDI,
                                 REG_R8,REG_R9,REG_R10,REG_R11,REG_R12,REG_R13,REG_R14,REG_R15};
+/* Automated playback only. Use the same player test as Windows but retain
+ * all effects. Never intercept environmental deaths or change AI health. */
+static uintptr_t bench_hit_resume;
+static unsigned bench_player_hits, bench_other_hits;
+static int bench_hit_read(uintptr_t address, void *out, size_t size) {
+    struct iovec local = {out, size}, remote = {(void *)address, size};
+    return address && process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == (ssize_t)size;
+}
+static void bench_hit(greg_t *g) {
+    uintptr_t entity = 0, resume = 0;
+    int saved = errno;
+    if (bench_hit_read((uintptr_t)g[REG_RDI] + 0x38, &entity, 8) &&
+        gow3_player_entity(entity, (uintptr_t)image, bench_hit_read, 0) &&
+        bench_hit_read(g[REG_RSP], &resume, 8) && resume) {
+        g[REG_RIP] = resume;
+        g[REG_RSP] += 8;
+        __atomic_fetch_add(&bench_player_hits, 1, __ATOMIC_RELAXED);
+    } else {
+        /* Replay the displaced push rbp and resume at the next instruction. */
+        g[REG_RSP] -= 8;
+        *(uintptr_t *)g[REG_RSP] = g[REG_RBP];
+        __atomic_fetch_add(&bench_other_hits, 1, __ATOMIC_RELAXED);
+    }
+    errno = saved;
+}
 static void fault(int sig, siginfo_t *info, void *context) {
+    if (sig == SIGTRAP && bench_hit_resume) {
+        greg_t *g = ((ucontext_t *)context)->uc_mcontext.gregs;
+        if ((uintptr_t)g[REG_RIP] == bench_hit_resume) { bench_hit(g); return; }
+    }
     if (sig == SIGTRAP && isa_table) {
         /* An int3 ISA site (RIP is past the CC byte); any other trap ends in the report below. */
         greg_t *g = ((ucontext_t *)context)->uc_mcontext.gregs;
@@ -551,7 +580,7 @@ static DWORD WINAPI debug_cheats_thread(void *unused) {
 /* Opt-in benchmark navigation only. No guest code patch and no save-data modification.
  * Read/write through the kernel so an absent/replaced guest object cannot fault the host. */
 /* Benchmark-only survival uses the retail DebugSettings flag. Unlike the Windows
- * cheat, this does not install hit/effect suppression hooks. It still changes damage
+ * cheat, the optional playback guard preserves hit effects. It still changes damage
  * handling: compare only runs with the same flag, never claim normal-play equivalence. */
 /* REA: GetActiveSectionName reads a manager and dispatches slot 3.
  * Read the active section without running guest code on this thread. */
@@ -617,6 +646,11 @@ static void *bench_survival_thread(void *unused) {
         usleep(100000);
         uintptr_t object = 0, vtable = 0;
         struct iovec local = {&object, sizeof(object)};
+        if (bench_hit_resume && attempt % 10 == 0) {
+            fprintf(stderr, "BenchPlayerGuard player=%u forwarded=%u\n",
+                    __atomic_load_n(&bench_player_hits, __ATOMIC_RELAXED),
+                    __atomic_load_n(&bench_other_hits, __ATOMIC_RELAXED));
+        }
         struct iovec remote = {image + bench_survival_slot, sizeof(object)};
         if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != sizeof(object) || !object) continue;
         local = (struct iovec){&vtable, sizeof(vtable)};
@@ -737,6 +771,17 @@ static void install_cheats(Segment *segments, uint64_t count, uint64_t size) {
         if (god->size == sizeof(uint32_t) && at != UINT64_MAX && mapped(segments, count, at, 14)) {
             const uint64_t slot = gow3_debug_settings_slot(image, at);
             if (slot <= size && size - slot >= 8 && mapped(segments, count, slot, 8)) {
+                const char *guard = getenv("GOW3_BENCH_PLAYER_GUARD");
+                const char *pad = getenv("GOW3_PAD_FILE");
+                if (guard && !strcmp(guard, "1") && pad && *pad && section_trace &&
+                    !strcmp(section_trace, "1")) {
+                    uint64_t hit = gow3_signature_find(image, size, &gow3_god_hit_site);
+                    if (hit == UINT64_MAX || !mapped(segments, count, hit, 1) || image[hit] != 0x55)
+                        fail("Missing benchmark player hit signature");
+                    bench_hit_resume = (uintptr_t)(image + hit + 1);
+                    image[hit] = 0xcc;
+                    puts("Benchmark: local player guard enabled, effects unchanged");
+                }
                 bench_survival_slot = slot;
                 pthread_t thread;
                 if (pthread_create(&thread, NULL, bench_survival_thread, NULL) == 0)

@@ -83,3 +83,18 @@ class Follow(unittest.TestCase):
         self.assertEqual(run['max_temp'], 80)
         self.assertEqual(scene['capture'][-8]['at_s'], 53)
         self.assertEqual(run['seconds'], 71)
+
+    def test_draw_drain_diagnostic(self):
+        from deck_grounded_campaign import drain_comparison
+        for card in ((3, 6), (4, 1)):
+            a, b = [drain_comparison('test', 'build', 'seed', card, candidate=x) for x in (False, True)]
+            self.assertEqual(a[1]['env'].pop('GOW3_PIPE_PARK'), '0')
+            self.assertEqual(b[1]['env'].pop('GOW3_PIPE_PARK'), '1')
+            self.assertEqual(a, b)
+            scene, run = a
+            self.assertEqual(run['max_temp'], 80)
+            self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
+            probes = scene['capture'][-8:]
+            self.assertGreaterEqual(probes[0]['at_s'], max(e['at_s'] + e['seconds'] for e in scene['capture'][:-8]))
+            self.assertLess(max(scene['screenshots_s']), run['seconds'])
+            self.assertEqual(len(set(scene['screenshots_s'])), len(scene['screenshots_s']))

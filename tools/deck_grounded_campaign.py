@@ -271,3 +271,23 @@ def with_native_probes(scene, run):
     scene['screenshots_s'].extend([run['seconds'] - 1, run['seconds'] + 16])
     run['seconds'] += 18
     return scene, run
+
+
+def drain_comparison(name, build, seed, card, *, candidate):
+    """Diagnostic A/B only. Producer parking is set once at process startup."""
+    from deck_follow import configure
+    sections = {(4, 1): 'Courtyard', (3, 6): 'Section_Growth_Chamber'}
+    if card not in sections:
+        raise ValueError('Unverified draw-drain route')
+    scene, run = packaged(name, build, *card, seed)
+    if card == (3, 6):
+        # The Dec 15 sweep stayed in a corner from 70 to 85 seconds.
+        run['seconds'] = 70
+        scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 67]
+    configure(scene, run, card)
+    if card == (4, 1):
+        # Keep screenshot work away from 2–5 s and 120 s spikes.
+        scene['screenshots_s'] = [1, 8, 55, 90, 108, 132, 145, 155, 161, 171, 177, 186, 195]
+    scene['expected_start_section'] = sections[card]
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_PIPE_PARK='1' if candidate else '0')
+    return with_native_probes(scene, run)

@@ -3,14 +3,19 @@ import math
 import re
 
 # Preserve unreviewed opening movies. Extend this list from visual evidence only.
-INTRO = {(1, 2), (2, 1), (6, 1), (7, 1), (9, 4)}
-START = {(4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
+INTRO = {(1, 2), (6, 1), (7, 1), (9, 4)}
+START = {(2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
 
 
 def configure(scene, run, card, *, vertical=False):
     if card in INTRO:
         return
     start = START.get(card, 14)
+    if card == (2, 1):
+        # The opening film lasts ~121 s. Preserve the spawn view and let the
+        # main character move only after control was seen in Sewers.
+        run['seconds'] = 185
+        scene['screenshots_s'] = [2, *range(10, 121, 10), 127, 130, 135, 139]
     if card in ((9, 2), (8, 3)):
         # Stop before repeated contact with the rail on Base. On Landing keep
         # the camera above the pit by sweeping across the entry instead.
@@ -57,6 +62,17 @@ def configure(scene, run, card, *, vertical=False):
     if card == (6, 4):
         events.extend([dict(at_s=54, input='ly=24', seconds=2.4),
                        dict(at_s=57, input='ly=220', seconds=1.1)])
+    if card == (2, 1):
+        # Straight forward movement ended against the graffiti wall. Back off
+        # and turn into the passage before advancing in short legs.
+        route = [(140, 'ly=224', 1.15), (142, 'rx=38', 1.05),
+                 (145, 'ly=35', 2.2), (148, 'lx=50', 1.2),
+                 (150, 'rx=176', .6), (152, 'ly=35', 2.4),
+                 (155, 'ly=218', 1.3), (157, 'rx=206', 1.15),
+                 (160, 'ly=40', 2), (163, 'lx=202', 1.25),
+                 (166, 'rx=66', .85), (169, 'ly=30', 2),
+                 (172, 'ly=220', 1.6), (175, 'rx=42', .8), (178, 'ly=48', 2)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
     if card == (8, 3):
         route = [(15, 'lx=196', 1.25), (17, 'rx=188', .6),
                  (20, 'lx=48', 2.3), (23, 'rx=55', .7),

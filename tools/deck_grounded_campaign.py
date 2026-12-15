@@ -487,3 +487,29 @@ def sewers_reuse_comparison(name, build, seed, *, candidate):
     if candidate:
         run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Sewers'
     return with_native_probes(scene, run)
+
+
+def platform_comparison(name, build, seed, *, candidate):
+    """Same guard and camera as the scheduled platform survey, with late response probes."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 4, 2, seed)
+    configure(scene, run, (4, 2))
+    scene['expected_observed_section'] = 'Trains'
+    env = run['env']
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',
+               GOW3_BENCH_PLAYER_GUARD='1')
+    if candidate:
+        env['GOW3_RETAIN_PLATFORM_LEVEL'] = 'Trains'
+    return with_native_probes(scene, run)
+
+
+def patriot_recorder(name, build, seed):
+    """Bounded task-clock samples, never mix this capture into the platform comparison."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 4, 1, seed)
+    configure(scene, run, (4, 1))
+    scene.update(expected_observed_section='Courtyard', cpu_clock_thread='gow3:DrawRec',
+                 cpu_window=dict(start_s=114, seconds=15))
+    run['profile'] = 'cpu'
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
+    return scene, run

@@ -43,6 +43,23 @@ class Follow(unittest.TestCase):
                             for a,b in zip(steps, steps[1:])))
         self.assertLessEqual(steps[-1]['at_s']+steps[-1]['seconds'], run['seconds']-3)
 
+    def test_platform_and_recorder_are_separate(self):
+        from deck_grounded_campaign import platform_comparison, patriot_recorder
+        a, b = [platform_comparison('test', 'build', 'seed', candidate=x)
+                for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_PLATFORM_LEVEL'), 'Trains')
+        self.assertEqual(a, b)
+        self.assertEqual(a[1]['env']['GOW3_BENCH_PLAYER_GUARD'], '1')
+        self.assertEqual(a[1]['profile'], 'none')
+        self.assertNotIn('cpu_window', a[0])
+        scene, run = patriot_recorder('test', 'build', 'seed')
+        self.assertEqual(scene['cpu_window'], dict(start_s=114, seconds=15))
+        self.assertEqual(scene['cpu_clock_thread'], 'gow3:DrawRec')
+        self.assertEqual(run['profile'], 'cpu')
+        self.assertNotIn('GOW3_RETAIN_PLATFORM_LEVEL', run['env'])
+        self.assertLess(129, run['seconds'])
+        self.assertEqual(run['max_temp'], 80)
+
     def test_motion(self):
         def samples(z):
             poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, i*z]) for i in range(20)]

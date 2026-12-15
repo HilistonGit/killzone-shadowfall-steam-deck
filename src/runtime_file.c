@@ -5,6 +5,9 @@
  * Paths containing ".." components are rejected rather than normalized. */
 #define _GNU_SOURCE
 #include "runtime.h"
+#ifndef _WIN32
+#include "gpu/gow3gpu.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -267,6 +270,11 @@ static int game_path(const char *p) {
 }
 /* All operations return >=0 or -(host errno); wrappers adapt the convention. */
 static int64_t do_open(const char *guest,int flags,int mode) {
+#ifndef _WIN32
+    /* Even an absent optional patch is probed before the Courtyard load. Hint only. */
+    static const char prefix[]="/app0/localcachepink/lumps/levels.single_player.terrorist_attack.section_courtyard.";
+    if (guest && !strncmp(guest,prefix,sizeof(prefix)-1)) gow3gpu_hint_courtyard();
+#endif
     if (game_path(guest) && (flags & (3|0x8|0x200|0x400|0x800))) return -EROFS;
     char path[1024];
     int e=translate(guest,path,sizeof(path));

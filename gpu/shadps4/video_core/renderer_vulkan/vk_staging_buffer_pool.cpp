@@ -5,8 +5,18 @@
 #include "gow3_toggles.h"
 #include "gow3_staging_reserve.h"
 #include <algorithm>
-#include <bit>
+#include <atomic>
 #include <cstdlib>
+
+static std::atomic<bool> courtyard_pending{false};
+extern "C" void gow3gpu_hint_courtyard() {
+    static const bool enabled = [] {
+        const auto* v = std::getenv("GOW3_COURTYARD_WARM");
+        return v && v[0] == '1' && !v[1];
+    }();
+    if (enabled) courtyard_pending.store(true, std::memory_order_relaxed);
+}
+#include <bit>
 #include <cstdio>
 #include <cstring>
 
@@ -282,6 +292,12 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
         });
     }
 
+    // No further CPU writes once the first consumer claims the buffer.
+    if (best->warm_remaining) {
+        std::printf("Courtyard warm: early claim at %llu MiB remaining\n",
+                    (unsigned long long)(best->warm_remaining / 1_MB));
+        best->warm_remaining = 0;
+    }
     best->tick = scheduler.CurrentTick();
     best->last_used_frame = frame;
     best->held = deferred;
@@ -311,6 +327,28 @@ void StagingBufferPool::FreeDeferred(const StagingBufferRef& ref) {
 
 void StagingBufferPool::TickFrame() {
     ++frame;
+    // Only the pool owner mutates cache entries. Normal trimming and GPU ticks apply.
+    auto& host = large_caches[u32(MemoryType::HostUncached)];
+    constexpr u64 target = 176 * 1_MB;
+    if (courtyard_pending.load(std::memory_order_relaxed) &&
+        courtyard_pending.exchange(false, std::memory_order_relaxed) && !unified_reserve &&
+        std::none_of(host.begin(), host.end(), [](const auto& b) {
+            return b.buffer->SizeBytes() >= 170 * 1_MB;
+        })) {
+        host.emplace_back(LargeBuffer{
+            .buffer = std::make_unique<VideoCore::Buffer>(instance, 0, target,
+                MemoryType::HostUncached, "StagingBufferPool:Courtyard"),
+            .tick = 0, .last_used_frame = frame, .held = false, .warm_remaining = target});
+        std::printf("Courtyard warm: start frame=%llu\n", (unsigned long long)frame);
+    }
+    for (auto& b : host) {
+        if (!b.warm_remaining || b.buffer->mapped_data.size() < target) continue;
+        constexpr u64 chunk = 4 * 1_MB;
+        std::memset(b.buffer->mapped_data.data() + (target - b.warm_remaining), 0, chunk);
+        b.warm_remaining -= chunk;
+        if (!b.warm_remaining)
+            std::printf("Courtyard warm: ready frame=%llu\n", (unsigned long long)frame);
+    }
     static const u64 host_idle_frames = [] {
         const char* v = std::getenv("GOW3_STAGING_HOST_IDLE_FRAMES");
         return v ? std::clamp<u64>(std::strtoull(v, nullptr, 10), 1, 30000) : RING_IDLE_FRAMES;

@@ -41,6 +41,7 @@ int gow3gpu_overlay_captures_input(void);
 void gow3gpu_mouse_configure(int look);
 /* Where the guest image starts (fault diagnostics and per-instruction fault policies). */
 void gow3gpu_set_guest_image(const void *base);
+void gow3gpu_hint_courtyard(void);
 void gow3gpu_set_active_level(const char *section);
 /* Snapshot completed texture reads before the game releases its writer ownership. */
 void gow3gpu_texture_ready(const void *descriptor, const void *pixels, uint64_t size);

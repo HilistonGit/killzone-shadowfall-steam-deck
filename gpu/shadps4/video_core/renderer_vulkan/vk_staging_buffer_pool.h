@@ -68,6 +68,7 @@ private:
         u64 last_used_frame;
         bool held;
         bool reserved = false;
+        u64 warm_remaining = 0;
     };
 
     static constexpr size_t NUM_TYPES = 3;

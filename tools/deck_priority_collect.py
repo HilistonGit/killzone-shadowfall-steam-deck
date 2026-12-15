@@ -52,6 +52,13 @@ def summarize(folder, phases=None):
             report['anchor'] = check((folder / 'capture-errors.log').read_text(errors='replace'), poses, mode, card)
         except (ValueError, KeyError, FileNotFoundError) as error:
             report.update(rank=[], rejected_flight=str(error))
+    if manifest.get('overrides', {}).get('GOW3_BENCH_PLAYER_GUARD') == '1':
+        counts = re.findall(r'BenchPlayerGuard player=(\d+) forwarded=(\d+)',
+                            (folder / 'capture-errors.log').read_text(errors='replace'))
+        if not counts:
+            report.update(rank=[], rejected_flight='Requested player guard was not observed')
+        else:
+            report['player_guard'] = dict(player=int(counts[-1][0]), forwarded=int(counts[-1][1]))
     if report['rank'] and all((folder / f).is_file() for f in ('telemetry.json', 'events.json')):
         from deck_visible_stalls import review
         report['visible_stalls'] = review(folder, phases)

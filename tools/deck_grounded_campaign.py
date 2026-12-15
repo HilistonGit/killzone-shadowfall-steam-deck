@@ -155,7 +155,7 @@ def wall_walk(name, build, seed, *, scoped=False):
     return scene, run
 
 
-def priority_plan(prefix, build, seed, directory):
+def priority_plan(prefix, build, seed, directory, *, guard_trains=False):
     """Emit one serial suite. The caller publishes it only when the runner is idle."""
     import re
     if not re.fullmatch(r'[a-zA-Z0-9_-]+', prefix) or not seed:
@@ -176,6 +176,8 @@ def priority_plan(prefix, build, seed, directory):
         env['KZSF_COURTYARD_PROFILE'] = 'auto'
         from deck_follow import configure
         configure(scene, run, (chapter, point), vertical=card == '03-02')
+        if card == '04-02' and guard_trains:
+            env['GOW3_BENCH_PLAYER_GUARD'] = '1'
         run['scenario'] = directory.rstrip('/') + '/' + name + '.route.json'
         routes[run['scenario']] = scene
         runs.append(run)

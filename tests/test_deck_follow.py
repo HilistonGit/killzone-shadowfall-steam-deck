@@ -161,3 +161,10 @@ class Follow(unittest.TestCase):
                           (p['elapsed_since_hook_s'], p['xyz'][0], p['xyz'][2]) for p in poses)
             with self.assertRaisesRegex(ValueError, error):
                 check(log, poses, 'surface', card)
+
+    def test_player_guard_is_limited_to_trains_in_opted_in_survey(self):
+        _, plan = priority_plan('test', 'build', 'seed', '/bench', guard_trains=True)
+        guarded = [r for r in plan['runs'] if r['env'].get('GOW3_BENCH_PLAYER_GUARD') == '1']
+        self.assertEqual([r['name'] for r in guarded], ['test-0402'])
+        self.assertEqual(guarded[0]['env']['GOW3_BENCH_SURVIVAL'], '1')
+        self.assertEqual(guarded[0]['env']['KZSF_BENCH_SECTION_TRACE'], '1')

@@ -41,6 +41,14 @@ def collect(sftp, bench, output, run):
 
 def summarize(folder, phases=None):
     report = screen(folder, phases)
+    mode = json.loads((folder / 'manifest.json').read_text()).get('overrides', {}).get('GOW3_BENCH_FOLLOW')
+    if mode:
+        from deck_follow import check
+        try:
+            poses = json.loads((folder / 'flight-proof.json').read_text())['poses']
+            report['anchor'] = check((folder / 'capture-errors.log').read_text(errors='replace'), poses, mode)
+        except (ValueError, KeyError, FileNotFoundError) as error:
+            report.update(rank=[], rejected_flight=str(error))
     images = sorted(folder.glob('route-*.png'))
     scores = []
     if images:

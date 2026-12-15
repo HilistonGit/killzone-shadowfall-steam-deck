@@ -1,0 +1,58 @@
+"""Camera sweeps driven by game collision and flight physics, never free translation."""
+import math
+import re
+
+# Preserve unreviewed opening movies. Extend this list from visual evidence only.
+INTRO = {(1, 2), (2, 1), (6, 1), (7, 1), (9, 4)}
+START = {(4, 1): 175, (5, 1): 84, (2, 3): 20}
+
+
+def configure(scene, run, card, *, vertical=False):
+    if card in INTRO:
+        return
+    start = START.get(card, 14)
+    end = run['seconds'] - 3
+    if end - start < 12:
+        raise ValueError('Insufficient camera window')
+    mode = 'vertical' if vertical else 'surface'
+    scene.update(flight_capture_start=True, flight_validation={'follow': mode})
+    run['env'].update(GOW3_BENCH_SURVIVAL='1', GOW3_BENCH_FOLLOW=mode,
+                      GOW3_BENCH_FLIGHT=f'{start},{end-start},0,0,0,0,0',
+                      GOW3_BENCH_LOOK='0.58,11,0.54,8' if vertical else '0.88,12,0.17,7')
+    # Preserve bespoke routes. Else steer through alternating short arcs and
+    # back away before turning, instead of holding forward against geometry.
+    if not vertical and card in {*START, (4, 2), (3, 5)}:
+        return
+    events = []
+    for i, t in enumerate(range(start, end - 9, 10)):
+        turn = 194 if i % 3 != 1 else 58
+        path = [(0, 'ly=24', 2.4), (3, 'ly=220', 1.1),
+                (5, f'rx={turn}', .65), (6, 'ly=40', 2), (8, 'lx=45', .75)]
+        if vertical:
+            # Pitch the actual pilot before applying thrust. Do not invent a
+            # world-Z velocity in a rotated room. Level out on the return leg.
+            up, down = (45, 210) if i % 2 == 0 else (210, 45)
+            path = [(0, f'ry={up}', .55), (1, 'ly=0', 2.5), (4, f'ry={down}', .55),
+                    (5, f'rx={turn}', .65), (6, 'ly=32', 2), (8, 'ly=235', 1)]
+        events.extend(dict(at_s=t+dt, input=pad, seconds=s) for dt, pad, s in path)
+    scene['capture'] = events
+    scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
+
+
+def check(log, poses, mode):
+    anchors = [(float(t), list(map(float, xyz.split(',')))) for t, xyz in
+               re.findall(r'BenchAnchor elapsed=([\d.]+) xyz=([-\d.,]+)', log)]
+    if not poses or len(anchors) != len(poses):
+        raise ValueError('Missing native camera samples')
+    for (t, a), p in zip(anchors, poses):
+        if t != p['elapsed_since_hook_s'] or len(a) != 3 or a != p['xyz']:
+            raise ValueError('Camera left the native eye position')
+    points = [a for _, a in anchors]
+    spread = [max(v)-min(v) for v in zip(*points)]
+    moving = sum(math.dist(a, b) > .5 for a, b in zip(points, points[4:]))
+    if max(spread) < 2 or moving < 8:
+        raise ValueError('Insufficient movement for camera comparison')
+    if mode == 'vertical' and spread[2] < 2:
+        raise ValueError('Vertical travel not demonstrated')
+    return dict(mode=mode, samples=len(points), span_xyz=spread, moving_samples=moving)
+

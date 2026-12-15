@@ -174,6 +174,8 @@ def priority_plan(prefix, build, seed, directory):
         for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
             env.pop(key, None)
         env['KZSF_COURTYARD_PROFILE'] = 'auto'
+        from deck_follow import configure
+        configure(scene, run, (chapter, point), vertical=card == '03-02')
         run['scenario'] = directory.rstrip('/') + '/' + name + '.route.json'
         routes[run['scenario']] = scene
         runs.append(run)

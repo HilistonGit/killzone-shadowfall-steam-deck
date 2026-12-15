@@ -148,3 +148,34 @@ def wall_walk(name, build, seed, *, scoped=False):
     env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard,Tower',
                GOW3_GUARDED_COPY_LEVEL=copies, GOW3_DIRECT_COPY_LEVEL=copies)
     return scene, run
+
+
+def priority_plan(prefix, build, seed, directory):
+    """Emit one serial suite. The caller publishes it only when the runner is idle."""
+    import re
+    if not re.fullmatch(r'[a-zA-Z0-9_-]+', prefix) or not seed:
+        raise ValueError('Expected a simple prefix and a retained seed')
+    routes, runs = {}, []
+    for card in PRIORITY:
+        chapter, point = map(int, card.split('-'))
+        name = prefix + '-' + card.replace('-', '')
+        if card == '03-05':
+            scene, run = growth_turn(name, build, seed)
+        elif card == '05-01':
+            scene, run = wall_walk(name, build, seed)
+        else:
+            scene, run = packaged(name, build, chapter, point, seed)
+        env = run['env']
+        for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
+            env.pop(key, None)
+        env['KZSF_COURTYARD_PROFILE'] = 'auto'
+        run['scenario'] = directory.rstrip('/') + '/' + name + '.route.json'
+        routes[run['scenario']] = scene
+        runs.append(run)
+    return routes, dict(runs=runs, remove_generated_out=True, remove_private_caches=True,
+                        archive_extra_recipes=True)
+
+
+def survey_due(now, last_start, busy):
+    """Coalesce missed four-hour ticks. Recheck the runner lock at dispatch."""
+    return not busy and (last_start is None or now - last_start >= 4 * 3600)

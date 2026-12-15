@@ -105,6 +105,16 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                 (89, 'ly=240', 4), (94, 'ly=32', 3)]
         events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
                       if t + length <= end)
+    if card == (8, 4):
+        # Keep the initial heading up the narrow slope. On the old path
+        # strafe input led to four falls and checkpoint resets.
+        run['env']['GOW3_BENCH_LOOK'] = '0.14,12,0.07,8'
+        events = [dict(at_s=t, input='ly=36', seconds=length) for t, length in
+                  ((14, 4), (18.3, 3.5), (22, 3), (26, 3), (30, 2.5), (34, 3))]
+        run['seconds'] = 42
+        end = 39
+        run['env']['GOW3_BENCH_FLIGHT'] = '14,25,0,0,0,0,0'
+        scene['screenshots_s'] = [2, 10, 18, 22, 26, 32, 38, 41]
     if card == (5, 4):
         # The approach faces +Y. The Shanty rail at Y=236.56 turns the
         # walkway along X. Keep the 22 s approach comparable, then strafe.
@@ -219,6 +229,12 @@ def check(log, poses, mode, card=None):
                 break
             if not any(math.dist(a, b) > 5 for u, b in anchors[i+1:] if u <= t+5):
                 raise ValueError('Low Alt Dive stopped against terrain')
+    if card == (8, 4):
+        # A reset is only ~3.5 units from the bottom. Check the return
+        # to spawn after a fall, not a generic short displacement.
+        for a, b in zip(points, points[1:]):
+            if a[2] < 33.5 and math.dist(b, (56.731, -520.484, 35.1)) < .2:
+                raise ValueError('Ruins checkpoint respawn after falling from slope')
     # Native coordinates alone also track a fall and respawn. The Trains sample
     # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
     if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):

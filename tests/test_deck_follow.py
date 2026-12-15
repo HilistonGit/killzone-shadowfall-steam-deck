@@ -94,6 +94,14 @@ class Follow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Discontinuous'):
             replay(path + [900])
 
+    def test_ruins_short_reset(self):
+        points = [[54.204, -521.381, 32.881], [56.731, -520.484, 34.987]]
+        poses = [dict(elapsed_since_hook_s=i / 4, xyz=a) for i,a in enumerate(points)]
+        log = ''.join(f'BenchAnchor elapsed={i/4} xyz=' + ','.join(map(str, a)) +
+                      chr(10) for i,a in enumerate(points))
+        with self.assertRaisesRegex(ValueError, 'checkpoint respawn'):
+            check(log, poses, 'surface', (8, 4))
+
     def test_growth_backtrack(self):
         routes, suite = priority_plan('test', 'build', 'seed', '/bench')
         run = suite['runs'][PRIORITY.index('03-06')]

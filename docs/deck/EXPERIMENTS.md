@@ -1339,3 +1339,7 @@ Maintenance-a619d73.AppImage SHA256 9d3a084f6f1bfafe12ed7d5303fdf8cb48d78aadc4a6
 ### 2026-12-16 — Low Alt Dive
 
 coverage-1215-232340-1-1-1-1-1-0802 pyrrhus_deep / Section_Low_Alt_Dive verified after shorter presses. 14–39 s median 30.09 FPS p99 49.03 ms peak 99.66, 7 >50, raw interval only. Standard walk route hits terrain around Y=-1102 Z=1255 at 42 s and fails traversal. Observed pre-impact speed ~73 units/s. The new pilot-specific check requires >=500 units descent, continuous samples <=650 ms apart, <=110 units/s and progress over five-second windows. Old data rejects on terrain instead of misclassifying normal dive speed as respawn. New pilot route uses slight lateral corrections. Recheck after the main comparisons, alongside 0202, 0303, 0504 and 0905.
+
+### 2026-12-16 — Ruins reset detection
+
+coverage-1215-232340-1-1-1-1-1-0804 Section_Ruins. Four 155–166 ms spikes at 32.89, 52.91, 74.28 and 94.42 correspond to four returns to the exact spawn XY (56.731, -520.484) after falling. Reject the old traversal. New check detects the short jump back to spawn after falling below Z 33.5 and rejects this recording. Initial 14–23 s gameplay 28.92 FPS p99 61.33 ms max 85.94. Later 35–43, 55–64 and 76–86 s approach medians 28.94, 29.53, 29.60. New path uses straight movement up the ramp, queued as retry-0804.

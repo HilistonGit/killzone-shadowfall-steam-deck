@@ -206,3 +206,22 @@ if __name__ == '__main__':
         for row in result['rank'][:4]:
             print(row)
 
+
+
+def descent_stats(poses, frames):
+    """Align the same five seconds by position. Keep the whole frame across a boundary."""
+    from deck_follow import industrial_window
+    start, end = industrial_window(poses)
+    rows = [(dt, t) for t, dt in frames if t > start and t - dt / 1000 < end]
+    if not rows or rows[0][1] - rows[0][0]/1000 > start + .01 or rows[-1][1] < end - .01:
+        raise ValueError('Missing descent endpoints')
+    for (_, previous), (dt, t) in zip(rows, rows[1:]):
+        if t <= previous or t - previous - dt/1000 > .05:
+            raise ValueError('Incomplete descent frame sequence')
+    ms = sorted(dt for dt, _ in rows)
+    peak, at = max(rows)
+    return dict(start=start, end=end, count=len(ms), median_fps=round(1000/median(ms), 2),
+                p99=round(ms[int(.99*len(ms))], 2), max_ms=round(peak, 2),
+                at_s=round(at, 3), over50=sum(dt > 50 for dt in ms),
+                over100=sum(dt > 100 for dt in ms))
+

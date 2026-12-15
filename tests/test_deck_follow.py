@@ -135,6 +135,12 @@ class Follow(unittest.TestCase):
             industrial_window(poses[::3])
         with self.assertRaises(ValueError):
             industrial_window(poses + poses)
+        from deck_grounded_report import descent_stats
+        frames = [(43.08, 140)] + [(43.08+i/50, 20) for i in range(1, 248)]
+        self.assertEqual(descent_stats(poses, frames)['over100'], 1)
+        for incomplete in (frames[1:], frames[:-3], frames[:8]+frames[12:]):
+            with self.assertRaises(ValueError):
+                descent_stats(poses, incomplete)
 
     def test_late_section_requires_both_tags(self):
         import json

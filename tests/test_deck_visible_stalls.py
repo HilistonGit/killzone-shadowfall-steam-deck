@@ -6,6 +6,19 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_dedicated_misses_not_counted_as_ring_or_carried_across_frames(self):
+        from deck_visible_stalls import frame_gaps
+        log = ('LatencyFrame ts_us=1000000\n'
+               'Staging dedicated miss: frame=2 type=0 request=33 held=1\n'
+               'LatencyFrame ts_us=1033333\n'
+               'Staging ring miss: frame=3 type=0 request=11187200 recording=5\n'
+               'Staging dedicated miss: frame=3 type=0 request=22374400 held=0 wrong_size=0\n'
+               'LatencyFrame ts_us=1122000\nLatencyFrame ts_us=1200000\n')
+        first, second = frame_gaps(log, 1)
+        self.assertEqual([m['request'] for m in first['dedicated_misses']], [22374400])
+        self.assertEqual([m['request'] for m in first['ring_misses']], [11187200])
+        self.assertEqual(second['dedicated_misses'], [])
+
     def test_native_scope(self):
         rows = list(native_rows('LatencyFrame ts_us=3500000 address=0 tick=5\n'
             'Stall: 103.8 ms frame\n       ms in: protect 99.7, image create 0.1\n'

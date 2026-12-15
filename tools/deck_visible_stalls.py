@@ -51,27 +51,29 @@ def correlate(frames, phases, native, shots):
 def frame_gaps(log, origin):
     """Separate timestamp evidence from Stall lines. Log order alone cannot prove causality."""
     previous = None
-    misses = []
+    misses, dedicated = [], []
     waits = []
     gaps = []
     for line in log.splitlines():
         if line.startswith('LatencyFrame ts_us='):
             stamp = int(line.split('=', 1)[1].split()[0])
             if previous is not None and stamp - previous > 45000:
-                gaps.append((previous, stamp, misses))
-            previous, misses = stamp, []
-        elif line.startswith('Staging ring miss:'):
-            misses.append({k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', line)})
+                gaps.append((previous, stamp, misses, dedicated))
+            previous, misses, dedicated = stamp, [], []
+        elif line.startswith(('Staging ring miss:', 'Staging dedicated miss:')):
+            target = dedicated if line.startswith('Staging dedicated') else misses
+            target.append({k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', line)})
         elif line.startswith('LatencySubmitDone ts_us='):
             match = re.match(r'LatencySubmitDone ts_us=(\d+) release_us=(\d+) wait_at_end=1\b', line)
             if match:
                 begin, end = map(int, match.groups())
                 if end - begin > 5000:
                     waits.append((begin, end))
-    for start, end, misses in gaps:
+    for start, end, misses, dedicated in gaps:
         near = [(a, b) for a, b in waits if start <= a < end and abs(b-end) <= 5000]
         yield dict(end_s=round(end/1e6-origin, 6), gap_ms=(end-start)/1000,
-                   ring_misses=misses, submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,
+                   ring_misses=misses, dedicated_misses=dedicated,
+                   submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,
                    submit_bounds_s=[t/1e6-origin for t in near[0]] if len(near) == 1 else None)
 
 

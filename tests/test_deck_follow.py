@@ -133,6 +133,18 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_industrial_triplet(self):
+        from deck_grounded_campaign import industrial_triplet_comparison
+        a, b = [industrial_triplet_comparison('test', 'build', 'seed', candidate=x)
+                for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_TRIPLET_LEVEL'), 'Section_Industrial')
+        self.assertEqual(a, b)
+        for k in ('GOW3_DIRECT_COPY_LEVEL', 'GOW3_GUARDED_COPY_LEVEL',
+                  'GOW3_RETAIN_DESCENT_LEVEL', 'KZSF_TIMER_LABEL_LEVEL'):
+            self.assertEqual(a[1]['env'][k], 'Section_Industrial')
+        self.assertEqual(a[1]['max_temp'], 80)
+        self.assertEqual(a[1]['seconds'], 85)
+
     def test_wait_diagnostics(self):
         from deck_grounded_campaign import wait_diagnostic
         a, b = [wait_diagnostic('test', 'build', 'seed', c) for c in ((4, 1), (6, 3))]

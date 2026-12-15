@@ -424,3 +424,12 @@ def wait_diagnostic(name, build, seed, card):
         raise ValueError('Unknown diagnostic window')
     return scene, run
 
+
+
+def industrial_triplet_comparison(name, build, seed, *, candidate):
+    """Hold guarded/direct copies and large block retention fixed over the full shaft."""
+    scene, run = industrial_copy_comparison(name, build, seed, candidate=True, retain=True)
+    if candidate:
+        run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = scene['expected_observed_section']
+    return scene, run
+

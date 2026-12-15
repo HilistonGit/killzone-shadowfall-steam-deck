@@ -55,6 +55,35 @@ def chapter7_noise_signature(image):
     return dict(correlation=round(corr, 3), candidate=corr > .35 and min(vx, vy) > count * 8**2)
 
 
+def native_windows(manifest, frames):
+    """Bracket candidate runs in capture order. Never bridge missing images."""
+    by_file = {f['file']: f for f in frames}
+    rows = manifest['frames']
+    names = [row['file'] for row in rows]
+    if len(set(names)) != len(names):
+        raise ValueError('duplicate image in native burst')
+    states = []
+    for name in names:
+        frame = by_file.get(name)
+        sig = frame and frame.get('chapter7_noise_signature')
+        states.append(None if not sig else bool(sig['candidate']))
+    windows = []
+    i = 0
+    while i < len(rows):
+        if not states[i]:
+            i += 1
+            continue
+        start = i
+        while i < len(rows) and states[i]:
+            i += 1
+        windows.append(dict(first=rows[start], last=rows[i - 1], count=i - start,
+                            before=rows[start - 1] if start and states[start - 1] is False else None,
+                            after=rows[i] if i < len(rows) and states[i] is False else None))
+    return dict(complete=bool(rows) and len(rows) == manifest['requested'] == manifest['saved']
+                and None not in states, windows=windows,
+                unscored=[n for n, state in zip(names, states) if state is None])
+
+
 def scan_run(folder, threshold=8.0):
     from PIL import Image, ImageChops, ImageFilter, ImageStat
 
@@ -92,5 +121,8 @@ def scan_run(folder, threshold=8.0):
         captures.append(capture)
     report = {'threshold': threshold, 'frames': frames, 'renderdoc_previews': captures,
               'scope': 'Saved screenshots and available RenderDoc JPEG previews'}
+    burst = folder / 'native-burst.json'
+    if burst.exists():
+        report['native_burst'] = native_windows(json.loads(burst.read_text()), frames)
     (folder / 'visual-noise-review.json').write_text(json.dumps(report, indent=2))
     return [frame['file'] for frame in frames if frame['review']]

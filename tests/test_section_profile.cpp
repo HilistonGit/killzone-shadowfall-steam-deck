@@ -19,6 +19,15 @@ int main() {
     Enter(nullptr);
     assert(!retain_descent_section.load());
     unsetenv("GOW3_RETAIN_DESCENT_LEVEL");
+    setenv("GOW3_RETAIN_TRIPLET_LEVEL", "Section_Rooftops_2", 1);
+    Enter("Section_Rooftops_2");
+    assert(retain_triplet_section.load() && !retain_descent_section.load());
+    Enter("Section_Rooftops_1");
+    assert(!retain_triplet_section.load());
+    Enter("Section_Rooftops_2");
+    Enter(nullptr);
+    assert(!retain_triplet_section.load());
+    unsetenv("GOW3_RETAIN_TRIPLET_LEVEL");
     constexpr auto mib = 1024ull * 1024;
     Enter("Section_Rooftops_1");
     assert(TextureUploadBatchBytes(128 * mib) == 128 * mib);

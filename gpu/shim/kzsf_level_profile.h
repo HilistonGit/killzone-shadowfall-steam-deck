@@ -5,6 +5,7 @@
 #include <cstring>
 
 namespace KzsfLevelProfile {
+inline std::atomic<bool> retain_triplet_section{false};
 inline std::atomic<bool> retain_descent_section{false};
 inline std::atomic<bool> retain_device64_section{false};
 inline std::atomic<bool> retry_ring_section{false};
@@ -29,6 +30,9 @@ inline bool MatchesSection(const char* sections, const char* active) {
 }
 // Called by GPU startup and the section observer, outside the fault handler.
 inline void Enter(const char* section) {
+    retain_triplet_section.store(
+        MatchesSection(std::getenv("GOW3_RETAIN_TRIPLET_LEVEL"), section),
+        std::memory_order_relaxed);
     retain_descent_section.store(
         MatchesSection(std::getenv("GOW3_RETAIN_DESCENT_LEVEL"), section),
         std::memory_order_relaxed);

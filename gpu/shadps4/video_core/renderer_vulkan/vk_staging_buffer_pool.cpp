@@ -503,7 +503,20 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
                         (unsigned long long)frame, int(descent32 != nullptr), int(descent64 != nullptr),
                         rings[u32(MemoryType::DeviceLocal)].blocks.size());
     }
-    std::erase_if(cache, [this, idle_frames, retained, descent32, descent64](const LargeBuffer& entry) {
+    // Rooftops_2 repeats three 22,374,400-byte uploads ~580 ticks after entry.
+    // Extend only their existing rounded device blocks; leave allocation and reuse gates alone.
+    const bool triplet = &cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
+                         KzsfLevelProfile::retain_triplet_section.load(std::memory_order_relaxed);
+    unsigned kept24 = 0;
+    std::erase_if(cache, [this, idle_frames, retained, descent32, descent64, triplet, &kept24](const LargeBuffer& entry) {
+        if (triplet && kept24 < 3 && !entry.reserved && !entry.held && !entry.quick_retire &&
+            !entry.first_use_deadline && entry.buffer->SizeBytes() == 24 * 1_MB &&
+            frame - entry.last_used_frame < 900) {
+            ++kept24;
+            if (frame - entry.last_used_frame == idle_frames && TraceStagingMisses())
+                std::printf("Staging retain24: frame=%llu index=%u\n", (unsigned long long)frame, kept24);
+            return false;
+        }
         if (entry.buffer.get() == descent32 || entry.buffer.get() == descent64) return false;
         if (entry.buffer.get() == retained && frame - entry.last_used_frame < 600)
             return false;

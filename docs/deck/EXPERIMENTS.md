@@ -1069,3 +1069,11 @@ retain-1215-183258 и retain-1215-184046. A1/B1/B2/A2 на b3ced682, катал�
 
 В интервале телеметрии, содержащем 20,96 с, прирост major faults процесса 20460 / 126 / 12411 / 0. Системный pswpin 20066 / 132 / 12259 / 4 страниц. Это не атрибуция отдельному потоку. На 20,95 с B2 копирование 64,4 МиБ заняло суммарно по рабочим потокам 189,274 мс, 178,824 мс системного времени при нулевом новом выделении. Проверить mincore источника и назначения перед копированием. Не складывать параллельные интервалы.
 
+
+## 2026-12-15 — Matched terrain sweeps, visible play only
+
+Use the native eye anchor and physics-driven turns in priority_plan. Never rate a loading screen. Inspect screenshots and limit scoring to reviewed intervals. On 08-03 the upper route crosses the entry without falling into the pit. On 09-02 stop before repeated railing contact. These are local samples, not full level coverage.
+
+08-03, 14–49 s, timer labels off/on/on/off. Runs retain-1215-184046-0803-route, landing-1215-184849-0803-b1/b2 and landing-1215-185427-0803-a2. Median FPS 28.11/30.05/30.04/27.83, p99 ms 46.50/38.26/108.94/58.52, maxima 94.28/52.34/227.23/78.30, >50 ms counts 3/1/26/18. B2 EnsureResident 172.9 ms inside ~227 ms stall, shader d1c4ffa0877dbef0 backed 1024848 KiB. B1 total shader RO 206 MiB. Keep standalone label change experimental.
+
+09-02 residency-1215-185754, same interval, labels vs labels with guarded/direct copy. Median FPS 30.10/30.06, p99 ms 39.21/39.42, max 51.47/141.52, full memory PSI delta 167/563 ms. B at 19.356 s needed 22413312 contiguous bytes, largest free block 18350080 of 170450384 free. Allocating 64 MiB took 107.127 ms. Separate 64 MiB upload near 20.9 s had all 16384 guest source pages resident. Do not infer swapped destination from mincore on Vulkan mappings. No rollout to Base.

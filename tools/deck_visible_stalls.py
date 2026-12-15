@@ -127,10 +127,29 @@ def scheduler_samples(tasks, origin, start, end):
             waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
 
 
+def camera_split(poses, origin, start, end, gap, tasks):
+    '''Time landmarks only, not attribution of work to this presented image.'''
+    from bisect import bisect_left
+    if not poses or gap.get('before_final_submit_ms') is None:
+        return
+    i = bisect_left(poses, start)
+    if i == len(poses) or (i+1 < len(poses) and poses[i+1] < end):
+        return
+    camera = poses[i]
+    submit = start + gap['before_final_submit_ms']/1000
+    if not start <= camera <= submit <= end:
+        return
+    gap['before_guest_camera_ms'] = round((camera-start)*1000, 3)
+    gap['guest_camera_to_submit_ms'] = round((submit-camera)*1000, 3)
+    if stats := scheduler_samples(tasks, origin, start, camera):
+        gap['main_before_camera'] = stats
+
+
 def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=(), workers=None):
     """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
     poses = [(int(seq), int(t), view) for seq, t, view in re.findall(
         r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', errors)]
+    camera_times = sorted(t/1e6-origin for _, t, _ in poses)
     intervals = [(a/1e6-origin, b/1e6-origin, (b-a)/1000)
                  for (i, a, v), (j, b, w) in zip(poses, poses[1:])
                  if i+1 == j and v == w and b-a >= 50000]
@@ -140,6 +159,7 @@ def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=(),
             continue
         end = gap['end_s']
         start = end - gap['gap_ms']/1000
+        camera_split(camera_times, origin, start, end, gap, tasks)
         matches = [ms for a, b, ms in intervals
                    if min(b, end)-max(a, start) >= .7*(end-start)]
         gap['guest_update_gap_ms'] = matches[0] if len(matches) == 1 else None

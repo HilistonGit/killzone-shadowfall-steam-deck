@@ -6,6 +6,17 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_camera_split_requires_one_update_before_submit(self):
+        from deck_visible_stalls import camera_split
+        for times in ([], [1.01, 1.02], [1.04], [.99, 1.07]):
+            gap = dict(before_final_submit_ms=30)
+            camera_split(times, 10, 1, 1.06, gap, [])
+            self.assertNotIn('before_guest_camera_ms', gap)
+        gap = dict(before_final_submit_ms=30)
+        camera_split([.9, 1.026, 1.06], 10, 1, 1.06, gap, [])
+        self.assertEqual(gap['before_guest_camera_ms'], 26)
+        self.assertEqual(gap['guest_camera_to_submit_ms'], 4)
+
     def test_worker_stages_require_alignment_and_keep_nested_intervals(self):
         from deck_visible_stalls import compile_evidence
         prefix = '[compile-stage] kind=pipeline key=e20ca4f979f28b3a stage='

@@ -22,6 +22,27 @@ def transition_runs(prefix, build, seed, catalog, variants='ABBA'):
         runs.append(run)
     return scenario, runs
 
+def peak_faults(samples, end, ms):
+    """Cover the peak with adjacent telemetry samples. Swap counters are system-wide."""
+    from collections import Counter
+    start = end - ms / 1000
+    before = max(i for i, row in enumerate(samples) if row['elapsed_s'] <= start)
+    after = next(i for i, row in enumerate(samples) if row['elapsed_s'] >= end)
+    a, b = samples[before], samples[after]
+    faults = Counter()
+    for x, y in zip(samples[before:after], samples[before+1:after+1]):
+        prev = {t['tid']: t for t in x['threads']}
+        for thread in y['threads']:
+            old = prev.get(thread['tid'])
+            if old and old['name'] == thread['name']:
+                faults[thread['name']] += max(0, thread['major_faults'] - old['major_faults'])
+    return dict(interval=[round(r['elapsed_s'], 2) for r in (a, b)],
+                major=b['process_major_faults'] - a['process_major_faults'],
+                workers=faults.most_common(3),
+                **{k: b['vmstat'][k] - a['vmstat'][k]
+                   for k in ('pswpin', 'pswpout', 'pgscan_direct')})
+
+
 def transition_metrics(folder):
     import csv
     import json
@@ -43,6 +64,8 @@ def transition_metrics(folder):
     if 'SectionProfile: name=Courtyard timer_labels=1' not in errors:
         raise ValueError('No Courtyard timer label activation')
     samples = json.loads((folder / 'telemetry.json').read_text())
+    peak, end_s = max((ms, t) for t, ms in frames if 60 <= t < 80)
+    print(peak_faults(samples, end_s, peak))
     print(folder.name, 'new large allocations', game.count('request 178147328 allocate'),
           'peak staging ms', max(map(float, re.findall(r'nested staging allocation ([0-9.]+) ms', game)), default=None))
     for start, end in [(60, 80), (105, 135)]:

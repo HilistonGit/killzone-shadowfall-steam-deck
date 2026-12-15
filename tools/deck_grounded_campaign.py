@@ -380,3 +380,11 @@ def startup_memory_comparison(name, build, seed, card, *, policy):
         raise ValueError('Unknown startup memory policy')
     return scene, run
 
+
+
+def courtyard_ring_comparison(name, build, seed, *, candidate):
+    """Test retaining eight existing device blocks across Courtyard streaming bursts."""
+    scene, run = startup_memory_comparison(name, build, seed, (4, 1), policy='dynamic')
+    run['env']['GOW3_STAGING_DEVICE_KEEP_MB'] = '128' if candidate else '64'
+    return scene, run
+

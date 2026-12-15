@@ -133,6 +133,16 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_courtyard_device_ring(self):
+        from deck_grounded_campaign import courtyard_ring_comparison
+        a, b = [courtyard_ring_comparison('test', 'build', 'seed', candidate=x)
+                for x in (False, True)]
+        for run, size in ((a[1], '64'), (b[1], '128')):
+            self.assertEqual(run['env'].pop('GOW3_STAGING_DEVICE_KEEP_MB'), size)
+            self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', run['env'])
+            self.assertGreater(run['seconds'], 195)
+        self.assertEqual(a, b)
+
     def test_startup_policies(self):
         from deck_grounded_campaign import startup_memory_comparison
         from deck_play import PLAYER_ENV

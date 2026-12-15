@@ -67,9 +67,9 @@ class Survey(unittest.TestCase):
             self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', a['env'])
 
     def test_forest_only_changes_labels(self):
-        from deck_grounded_campaign import forest_labels
-        sa, a = forest_labels('same', 'build', 'seed')
-        sb, b = forest_labels('same', 'build', 'seed', enabled=True)
+        from deck_grounded_campaign import scoped_labels
+        sa, a = scoped_labels('same', 'build', 'seed')
+        sb, b = scoped_labels('same', 'build', 'seed', enabled=True)
         self.assertEqual(sa, sb)
         self.assertEqual(sa['requested_checkpoint'], 3)
         key = 'KZSF_TIMER_LABEL_LEVEL'
@@ -78,12 +78,20 @@ class Survey(unittest.TestCase):
         self.assertEqual(a, b)
 
     def test_isolated_ring_comparison(self):
-        from deck_grounded_campaign import forest_comparison
-        scene, a = forest_comparison('same', 'build', 'seed', 'labels')
-        other, b = forest_comparison('same', 'build', 'seed', 'retry')
+        from deck_grounded_campaign import label_comparison
+        scene, a = label_comparison('same', 'build', 'seed', 'labels')
+        other, b = label_comparison('same', 'build', 'seed', 'retry')
         self.assertEqual(scene, other)
         self.assertEqual(b['env'].pop('GOW3_RETRY_RING_LEVEL'), 'Section_01')
         self.assertEqual(a, b)
         self.assertEqual(len([s for s in scene['capture'] if s['at_s'] > 100]), 6)
         for before, after in zip(scene['capture'], scene['capture'][1:]):
             self.assertLessEqual(before['at_s'] + before['seconds'], after['at_s'])
+
+    def test_scoped_labels(self):
+        from deck_grounded_campaign import label_comparison, LABEL_CARDS
+        for card, label in LABEL_CARDS.items():
+            scene, run = label_comparison('same', 'build', 'seed', 'labels', card)
+            self.assertEqual((scene['requested_chapter'], scene['requested_checkpoint']), card)
+            self.assertEqual(run['env']['KZSF_TIMER_LABEL_LEVEL'].split(',')[-1], label)
+            self.assertNotIn(label, run['env']['GOW3_GUARDED_COPY_LEVEL'])

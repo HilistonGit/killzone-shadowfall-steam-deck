@@ -59,3 +59,11 @@ class Follow(unittest.TestCase):
             self.assertLess(pulses[-1]['at_s'] + 1, run['seconds'])
             self.assertEqual(run['max_temp'], 80)
             self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
+
+    def test_partial_review_preserves_transition_spikes(self):
+        from deck_grounded_report import unreviewed_peaks
+        phases = [(0, 5, 'loading'), (5, 10, 'cutscene'), (12, 16, 'play')]
+        frames = [(3, 1100), (5.1, 150), (7, 120), (11, 100), (14, 500), (17, 90)]
+        self.assertEqual(list(unreviewed_peaks(frames, phases)), [
+            dict(at_s=5.1, ms=150, crosses_boundary=True),
+            dict(at_s=11, ms=100, crosses_boundary=False)])

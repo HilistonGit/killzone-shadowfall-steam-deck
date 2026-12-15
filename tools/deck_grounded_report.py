@@ -104,6 +104,20 @@ def review_flags(sections, windows):
     return flags
 
 
+def unreviewed_peaks(frames, phases):
+    """Keep ambiguous long frames out of ranking without losing them in partial reviews."""
+    for t, ms in frames:
+        if ms < 100:
+            continue
+        start = t - ms / 1000
+        overlaps = [(a, b, label) for a, b, label in phases if a <= t and b > start]
+        if len(overlaps) == 1:
+            a, b, label = overlaps[0]
+            if a <= start and t < b and label in ('play', 'gameplay', 'cutscene', 'loading', 'menu'):
+                continue
+        yield dict(at_s=round(t, 4), ms=round(ms, 2), crosses_boundary=bool(overlaps))
+
+
 def screen(folder, phases=None):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
@@ -154,7 +168,8 @@ def screen(folder, phases=None):
                 row['enclosed_pressure'] = peak_pressure(
                     result['pressure_intervals'], row['at_s'], row['max_ms'])
     result['rank'] = rank_windows(result, phases)
-    result['needs_phase_review'] = not bool(phases)
+    result['unreviewed_peaks'] = list(unreviewed_peaks(frames, phases))
+    result['needs_phase_review'] = not phases or bool(result['unreviewed_peaks'])
     return result
 
 

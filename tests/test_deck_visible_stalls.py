@@ -78,3 +78,14 @@ class VisibleStalls(unittest.TestCase):
         self.assertNotIn('amdgpu_timeout_s', rows[1])
         match_gpu_timeouts(rows, 44039, line)
         self.assertEqual(len(rows[0]['amdgpu_timeout_s']), 1)
+
+    def test_alignment_excludes_stalls_and_inconsistent_offsets(self):
+        from deck_visible_stalls import clock_alignment
+        frames = [(t, 44) for t in range(1, 6)]
+        log = ''.join(f'LatencyFrame ts_us={t*1000000+v}\n'
+                      for t in range(1, 7) for v in (12000, 56000))
+        self.assertIsNone(clock_alignment(frames[:-1]+[(5, 76)], log, 0))
+        self.assertIsNone(clock_alignment(frames+[(6.02, 44)], log, 0))
+        offset, count = clock_alignment(frames+[(6.02, 76)], log, 0)
+        self.assertEqual(count, 5)
+        self.assertAlmostEqual(offset, .056)

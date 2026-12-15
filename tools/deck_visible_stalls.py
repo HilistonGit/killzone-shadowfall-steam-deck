@@ -132,6 +132,31 @@ def match_gpu_timeouts(rows, origin, kernel):
             hits[0].setdefault('amdgpu_timeout_s', []).append(round(stamp, 6))
 
 
+def clock_alignment(frames, log, origin):
+    """Use only sub-threshold frames as anchors, independent of all reported stalls."""
+    from bisect import bisect_left, bisect_right
+    times = [int(s)/1e6-origin for s in re.findall(r'^LatencyFrame ts_us=(\d+)', log, re.M)]
+    if not times or any(a >= b for a, b in zip(times, times[1:])):
+        return None
+    anchors = {}
+    for t, ms in frames:
+        if not 41 <= ms < 50:
+            continue
+        hits = [i for i in range(max(1, bisect_left(times, t-.15)), bisect_right(times, t+.15))
+                if abs((times[i]-times[i-1])*1000-ms) < .4]
+        if len(hits) == 1:
+            i = hits[0]
+            anchors[i] = None if i in anchors else times[i]-t
+    values = [v for v in anchors.values() if v is not None]
+    if len(values) < 5:
+        return None
+    offset = median(values)
+    if max(abs(v-offset) for v in values) > .002:
+        return None
+    return offset, len(values)
+
+
+
 def review(folder, phases=None):
     def read(name):
         return json.loads((folder / name).read_text())
@@ -147,10 +172,18 @@ def review(folder, phases=None):
         frames = [(float(r['elapsed']) / 1e9, float(r['frametime']))
                   for r in csv.DictReader(stream, fieldnames=header.strip().split(','))]
     log = (folder / 'capture-game.log').read_text(errors='replace')
+    alignment = clock_alignment(frames, log, origin)
+    if alignment:
+        offset, count = alignment
+        frames = [(t + offset, ms) for t, ms in frames]
     native = list(native_rows(log, origin))
     if phases is None:
         phases = read('reviewed-phases.json')
     rows = sorted(correlate(frames, phases, native, shots), key=lambda x:-x['ms'])
+    if alignment:
+        for row in rows:
+            row.update(clock_offset_ms=round(offset*1000, 3), clock_anchors=count,
+                       mango_end_s=round(row['at_s']-offset, 4))
     attach_gaps(rows, list(frame_gaps(log, origin)))
     kernel = folder / 'amdgpu-kernel.log'
     if kernel.is_file():

@@ -473,3 +473,17 @@ def exchange_comparison(name, build, seed, *, candidate):
     if candidate:
         run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Section_Exchange'
     return scene, run
+
+
+def sewers_reuse_comparison(name, build, seed, *, candidate):
+    """Same camera and input as the survey. Avoid screenshots during the upload bursts."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 2, 1, seed)
+    configure(scene, run, (2, 1))
+    scene['expected_observed_section'] = 'Sewers'
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 138 or t >= 162]
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1',
+                      GOW3_TRACE_STAGING_MISSES='1')
+    if candidate:
+        run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Sewers'
+    return with_native_probes(scene, run)

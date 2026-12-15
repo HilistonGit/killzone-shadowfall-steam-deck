@@ -171,6 +171,17 @@ class Follow(unittest.TestCase):
         self.assertEqual(a[1]['max_temp'], 80)
         self.assertEqual(a[1]['seconds'], 85)
 
+    def test_sewers_reuse(self):
+        from deck_grounded_campaign import sewers_reuse_comparison
+        a, b = [sewers_reuse_comparison('test', 'build', 'seed', candidate=x)
+                for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_TRIPLET_LEVEL'), 'Sewers')
+        self.assertEqual(a, b)
+        self.assertFalse(any(138 <= t < 162 for t in a[0]['screenshots_s']))
+        self.assertIn(120, a[0]['screenshots_s'])
+        self.assertEqual(a[0]['capture'][0]['at_s'], 140)
+        self.assertEqual(a[1]['env']['GOW3_PRESENT_FEEDBACK'], '1')
+
     def test_exchange_comparison(self):
         from deck_grounded_campaign import exchange_comparison
         a, b = [exchange_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]

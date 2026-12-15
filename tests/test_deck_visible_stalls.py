@@ -38,6 +38,17 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual(gap["long_submit_overlap_ms"], 70)
         self.assertIsNone(gap["submit_wait_ms"])
 
+    def test_final_submit_split(self):
+        from deck_visible_stalls import frame_gaps
+        log = ("LatencyFrame ts_us=1000000\nLatencyFrame ts_us=1090000\n"
+               "LatencySubmitDone ts_us=1086000 release_us=1090500 wait_at_end=1\n")
+        gap, = frame_gaps(log, 1)
+        self.assertEqual(gap['before_final_submit_ms'], 86)
+        self.assertEqual(gap['final_submit_in_gap_ms'], 4)
+        self.assertEqual(gap['long_submit_overlap_ms'], 0)
+        gap, = frame_gaps(log + "LatencySubmitDone ts_us=1080000 release_us=1086000 wait_at_end=1\n", 1)
+        self.assertIsNone(gap['before_final_submit_ms'])
+
     def test_downstream_samples(self):
         from deck_visible_stalls import guest_evidence
         rows = [dict(frame_gap=dict(end_s=2, gap_ms=100, submit_bounds_s=[1.95, 2]))]

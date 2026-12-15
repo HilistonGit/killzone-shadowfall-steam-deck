@@ -1303,3 +1303,9 @@ coverage-1215-232340-1-1-0301 section_new_hangar. Unskipped dialogue 2–90 s, 6
 0303 section_new_crew 14–96 s median 30.01 FPS p99 37.03 ms six >50. Confined from 45 s at the console, OWL prompt in route-013 at 50 s. At 67.42 s the 90.13 ms frame had 58.9 ms write faults, no staging, 5.61 ms submit overlap. 67.256–67.832 s full PSI +22.379 ms but unchanged pswpin, pswpout and process major faults. Do not equate protection faults with swap. Next generated route calls OWL once and reverses down the walkway. Verify motion and console response before claiming traversal.
 
 0304 section_new_engineering 14–96 s median 30.04 FPS p99 36.45 ms, one >50 at 32.342 s (56.27 ms). Late images repeat near monitors. Limited route only.
+
+### 2026-12-16 — submit boundaries and Tower
+
+New frame_gap fields before_final_submit_ms and final_submit_in_gap_ms split a unique end-adjacent submit, including calls under 5 ms. Missing/ambiguous matches stay null. Pre-submit time may include other waits. Gow3Stats::t_write_faults aggregates handlers across threads in page_manager.cpp. It is not exclusive main-thread time. In coverage-1215-232340-1-1-0303 the 67.420 s gap splits 84.698/5.458 ms versus 23.991/46.482 ms at 45.271. These require different investigations.
+
+Same series 0404 Tower 10–40 s cinematic median 30 p99 43.54 ms max 55.16. Retain the visible 40–44 s handoff for review, including 60.90 and 66.97 ms frames. The latter splits 52.64/14.31 ms without staging allocations. 44–96 s gameplay median 30.01 FPS p95/p99 35.95/37.48 ms max 58.55, two >50. No >100 in these intervals.

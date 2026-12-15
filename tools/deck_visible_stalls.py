@@ -55,7 +55,7 @@ def frame_gaps(log, origin):
     """Separate timestamp evidence from Stall lines. Log order alone cannot prove causality."""
     previous = None
     misses, dedicated = [], []
-    waits = []
+    waits, releases = [], []
     gaps = []
     for line in log.splitlines():
         if line.startswith('LatencyFrame ts_us='):
@@ -70,6 +70,8 @@ def frame_gaps(log, origin):
             match = re.match(r'LatencySubmitDone ts_us=(\d+) release_us=(\d+) wait_at_end=1\b', line)
             if match:
                 begin, end = map(int, match.groups())
+                if end >= begin:
+                    releases.append((begin, end))
                 if end - begin > 5000:
                     waits.append((begin, end))
     for start, end, misses, dedicated in gaps:
@@ -80,7 +82,13 @@ def frame_gaps(log, origin):
         for a, b in sorted((a, b) for a, b in waits if a < end and b > start):
             covered += max(0, min(b, end) - max(a, cursor))
             cursor = max(cursor, b)
+        # Include short calls here. A unique final submit is a timing landmark,
+        # not proof that all preceding wall time belongs to the guest CPU.
+        final = [(a, b) for a, b in releases if start <= a < end and abs(b-end) <= 5000]
+        unique = len(final) == 1
         yield dict(end_s=round(end/1e6-origin, 6), gap_ms=(end-start)/1000,
+                   before_final_submit_ms=(final[0][0]-start)/1000 if unique else None,
+                   final_submit_in_gap_ms=(min(end, final[0][1])-final[0][0])/1000 if unique else None,
                    long_submit_overlap_ms=covered/1000,
                    ring_misses=misses, dedicated_misses=dedicated,
                    submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,

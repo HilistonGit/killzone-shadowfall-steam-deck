@@ -1,0 +1,29 @@
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from deck_ab_controls import CASES, controls
+
+
+class MatchedControls(unittest.TestCase):
+    def test_only_declared_switches_may_differ(self):
+        for card, (section, switches, _) in CASES.items():
+            env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')
+            route = dict(requested_chapter=int(card[:2]), requested_checkpoint=int(card[2:]),
+                         settings=dict(lod_distance='50'), expected_asset_levels=['test'])
+            keys = ('build_sha256 runtime_probe_sha256 runtime_gpu_sha256 snapshot_sha256 cache_seed '
+                    'profile renderdoc_layer hz warmup_s duration_s gpu_clock_policy capture_tool_sha256')
+            m = dict.fromkeys(keys.split(), 'same')
+            m.update(status='captured', interactive=False, frame_generation=False, resolution='720p',
+                     power_state_stable=True, temperature_limit_c=80, route=route, overrides=env,
+                     level_asset_identity=['test'], cache_state='seeded')
+            a = controls(m, card, False)
+            with self.assertRaises(ValueError):
+                controls(m, card, True)
+            env.update(dict.fromkeys(switches, section))
+            self.assertEqual(a, controls(m, card, True))
+            env['GOW3_FPS_LIMIT'] = '30'
+            self.assertNotEqual(a, controls(m, card, True))
+            m['level_asset_identity'] = ['epilogue']
+            with self.assertRaises(ValueError):
+                controls(m, card, True)

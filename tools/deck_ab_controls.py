@@ -1,0 +1,79 @@
+"""Validate matched campaign experiments before interpreting timing results."""
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import sys
+
+from deck_grounded_report import require_observed_section
+from deck_train_phase import review_train_phase
+
+CASES = {
+    '0101': ('Section_Childhood', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'), '111'),
+    '0502': ('Section_Urban', ('KZSF_TIMER_LABEL_LEVEL',), '100'),
+    '0704': ('Section_Maintenance', ('GOW3_BORROW32_LEVEL',), '000'),
+}
+
+
+def controls(m, card, candidate):
+    section, switches, _ = CASES[card]
+    env = m['overrides'].copy()
+    route = m['route']
+    if (m['status'] != 'captured' or m['interactive'] or m['frame_generation']
+            or m['resolution'] != '720p' or route['settings']['lod_distance'] != '50'
+            or m['temperature_limit_c'] != 80 or not m['power_state_stable']
+            or env.get('KZSF_NATIVE_FRAME_PACING') != '1' or env.get('KZSF_INIT_NATIVE_LOCK') != '1'
+            or env.get('GOW3_BENCH_SURVIVAL') != '1' or m['cache_state'] != 'seeded'
+            or sorted(m['level_asset_identity']) != sorted(route['expected_asset_levels'])
+            or (route['requested_chapter'], route['requested_checkpoint']) !=
+               (int(card[:2]), int(card[2:]))):
+        raise ValueError('Invalid conditions')
+    for key in switches:
+        if env.pop(key, None) != (section if candidate else None):
+            raise ValueError(f'Unexpected {key}')
+    return env, {key: m[key] for key in (
+        'build_sha256', 'runtime_probe_sha256', 'runtime_gpu_sha256', 'snapshot_sha256',
+        'cache_seed', 'profile', 'renderdoc_layer', 'hz', 'route', 'warmup_s', 'duration_s',
+        'gpu_clock_policy', 'capture_tool_sha256')}
+
+
+def validate(folder, card, candidate):
+    section, _, expected = CASES[card]
+    m = json.loads((folder/'manifest.json').read_bytes())
+    config = controls(m, card, candidate)
+    if hashlib.sha256((folder/'frames.csv').read_bytes()).hexdigest() != m['frames_sha256']:
+        raise ValueError('MangoHud digest mismatch')
+    temps = [json.loads(s)['max_sensor_c'] for s in (folder/'thermal.jsonl').read_text().splitlines() if s]
+    if not temps or not all(math.isfinite(v) and 0 < v < 80 for v in temps):
+        raise ValueError('Missing or unsafe thermal history')
+    require_observed_section(folder, section)
+    events = json.loads((folder/'section-events.json').read_bytes())
+    flags = {''.join(hit.groups()) for e in events if (hit := re.search(
+        rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
+    if flags != {expected if candidate else '000'}:
+        raise ValueError(f'Unexpected section flags {flags}')
+    if card == '0502' and not (review_train_phase(folder) or {}).get('phase_matched'):
+        raise ValueError('Carriage scene did not match reference')
+    if card == '0704':
+        if not m.get('flight_verified'):
+            raise ValueError('Missing flight evidence')
+        hits = (folder/'capture-game.log').read_text(errors='replace').count('Maintenance borrow:')
+        if bool(hits) != candidate:
+            raise ValueError(f'Borrow events {hits}, candidate={candidate}')
+    return config
+
+
+def compare(card, folders):
+    if len(folders) != 4:
+        raise ValueError('Expected four captures in ABBA order')
+    configs = [validate(folder, card, arm == 'b') for folder, arm in zip(folders, 'abba')]
+    if any(c != configs[0] for c in configs[1:]):
+        raise ValueError('Mismatched controls')
+    if len({json.loads((f/'manifest.json').read_bytes())['frames_sha256'] for f in folders}) != 4:
+        raise ValueError('Repeated capture')
+
+
+if __name__ == '__main__':
+    compare(sys.argv[1], list(map(Path, sys.argv[2:])))
+    print('Matched controls. Inspect route images and timing separately.')

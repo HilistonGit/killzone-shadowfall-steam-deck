@@ -12,6 +12,23 @@ class Survey(unittest.TestCase):
         self.assertFalse(survey_due(60000, 1, True))
         self.assertTrue(survey_due(14401, 1, False))
 
+    def test_one_off_requires_matching_success(self):
+        import tempfile, json
+        from deck_priority_gate import coverage_ready
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = 'priority-1215-224447'
+            state = root / 'priority-last.json'
+            state.write_text(json.dumps(dict(name=name)))
+            self.assertFalse(coverage_ready(root, name))
+            (root / (name+'.status')).write_text('{"exit_code":1}')
+            self.assertFalse(coverage_ready(root, name))
+            state.write_text(json.dumps(dict(name=name+'-1')))
+            (root / (name+'-1.status')).write_text('{"exit_code":0}')
+            self.assertTrue(coverage_ready(root, name))
+            with self.assertRaises(ValueError):
+                coverage_ready(root, 'priority-1215-224448')
+
     def test_batch(self):
         routes, plan = priority_plan('suite', 'build', 'seed', '/bench')
         self.assertTrue(plan['archive_extra_recipes'])

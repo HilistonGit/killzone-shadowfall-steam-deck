@@ -46,13 +46,29 @@ def remaining(bench, previous, name):
     raise ValueError('No incomplete card')
 
 
-def dispatch(root, name, first_due, shortcut):
+def coverage_ready(bench, survey):
+    """Match only the requested survey and its focus retries, never an old success."""
+    import re
+    if not re.fullmatch(r'priority-[0-9]+-[0-9]+', survey):
+        raise ValueError('Expected the original priority survey')
+    state = bench / 'priority-last.json'
+    if not state.exists():
+        return False
+    current = json.loads(state.read_text())['name']
+    if not re.fullmatch(re.escape(survey) + r'(?:-1)*', current):
+        raise ValueError('Priority survey changed')
+    status = bench / (current + '.status')
+    return status.exists() and json.loads(status.read_text())['exit_code'] == 0
+
+
+def dispatch(root, name, first_due, shortcut, after=None):
     import fcntl
     import re
-    if not re.fullmatch(r'priority-[0-9-]+', name) or not shortcut.isdecimal():
+    pattern = r'coverage-[0-9-]+' if after else r'priority-[0-9-]+'
+    if not re.fullmatch(pattern, name) or not shortcut.isdecimal():
         raise ValueError('Invalid priority plan or Steam shortcut')
     bench = root / 'bench'
-    state = bench / 'priority-last.json'
+    state = bench / ((after + '-coverage.json') if after else 'priority-last.json')
     request = bench / 'steam-suite-request.json'
     active = bench / 'steam-suite-active.json'
     plan = bench / (name + '.json')
@@ -62,9 +78,13 @@ def dispatch(root, name, first_due, shortcut):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 75
+        if after and not coverage_ready(bench, after):
+            return 75
         last = json.loads(state.read_text()) if state.exists() else {}
         now = time.time()
         retry = name == last.get('name', '') + '-1'
+        if after and last and not retry:
+            raise ValueError('Coverage already dispatched')
         if now < first_due or (not retry and not survey_due(now, last.get('start'), False)):
             return 75
         if active.exists() or request.exists() or subprocess.run(
@@ -120,4 +140,4 @@ def dispatch(root, name, first_due, shortcut):
 
 
 if __name__ == '__main__':
-    sys.exit(dispatch(Path.cwd(), sys.argv[1], float(sys.argv[2]), sys.argv[3]))
+    sys.exit(dispatch(Path.cwd(), sys.argv[1], float(sys.argv[2]), sys.argv[3], *sys.argv[4:]))

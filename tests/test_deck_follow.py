@@ -7,6 +7,32 @@ from deck_grounded_campaign import priority_plan, PRIORITY
 
 
 class Follow(unittest.TestCase):
+    def test_one_off_coverage(self):
+        from deck_grounded_campaign import REMAINING, coverage_plan, LEVELS
+        routes, suite = coverage_plan("extra", "build", "seed", "/bench")
+        expected = {f"{c:02}-{i:02}" for c,n in enumerate((2,3,6,4,4,4,4,5,5,1),1)
+                    for i in range(1,n+1)}
+        self.assertEqual(len(routes), 19)
+        self.assertEqual(set(REMAINING), expected - set(PRIORITY))
+        for card, run in zip(REMAINING, suite["runs"], strict=True):
+            scene = routes[run["scenario"]]
+            chapter, point = map(int, card.split("-"))
+            self.assertEqual((scene["requested_chapter"], scene["requested_checkpoint"]), (chapter, point))
+            self.assertEqual(scene["expected_asset_levels"], [LEVELS[chapter]])
+            self.assertEqual((run["resolution"], run["max_temp"]), ("720p", 80))
+            self.assertEqual(run["env"]["GOW3_BENCH_SURVIVAL"], "1")
+            self.assertLess(max(scene["screenshots_s"]), run["seconds"])
+            if card == "09-04":
+                self.assertFalse(scene["capture"])
+                self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
+            else:
+                self.assertTrue(scene["flight_capture_start"])
+                self.assertTrue(scene["capture"])
+                for step in scene["capture"]:
+                    self.assertLessEqual(step["at_s"] + step["seconds"], run["seconds"])
+                    self.assertTrue(all(axis.split("=")[0] in ("lx","ly","rx","ry")
+                                        for axis in step["input"].split()))
+
     def test_motion(self):
         def samples(z):
             poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, i*z]) for i in range(20)]

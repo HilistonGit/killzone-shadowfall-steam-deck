@@ -157,11 +157,26 @@ def wall_walk(name, build, seed, *, scoped=False):
 
 def priority_plan(prefix, build, seed, directory, *, guard_trains=False):
     """Emit one serial suite. The caller publishes it only when the runner is idle."""
+    return _campaign_plan(prefix, build, seed, directory, PRIORITY, guard_trains)
+
+
+REMAINING = tuple(f'{chapter:02}-{point:02}'
+                  for chapter, count in enumerate(CARD_COUNTS, 1)
+                  for point in range(1, count + 1)
+                  if f'{chapter:02}-{point:02}' not in PRIORITY)
+
+
+def coverage_plan(prefix, build, seed, directory):
+    """One-off review only. Never change the periodic priority set or its clock."""
+    return _campaign_plan(prefix, build, seed, directory, REMAINING, False)
+
+
+def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
     import re
     if not re.fullmatch(r'[a-zA-Z0-9_-]+', prefix) or not seed:
         raise ValueError('Expected a simple prefix and a retained seed')
     routes, runs = {}, []
-    for card in PRIORITY:
+    for card in cards:
         chapter, point = map(int, card.split('-'))
         name = prefix + '-' + card.replace('-', '')
         if card == '03-05':
@@ -176,6 +191,14 @@ def priority_plan(prefix, build, seed, directory, *, guard_trains=False):
         env['KZSF_COURTYARD_PROFILE'] = 'auto'
         from deck_follow import configure
         configure(scene, run, (chapter, point), vertical=card == '03-02')
+        if card == '03-01':
+            # Repeated menu directions previously selected a different chapter.
+            for step in scene['setup']:
+                if step.get('input') == 'down':
+                    step['seconds'] = .08
+        if card == '09-04':
+            # Video only until reviewed. No skip or steering during playback.
+            scene['capture'] = []
         if card == '04-02' and guard_trains:
             env['GOW3_BENCH_PLAYER_GUARD'] = '1'
         run['scenario'] = directory.rstrip('/') + '/' + name + '.route.json'

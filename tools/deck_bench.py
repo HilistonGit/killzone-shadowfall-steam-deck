@@ -642,7 +642,7 @@ def run(args):
     for item in args.env:
         k, sep, v = item.partition('=')
         catalog_override = k == 'KZSF_SHADER_CATALOG_DIR' and valid_bench_catalog(bench, v)
-        if not sep or not (catalog_override or (k == 'KZSF_TIMER_LABEL_LEVEL' and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}(?:,[A-Za-z][A-Za-z0-9_]{0,63}){0,31}', v) is not None) or (k == 'KZSF_BENCH_SECTION_TRACE' and v in ('0', '1')) or k.startswith('GOW3_') or (k == 'SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD' and v in ('0', '1')) or (k in ('KZSF_OCCLUSION', 'KZSF_SCREENSHOT_NOISE_TILE', 'KZSF_NATIVE_DISPLAY_MENU', 'KZSF_NATIVE_FRAME_PACING', 'KZSF_INIT_NATIVE_LOCK', 'KZSF_GUEST_FRAME_DEADLINE', 'KZSF_TRACE_IDLE_COPIES') and v in ('0', '1')) or (k == 'GAMESCOPE_WSI_MIN_IMAGE_COUNT' and v in ('1', '2', '3', '4'))):
+        if not sep or not (catalog_override or (k == 'KZSF_COURTYARD_PROFILE' and v in ('0', '1', 'auto')) or (k == 'KZSF_TIMER_LABEL_LEVEL' and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}(?:,[A-Za-z][A-Za-z0-9_]{0,63}){0,31}', v) is not None) or (k == 'KZSF_BENCH_SECTION_TRACE' and v in ('0', '1')) or k.startswith('GOW3_') or (k == 'SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD' and v in ('0', '1')) or (k in ('KZSF_OCCLUSION', 'KZSF_SCREENSHOT_NOISE_TILE', 'KZSF_NATIVE_DISPLAY_MENU', 'KZSF_NATIVE_FRAME_PACING', 'KZSF_INIT_NATIVE_LOCK', 'KZSF_GUEST_FRAME_DEADLINE', 'KZSF_TRACE_IDLE_COPIES') and v in ('0', '1')) or (k == 'GAMESCOPE_WSI_MIN_IMAGE_COUNT' and v in ('1', '2', '3', '4'))):
             raise ValueError('Unsupported benchmark environment override')
         if k in ('GOW3_GPU_PROFILE', 'GOW3_PAD_FILE', 'GOW3_GPU_USER_DIR', 'GOW3_FRAME_STATS', 'GOW3_MANGOHUD'):
             raise ValueError('Use dedicated options for instrumentation/cache/input')

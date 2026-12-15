@@ -36,6 +36,8 @@ def summarize(folder):
               f'max {peak:.1f}@{t:.2f} gpu {statistics.median(x[2] for x in rows):.0f} '
               f'swap {swap:.0f}MiB major {major}')
     log = (folder / 'capture-game.log').read_text(errors='replace')
+    for wait, target in re.findall(r'Shaders: waited (\d+) ms for a compile: target (\w+)', log):
+        print('Shader wait ms', wait, 'target', target)
     faults = [float(v) for v in re.findall(r'fault handlers: .*?write faults ([\d.]+) ms', log)]
     if faults:
         print('Stall reports', len(faults), 'median write fault ms', statistics.median(faults))

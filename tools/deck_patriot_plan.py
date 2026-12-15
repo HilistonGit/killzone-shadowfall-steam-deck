@@ -52,10 +52,15 @@ if __name__ == '__main__':
     parser.add_argument('--section', help='B only: exact observed game section')
     parser.add_argument('--original', action='store_true', help='Reproduce the v1 A/B only')
     parser.add_argument('--small-batch', action='store_true', help='64 MiB in selected section only')
+    parser.add_argument('--catalog', help='SHA-256 of catalog.index already staged on Deck')
     args = parser.parse_args()
     if not args.name or Path(args.name).name != args.name:
         parser.error('expected a simple run name')
     scenario, run = plan(args.name, args.build, args.section, args.original, args.small_batch)
+    if args.catalog:
+        if len(args.catalog) != 64 or set(args.catalog) - set('0123456789abcdef'):
+            parser.error('expected lowercase catalog SHA-256')
+        run['env']['KZSF_SHADER_CATALOG_DIR'] = '/home/deck/Games/Killzone/bench/shader-catalogs/' + args.catalog
     run['scenario'] = str(Path(run['scenario']).resolve())
     for filename, obj in [(run['scenario'], scenario), (args.name+'.json', {'runs': [run]})]:
         with open(filename, 'x') as out:

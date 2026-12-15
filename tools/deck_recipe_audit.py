@@ -97,3 +97,49 @@ def candidate_delta(catalog, runs, output):
 if __name__ == '__main__':
     import sys
     print(json.dumps(audit(Path(sys.argv[1]), [Path(p) for p in sys.argv[2:]]), indent=2))
+
+
+def extend_delta(catalog, delta, logs, runs, output):
+    """Rebuild the parent from its inputs and quarantine entire conflicting captures."""
+    parent = json.loads((delta / 'catalog.json').read_text())
+    index_hash = hashlib.sha256((delta / 'catalog.index').read_bytes()).hexdigest()
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from shader_catalog import native_index
+    if (native_index(parent).encode() != (delta / 'catalog.index').read_bytes() or
+            parent['survey_delta']['base_index_sha256'] !=
+            hashlib.sha256((catalog / 'catalog.index').read_text().encode()).hexdigest()):
+        raise ValueError('Parent index mismatch')
+    ancestors = []
+    for name in parent['survey_delta']['runs']:
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', name):
+            raise ValueError('Invalid parent run')
+        ancestors.append(logs / name)
+    prior = audit(catalog, ancestors)
+    if prior['new_keys'] != parent['survey_delta']['keys_added']:
+        raise ValueError('Parent key count changed')
+    expected = {f['name'] for f in parent['files']} - {
+        f['name'] for f in json.loads((catalog / 'catalog.json').read_text())['files']}
+    if expected != set(prior['sha256']) or any(
+            hashlib.sha256((delta / n).read_bytes()).hexdigest() != h
+            for n, h in prior['sha256'].items()):
+        raise ValueError('Parent archive mismatch')
+    reports = {}
+    versions = {n: {h} for n, h in prior['sha256'].items()}
+    for d in sorted(runs):
+        m = json.loads((d / 'manifest.json').read_text())
+        if Path(m['overrides'].get('KZSF_SHADER_CATALOG_DIR', '')).name != index_hash:
+            raise ValueError('Wrong parent catalog')
+        reports[d] = audit(catalog, [d])
+        for n, h in reports[d]['sha256'].items():
+            versions.setdefault(n, set()).add(h)
+    conflicts = {n for n, hashes in versions.items() if len(hashes) > 1}
+    rejected = {d.name: sorted(conflicts.intersection(r['sha256']))
+                for d, r in reports.items() if conflicts.intersection(r['sha256'])}
+    accepted = [d for d in reports if d.name not in rejected]
+    if audit(catalog, ancestors + accepted)['new_keys'] <= prior['new_keys']:
+        raise ValueError('No additional compatible keys')
+    digest = candidate_delta(catalog, ancestors + accepted, output)
+    return dict(parent=index_hash, candidate=digest, rejected=rejected,
+                accepted=[d.name for d in accepted])
+

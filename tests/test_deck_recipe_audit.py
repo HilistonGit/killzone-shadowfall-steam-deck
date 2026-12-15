@@ -53,3 +53,18 @@ class RecipeAudit(unittest.TestCase):
         self.assertEqual((self.root / 'catalog.index').read_bytes(), idx)
         self.assertEqual(digest, hashlib.sha256((candidate / 'catalog.index').read_bytes()).hexdigest())
         self.assertEqual(json.loads((candidate / 'catalog.json').read_text())['pipeline_count'], 1)
+
+        from deck_recipe_audit import extend_delta
+        ok = self.fixture('good', 'g_0xabcd.key')
+        conflict = self.fixture('bad', data=struct.pack('<II', 5, 1))
+        output = self.root / 'extended'
+        for folder in (ok, conflict):
+            (folder/'manifest.json').write_text(json.dumps(dict(
+                status='captured', overrides={'KZSF_SHADER_CATALOG_DIR': '/bench/'+digest})))
+        result = extend_delta(self.root, candidate, self.root, [ok, conflict], output)
+        self.assertEqual(result['accepted'], ['good'])
+        self.assertEqual(result['rejected'], {'bad': ['g_0x1234.key']})
+        self.assertEqual(json.loads((output/'catalog.json').read_text())['pipeline_count'], 2)
+        (candidate/'g_0x1234.key').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Parent archive mismatch'):
+            extend_delta(self.root, candidate, self.root, [ok], self.root/'invalid')

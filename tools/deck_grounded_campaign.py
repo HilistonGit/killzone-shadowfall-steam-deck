@@ -388,3 +388,12 @@ def courtyard_ring_comparison(name, build, seed, *, candidate):
     run['env']['GOW3_STAGING_DEVICE_KEEP_MB'] = '128' if candidate else '64'
     return scene, run
 
+
+
+def elevator_reuse_comparison(name, build, seed, *, candidate):
+    """Reuse the descent policy across the elevator's 602-tick upload interval."""
+    scene, run = elevator_comparison(name, build, seed, candidate=False)
+    if candidate:
+        run['env']['GOW3_RETAIN_DESCENT_LEVEL'] = scene['expected_observed_section']
+    return scene, run
+

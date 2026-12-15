@@ -133,6 +133,14 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_elevator_reuse(self):
+        from deck_grounded_campaign import elevator_reuse_comparison
+        a, b = [elevator_reuse_comparison('test', 'build', 'seed', candidate=x)
+                for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_DESCENT_LEVEL'), 'section_new_elevator')
+        self.assertNotIn('GOW3_TRIM_HOST_LEVEL', b[1]['env'])
+        self.assertEqual(a, b)
+
     def test_courtyard_device_ring(self):
         from deck_grounded_campaign import courtyard_ring_comparison
         a, b = [courtyard_ring_comparison('test', 'build', 'seed', candidate=x)

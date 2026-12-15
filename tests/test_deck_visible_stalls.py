@@ -39,3 +39,15 @@ class VisibleStalls(unittest.TestCase):
         rows = [dict(ms=215.1, at_s=.2)]
         self.assertEqual(attach_gaps(rows, gaps)[0]['frame_gap'], gaps[0])
         self.assertIsNone(attach_gaps(rows, gaps + gaps)[0]['frame_gap'])
+
+    def test_guest_gap_needs_consecutive_pose_and_same_view(self):
+        from deck_visible_stalls import guest_evidence
+        rows = [dict(frame_gap=dict(end_s=2.8, gap_ms=800))]
+        log = 'LatencyGuestCamera seq=7 ts_us=3020000 view=ab\nLatencyGuestCamera seq=8 ts_us=3801000 view=ab'
+        tasks = [dict(monotonic_s=t, state='S', wchan='futex', cpu_ns=100, ready_ns=200)
+                 for t in (2.9, 3.2, 3.6, 3.9)]
+        gap = guest_evidence(rows, log, 1, tasks)[0]['frame_gap']
+        self.assertEqual(gap['guest_update_gap_ms'], 781)
+        self.assertEqual(gap['main_thread']['waits'], {'futex': 2})
+        for altered in (log.replace('seq=8', 'seq=9'), log[:-1] + 'c'):
+            self.assertIsNone(guest_evidence(rows, altered, 1, tasks)[0]['frame_gap']['guest_update_gap_ms'])

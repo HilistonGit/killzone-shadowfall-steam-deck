@@ -82,6 +82,35 @@ def attach_gaps(rows, gaps):
     return rows
 
 
+def guest_evidence(rows, errors, origin, tasks):
+    """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
+    from collections import Counter
+    poses = [(int(seq), int(t), view) for seq, t, view in re.findall(
+        r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', errors)]
+    intervals = [(a/1e6-origin, b/1e6-origin, (b-a)/1000)
+                 for (i, a, v), (j, b, w) in zip(poses, poses[1:])
+                 if i+1 == j and v == w and b-a >= 50000]
+    for row in rows:
+        gap = row.get('frame_gap')
+        if not gap:
+            continue
+        end = gap['end_s']
+        start = end - gap['gap_ms']/1000
+        matches = [ms for a, b, ms in intervals
+                   if min(b, end)-max(a, start) >= .7*(end-start)]
+        gap['guest_update_gap_ms'] = matches[0] if len(matches) == 1 else None
+        samples = [s for s in tasks if start <= float(s['monotonic_s'])-origin < end]
+        if len(samples) >= 2:
+            first, last = samples[0], samples[-1]
+            gap['main_thread'] = dict(samples=len(samples),
+                covered_ms=round((float(last['monotonic_s'])-float(first['monotonic_s']))*1000, 3),
+                cpu_ms=(int(last['cpu_ns'])-int(first['cpu_ns']))/1e6,
+                ready_ms=(int(last['ready_ns'])-int(first['ready_ns']))/1e6,
+                states=dict(Counter(s['state'] for s in samples)),
+                waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
+    return rows
+
+
 def review(folder, phases=None):
     def read(name):
         return json.loads((folder / name).read_text())
@@ -101,7 +130,15 @@ def review(folder, phases=None):
     if phases is None:
         phases = read('reviewed-phases.json')
     rows = sorted(correlate(frames, phases, native, shots), key=lambda x:-x['ms'])
-    return attach_gaps(rows, list(frame_gaps(log, origin)))
+    attach_gaps(rows, list(frame_gaps(log, origin)))
+    errors = folder / 'capture-errors.log'
+    wait_file = folder / 'main-wait.csv'
+    tasks = []
+    if wait_file.is_file():
+        with wait_file.open() as stream:
+            tasks = list(csv.DictReader(stream))
+    return guest_evidence(rows, errors.read_text(errors='replace') if errors.is_file() else '',
+                          origin, tasks)
 
 
 if __name__ == '__main__':

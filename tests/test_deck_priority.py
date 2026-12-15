@@ -26,6 +26,16 @@ class Survey(unittest.TestCase):
             state.write_text(json.dumps(dict(name=name+'-1')))
             (root / (name+'-1.status')).write_text('{"exit_code":0}')
             self.assertTrue(coverage_ready(root, name))
+            from deck_priority_gate import platform_ready
+            coverage = 'coverage-1215-232340'
+            self.assertFalse(platform_ready(root, name, coverage))
+            (root/(name+'-coverage.json')).write_text(json.dumps(dict(name=coverage+'-1')))
+            (root/(coverage+'-1.status')).write_text('{"exit_code":1}')
+            self.assertFalse(platform_ready(root, name, coverage))
+            (root/(coverage+'-1.status')).write_text('{"exit_code":0}')
+            self.assertTrue(platform_ready(root, name, coverage))
+            with self.assertRaises(ValueError):
+                platform_ready(root, name, coverage+'1')
             with self.assertRaises(ValueError):
                 coverage_ready(root, 'priority-1215-224448')
 

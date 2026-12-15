@@ -61,14 +61,36 @@ def coverage_ready(bench, survey):
     return status.exists() and json.loads(status.read_text())['exit_code'] == 0
 
 
-def dispatch(root, name, first_due, shortcut, after=None):
+def platform_ready(bench, survey, coverage):
+    import re
+    if not re.fullmatch(r'coverage-[0-9]+-[0-9]+', coverage):
+        raise ValueError('Expected the original coverage series')
+    if not coverage_ready(bench, survey):
+        return False
+    state = bench / (survey + '-coverage.json')
+    if not state.exists():
+        return False
+    current = json.loads(state.read_text())['name']
+    if not re.fullmatch(re.escape(coverage) + r'(?:-1)*', current):
+        raise ValueError('Coverage series changed')
+    status = bench / (current + '.status')
+    return status.exists() and json.loads(status.read_text())['exit_code'] == 0
+
+
+def dispatch(root, name, first_due, shortcut, after=None, coverage=None):
     import fcntl
     import re
     pattern = r'coverage-[0-9-]+' if after else r'priority-[0-9-]+'
+    if coverage:
+        if not after:
+            raise ValueError('Missing survey')
+        pattern = r'platform-[0-9-]+'
     if not re.fullmatch(pattern, name) or not shortcut.isdecimal():
         raise ValueError('Invalid priority plan or Steam shortcut')
     bench = root / 'bench'
     state = bench / ((after + '-coverage.json') if after else 'priority-last.json')
+    if coverage:
+        state = bench / (coverage + '-platform.json')
     request = bench / 'steam-suite-request.json'
     active = bench / 'steam-suite-active.json'
     plan = bench / (name + '.json')
@@ -77,6 +99,8 @@ def dispatch(root, name, first_due, shortcut, after=None):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            return 75
+        if coverage and not platform_ready(bench, after, coverage):
             return 75
         if after and not coverage_ready(bench, after):
             return 75

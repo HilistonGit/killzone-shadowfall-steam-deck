@@ -1,5 +1,5 @@
 """Measure scripted stick read -> camera response frame -> observed presentation.
-Camera samples are taken by the renderer at OnDisplayPass, NOT at guest camera update.
+Camera response uses OnDisplayPass. Separate guest fields measure horizontal turn at the game transform.
 Only matched display addresses/ticks are used. A camera threshold adds response delay;
 completion is a polling interval, not a photon timestamp. Missing matches fail closed.
 """
@@ -33,10 +33,12 @@ pulses=[];last=None
 for v in sorted(inputs,key=lambda x:x['t']):
  if v['rx'] in (0,255) and last not in (0,255):pulses.append(v)
  last=v['rx']
+from deck_guest_response import guest_samples, response
+guest=guest_samples(s)
 results=[]
 for v in pulses:
  t=v['t'];before=[x for x in poses if t-500000<=x['t']<t]
- r={'input_us':t,'rx':v['rx']};results.append(r)
+ r={'input_us':t,'rx':v['rx'],'guest':response(guest,t,v['rx'])};results.append(r)
  if len(before)<5:r['rejected']='Insufficient pre-input camera samples';continue
  base=before[-1];noise=max(abs(delta(x,base)) for x in before);threshold=max(.1,3*noise);r.update(threshold_deg=threshold,baseline_noise_deg=noise)
  if threshold>1:r['rejected']='Camera not settled before input';continue

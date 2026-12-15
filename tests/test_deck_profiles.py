@@ -19,7 +19,7 @@ class DeckProfiles(unittest.TestCase):
             (dmi / 'product_name').write_bytes(b'Galileo\n')
             env = {}
             self.assertTrue(configure(env, dmi))
-            self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base',
+            self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base,Section_01',
                                    'GOW3_GUARDED_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall',
                                    'GOW3_DIRECT_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall'})
             explicit = {'KZSF_COURTYARD_PROFILE': 'auto', 'GOW3_PAD_FILE': 'test'}

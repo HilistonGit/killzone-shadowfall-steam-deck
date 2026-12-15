@@ -1291,3 +1291,9 @@ Childhood legacy activation is build-specific in tools/deck_play.py for eab5c12e
 ### 2026-12-16 — Cassandra opening
 
 coverage-1215-232340-1-0301 confirmed the_cassandra. Conversation screenshots and late flight marker invalidate the assumed gameplay route. Repeat as 100 s of unskipped passive cinematic, no trajectory credit. Keep short chapter selection presses.
+
+### 2026-12-16 — camera alignment and Cassandra
+
+tools/deck_childhood.py on coverage-1215-232340-1-0101 aligned 120 anchors and identified flags 000. Camera +2 to +20 s, 432 frames median 24.41 FPS p95/p99 46.29/50.06 ms, five >50 ms. Compare with identical relative windows, excluding the initial transition. Verify manifests and scene images separately.
+
+coverage-1215-232340-1-1-0301 section_new_hangar. Unskipped dialogue 2–90 s, 60.04 FPS p95/p99 16.80/16.85 ms max 41.04. A separate 436.59 ms gap ended at 97.816 s between last dialogue sample and black frame at 98 s. Target changed 60 to 30 between 95.773 and 100.788 s. No evidence that this gap was visible gameplay. Exclude from gameplay ranking pending stronger evidence.

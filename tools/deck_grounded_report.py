@@ -118,10 +118,33 @@ def unreviewed_peaks(frames, phases):
         yield dict(at_s=round(t, 4), ms=round(ms, 2), crosses_boundary=bool(overlaps))
 
 
+def require_observed_section(folder, expected):
+    """Check both engine and profile tags without shifting the capture time origin."""
+    source = folder / 'section-events.json'
+    if not source.is_file():
+        raise ValueError('Missing section history')
+    events = json.loads(source.read_text())
+    for tag in ('BenchSection:', 'SectionProfile:'):
+        history = []
+        for record in events:
+            if record.get('source') != 'errors.log' or not record['event'].startswith(tag):
+                continue
+            name = re.search(r'\bname=(\S*)', record['event'])
+            if not name:
+                raise ValueError('Malformed section event')
+            if name[1] or history:
+                history.append(name[1])
+        if set(history) != {expected}:
+            raise ValueError(f'{tag} expected {expected}, got {history}')
+
+
 def screen(folder, phases=None):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
         raise ValueError('Missing completed capture')
+    expected = manifest.get('route', {}).get('expected_observed_section')
+    if expected:
+        require_observed_section(folder, expected)
     with (folder / 'frames.csv').open() as stream:
         header = next(line for line in stream if line.startswith('fps,frametime,'))
         frames = [(float(r['elapsed']) / 1e9, float(r['frametime']))

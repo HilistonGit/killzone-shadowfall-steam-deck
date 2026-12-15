@@ -235,7 +235,7 @@ def landing_comparison(name, build, seed, *, candidate):
     from deck_follow import configure
     scene, run = packaged(name, build, 8, 3, seed)
     configure(scene, run, (8, 3))
-    scene['expected_start_section'] = 'Section_Landing'
+    scene['expected_observed_section'] = 'Section_Landing'
     env = run['env']
     env['KZSF_COURTYARD_PROFILE'] = 'auto'
     if candidate:
@@ -251,11 +251,11 @@ def elevator_comparison(name, build, seed, *, candidate):
     from deck_follow import configure
     scene, run = packaged(name, build, 3, 2, seed)
     configure(scene, run, (3, 2), vertical=True)
-    scene['expected_start_section'] = 'section_new_elevator'
+    scene['expected_observed_section'] = 'section_new_elevator'
     env = run['env']
     env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1')
     if candidate:
-        env['GOW3_TRIM_HOST_LEVEL'] = scene['expected_start_section']
+        env['GOW3_TRIM_HOST_LEVEL'] = scene['expected_observed_section']
     return with_native_probes(scene, run)
 
 
@@ -288,7 +288,7 @@ def drain_comparison(name, build, seed, card, *, candidate):
     if card == (4, 1):
         # Keep screenshot work away from 2–5 s and 120 s spikes.
         scene['screenshots_s'] = [1, 8, 55, 90, 108, 132, 145, 155, 161, 171, 177, 186, 195]
-    scene['expected_start_section'] = sections[card]
+    scene['expected_observed_section'] = sections[card]
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_PIPE_PARK='1' if candidate else '0')
     return with_native_probes(scene, run)
 
@@ -301,7 +301,7 @@ def rooftop_wait_probe(name, build, seed):
     marker = next(e for e in scene['capture'] if e['input'] == 'l1')
     marker.update(at_s=59, input='rx=58', seconds=.65)
     scene['main_wait_sample'] = dict(thread='main', start_s=54, seconds=15)
-    scene['expected_start_section'] = 'Section_Rooftops_1'
+    scene['expected_observed_section'] = 'Section_Rooftops_1'
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
     return scene, run
 
@@ -311,7 +311,7 @@ def industrial_comparison(name, build, seed, *, candidate):
     from deck_follow import configure
     scene, run = packaged(name, build, 7, 3, seed)
     configure(scene, run, (7, 3))
-    scene['expected_start_section'] = 'Section_Industrial'
+    scene['expected_observed_section'] = 'Section_Industrial'
     scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 64]
     scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t <= 64 and not 42 <= t <= 48]
     run['seconds'] = 67

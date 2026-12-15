@@ -135,3 +135,20 @@ class Follow(unittest.TestCase):
             industrial_window(poses[::3])
         with self.assertRaises(ValueError):
             industrial_window(poses + poses)
+
+    def test_late_section_requires_both_tags(self):
+        import json
+        import tempfile
+        from deck_grounded_report import require_observed_section
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            d = Path(tmp)
+            f = d / 'section-events.json'
+            events = [dict(source='errors.log', event=t + ' name=' + n)
+                      for n in ('', 'Tower') for t in ('BenchSection:', 'SectionProfile:')]
+            f.write_text(json.dumps(events))
+            require_observed_section(d, 'Tower')
+            for invalid in [events[:-1], events + [events[0]], events + [
+                    dict(source='errors.log', event='BenchSection: name=Trains')]]:
+                f.write_text(json.dumps(invalid))
+                with self.assertRaises(ValueError):
+                    require_observed_section(d, 'Tower')

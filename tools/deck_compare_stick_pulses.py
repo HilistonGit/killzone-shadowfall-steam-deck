@@ -15,7 +15,10 @@ def compare(control, candidate):
     for field in ("requested_chapter", "requested_checkpoint", "capture"):
         if routes[0][field] != routes[1][field]:
             raise ValueError(f"Different route field {field}")
-    for manifest in manifests:
+    for folder, manifest in zip((control, candidate), manifests):
+        if observed := manifest['route'].get('expected_observed_section'):
+            from deck_grounded_report import require_observed_section
+            require_observed_section(folder, observed)
         expected = manifest["route"].get("expected_start_section")
         if manifest["status"] != "captured" or (expected and manifest.get("start_section", {}).get("observed") != expected):
             raise ValueError("Incomplete run or incorrect section")

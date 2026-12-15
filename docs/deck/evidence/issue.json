@@ -3,6 +3,7 @@
   "reported_by_user": true,
   "description": "Intermittent full-scene noise/corruption lasting about half a second; user reports repeated occurrence during gameplay.",
   "automated_evidence": "deck-bench/deck-plan-staging64-campaign-regression-20261119-001919/20261119-001919-chapter-07-staging64-B/before.png",
+  "dec16_recurrence": {"image": "deck-bench/priority-1215-224447-1-1-1-0701/route-022.png", "section": "Section_SpaceWeld", "request_s": 220.079, "noise_score": 23.45, "correlation_128px": 0.963, "adjacent_scores": [0.66, 0.01], "exact_frame": null},
   "observations": [
     "Scene and weapon affected; HUD appears relatively intact.",
     "Later route000 and route005 screenshots clear."

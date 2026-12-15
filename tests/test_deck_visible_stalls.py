@@ -25,3 +25,17 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual(list(correlate(f, phases, [n], []))[0]['native'], n)
         self.assertEqual(list(correlate(f, [], [n], [])), [])
 
+
+    def test_submit_logged_after_frame_and_ambiguous_gap(self):
+        from deck_visible_stalls import attach_gaps, frame_gaps
+        log = ('LatencyFrame ts_us=1000000\nStaging ring miss: frame=3 type=0 request=11187200\n'
+               'LatencyFrame ts_us=1215000\n'
+               'LatencySubmitDone ts_us=1007000 release_us=1217000 wait_at_end=1\n'
+               'LatencyFrame ts_us=1315000\n')
+        gaps = list(frame_gaps(log, 1))
+        self.assertEqual(gaps[0]['submit_wait_ms'], 210)
+        self.assertEqual(gaps[0]['ring_misses'][0]['request'], 11187200)
+        self.assertEqual(gaps[1]['ring_misses'], [])
+        rows = [dict(ms=215.1, at_s=.2)]
+        self.assertEqual(attach_gaps(rows, gaps)[0]['frame_gap'], gaps[0])
+        self.assertIsNone(attach_gaps(rows, gaps + gaps)[0]['frame_gap'])

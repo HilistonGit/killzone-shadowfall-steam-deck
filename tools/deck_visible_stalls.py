@@ -48,6 +48,40 @@ def correlate(frames, phases, native, shots):
                    matches=len(hits), native=hits[0] if len(hits) == 1 else None)
 
 
+def frame_gaps(log, origin):
+    """Separate timestamp evidence from Stall lines. Log order alone cannot prove causality."""
+    previous = None
+    misses = []
+    waits = []
+    gaps = []
+    for line in log.splitlines():
+        if line.startswith('LatencyFrame ts_us='):
+            stamp = int(line.split('=', 1)[1].split()[0])
+            if previous is not None and stamp - previous > 45000:
+                gaps.append((previous, stamp, misses))
+            previous, misses = stamp, []
+        elif line.startswith('Staging ring miss:'):
+            misses.append({k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', line)})
+        elif line.startswith('LatencySubmitDone ts_us='):
+            match = re.match(r'LatencySubmitDone ts_us=(\d+) release_us=(\d+) wait_at_end=1\b', line)
+            if match:
+                begin, end = map(int, match.groups())
+                if end - begin > 5000:
+                    waits.append((begin, end))
+    for start, end, misses in gaps:
+        near = [(b-a)/1000 for a, b in waits if start <= a < end and abs(b-end) <= 5000]
+        yield dict(end_s=round(end/1e6-origin, 6), gap_ms=(end-start)/1000,
+                   ring_misses=misses, submit_wait_ms=near[0] if len(near) == 1 else None)
+
+
+def attach_gaps(rows, gaps):
+    for row in rows:
+        hits = [g for g in gaps if abs(g['end_s']-row['at_s']) <= .025
+                and abs(g['gap_ms']-row['ms']) <= 2]
+        row['frame_gap'] = hits[0] if len(hits) == 1 else None
+    return rows
+
+
 def review(folder, phases=None):
     def read(name):
         return json.loads((folder / name).read_text())
@@ -62,10 +96,12 @@ def review(folder, phases=None):
         header = next(line for line in stream if line.startswith('fps,frametime,'))
         frames = [(float(r['elapsed']) / 1e9, float(r['frametime']))
                   for r in csv.DictReader(stream, fieldnames=header.strip().split(','))]
-    native = list(native_rows((folder / 'capture-game.log').read_text(errors='replace'), origin))
+    log = (folder / 'capture-game.log').read_text(errors='replace')
+    native = list(native_rows(log, origin))
     if phases is None:
         phases = read('reviewed-phases.json')
-    return sorted(correlate(frames, phases, native, shots), key=lambda x:-x['ms'])
+    rows = sorted(correlate(frames, phases, native, shots), key=lambda x:-x['ms'])
+    return attach_gaps(rows, list(frame_gaps(log, origin)))
 
 
 if __name__ == '__main__':

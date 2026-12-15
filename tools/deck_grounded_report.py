@@ -31,6 +31,18 @@ def pressure_intervals(samples, frames):
                        direct_scan_pages=delta(a, b, 'vmstat', 'pgscan_direct'),
                        process_major_faults=delta(a, b, 'process_major_faults'))
 
+def peak_pressure(intervals, end_s, frame_ms):
+    """Use only fully enclosed samples. No sample is distinct from a measured zero."""
+    inside = [i for i in intervals if end_s - frame_ms / 1000 <= i['start']
+              and i['end'] <= end_s]
+    result = dict(samples=len(inside),
+                  covered_ms=round(sum(i['end'] - i['start'] for i in inside) * 1000, 2))
+    for key in ('swap_out_pages', 'direct_scan_pages', 'system_full_psi_ms', 'process_major_faults'):
+        values = [i[key] for i in inside]
+        result[key] = sum(values) if values and None not in values else None
+    return result
+
+
 def rank_windows(report, phases=()):
     """Screen candidates without declaring a scene valid from frame timing alone.
 
@@ -88,6 +100,10 @@ def screen(folder):
     telemetry = folder / 'telemetry.json'
     if telemetry.is_file():
         result['pressure_intervals'] = list(pressure_intervals(json.loads(telemetry.read_text()), frames))
+        for row in result['windows']:
+            if row['max_ms'] > 500:
+                row['enclosed_pressure'] = peak_pressure(
+                    result['pressure_intervals'], row['at_s'], row['max_ms'])
     return result
 
 

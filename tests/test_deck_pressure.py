@@ -25,3 +25,12 @@ class Pressure(unittest.TestCase):
         self.assertEqual([x['priority'] for x in r], [0, 1, 3])
         self.assertEqual(r[0]['phase'], 'unreviewed')
         self.assertEqual(r[1]['phase'], 'play')
+
+    def test_enclosed_samples(self):
+        from deck_grounded_report import peak_pressure
+        samples = [dict(elapsed_s=i, vmstat=dict(pswpout=n)) for i, n in enumerate((2, 100, 100, 150))]
+        intervals = list(pressure_intervals(samples, [(2.5, 2000)]))
+        result = peak_pressure(intervals, 2.5, 2000)
+        self.assertEqual(result['samples'], 1)
+        self.assertEqual(result['swap_out_pages'], 0)
+        self.assertIsNone(peak_pressure(intervals, 2.5, 750)['swap_out_pages'])

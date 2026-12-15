@@ -30,6 +30,7 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
                      expected_asset_levels=[LEVELS[chapter]], capture=events,
                      screenshots_s=[2] + list(range(10, seconds, 10)) + [seconds - 2])
         run.update(level=f'chapter-{chapter:02}', seconds=seconds)
+    scene['confirm_menu_input'] = True
     run['env']['KZSF_SHADER_CATALOG_DIR'] = catalog
     run['env']['GOW3_SHADER_RESIDENCY_STATS'] = '1'
     if seed:

@@ -359,6 +359,23 @@ def pad(path, tokens, hold=.2):
         temp.replace(path)
 
 
+def setup_pad_ack(log, offset):
+    """Wait for a complete press/release pair from the native pad reader."""
+    with log.open('rb') as stream:
+        stream.seek(offset)
+        chunk = stream.read()
+    lines = chunk.split(b'\n')[:-1]
+    pressed = False
+    for line in lines:
+        match = re.match(rb'Runtime: pad file: buttons 0x([0-9a-fA-F]+) sticks ', line)
+        if match:
+            if int(match[1], 16):
+                pressed = True
+            elif pressed:
+                return True
+    return False
+
+
 class RouteReplay:
     """Keep input deadlines independent of blocking hwmon reads and screenshots."""
     def __init__(self, path, events, started, duration, process):
@@ -743,7 +760,13 @@ def run(args):
                 write(dest / 'renderdoc-setup.json', dict(step=index, monotonic_s=time.monotonic()))
             if index == burst_step:
                 (dest / "native-shot.trigger").touch()
+            verify_input = scenario.get('confirm_menu_input') and step.get('input') and index < len(scenario['setup']) - 2
+            if verify_input:
+                pad_offset = log.stat().st_size
             pad(replay, step.get('input', ''), hold=step.get('seconds', .2))
+            if verify_input:
+                wait_for(lambda: setup_pad_ack(log, pad_offset), process, 10,
+                         f'menu press and release for step {index}')
             if step.get('screenshot'):
                 snapshot(env, dest / f'setup-{index:03d}.png')
         if scenario.get('expected_asset_levels'):

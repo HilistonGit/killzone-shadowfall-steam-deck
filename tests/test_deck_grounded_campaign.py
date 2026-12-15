@@ -38,3 +38,17 @@ class Grounded(unittest.TestCase):
         with self.assertRaises(ValueError):
             grounded('test', 'build', 4, 5, 'catalog')
 
+
+    def test_press_and_release_ack(self):
+        from deck_bench import setup_pad_ack
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / 'work') as d:
+            log = Path(d) / 'game.log'
+            press = b'Runtime: pad file: buttons 0x40 sticks 128 128 128 128\n'
+            release = press.replace(b'0x40', b'0x0')
+            old = press + release
+            for chunk in (b'', release, press, press + release[:-1]):
+                log.write_bytes(old + chunk)
+                self.assertFalse(setup_pad_ack(log, len(old)))
+            log.write_bytes(old + press + b'other event\n' + release)
+            self.assertTrue(setup_pad_ack(log, len(old)))

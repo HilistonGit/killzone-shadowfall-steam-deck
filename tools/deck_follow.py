@@ -11,6 +11,11 @@ def configure(scene, run, card, *, vertical=False):
     if card in INTRO:
         return
     start = START.get(card, 14)
+    if card in ((9, 2), (8, 3)):
+        # Stop before repeated contact with the rail on Base. On Landing keep
+        # the camera above the pit by sweeping across the entry instead.
+        run['seconds'] = 53
+        scene['screenshots_s'] = [10, 18, 29, 39, 49]
     if card == (6, 4):
         # The upper landing ends at 60 s. Additional cycles just press into a railing.
         run['seconds'] = 63
@@ -52,6 +57,16 @@ def configure(scene, run, card, *, vertical=False):
     if card == (6, 4):
         events.extend([dict(at_s=54, input='ly=24', seconds=2.4),
                        dict(at_s=57, input='ly=220', seconds=1.1)])
+    if card == (8, 3):
+        route = [(15, 'lx=196', 1.25), (17, 'rx=188', .6),
+                 (20, 'lx=48', 2.3), (23, 'rx=55', .7),
+                 (26, 'lx=210', 1.55), (29, 'ly=235', 1.85),
+                 (32, 'rx=195', .7), (35, 'lx=210', 1.7),
+                 (39, 'lx=45', 2.4), (43, 'rx=59', .6), (46, 'ly=66', 1.25)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (9, 2):
+        events.extend([dict(at_s=44, input='ly=24', seconds=2.4),
+                       dict(at_s=47, input='ly=220', seconds=1.1)])
     scene['capture'] = events
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
 

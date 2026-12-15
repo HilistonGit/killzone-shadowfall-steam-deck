@@ -337,7 +337,7 @@ def rooftop_triplet(name, build, seed, variant):
     scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t <= 70]
     run['seconds'] = 73
     env = run['env']
-    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',
+    env.update(KZSF_COURTYARD_PROFILE='0', GOW3_TRACE_STAGING_MISSES='1',
                GOW3_BENCH_FLIGHT='14,56,0,0,0,0,0')
     if variant != 'base':
         env['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Section_Rooftops_2'

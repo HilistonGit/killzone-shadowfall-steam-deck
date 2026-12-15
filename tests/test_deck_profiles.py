@@ -19,7 +19,8 @@ class DeckProfiles(unittest.TestCase):
             (dmi / 'product_name').write_bytes(b'Galileo\n')
             env = {}
             self.assertTrue(configure(env, dmi))
-            self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base,Section_01',
+            self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base,Section_01,Section_Rooftops_2',
+                                   'GOW3_RETAIN_TRIPLET_LEVEL': 'Section_Rooftops_2',
                                    'GOW3_GUARDED_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing',
                                    'GOW3_DIRECT_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing'})
             explicit = {'KZSF_COURTYARD_PROFILE': 'auto', 'GOW3_PAD_FILE': 'test'}
@@ -27,6 +28,12 @@ class DeckProfiles(unittest.TestCase):
             self.assertEqual({k:explicit[k] for k in env}, env)
             diagnostic = {'KZSF_COURTYARD_PROFILE': '1'}
             self.assertTrue(configure(diagnostic, dmi))
+            key = 'GOW3_RETAIN_TRIPLET_LEVEL'
+            self.assertNotIn(key, diagnostic)
+            custom = {key: '0'}
+            self.assertTrue(configure(custom, dmi))
+            self.assertEqual(custom[key], '0')
+            env.pop(key)
             self.assertEqual({diagnostic[k] for k in env}, {'Courtyard'})
             for k in (*env, 'GOW3_PAD_FILE', 'KZSF_BENCH_SECTION_TRACE',
                       'GOW3_DISJOINT_TIMER_LABEL_WRITE', 'KZSF_COURTYARD_PROFILE'):

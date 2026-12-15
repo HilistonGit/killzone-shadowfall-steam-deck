@@ -80,7 +80,7 @@ class Follow(unittest.TestCase):
         for card, run in zip(PRIORITY, plan['runs'], strict=True):
             env = run['env']
             scene = scenes[run['scenario']]
-            if card in ('01-02', '06-01', '07-01'):
+            if card in ('01-02', '07-01'):
                 self.assertNotIn('GOW3_BENCH_FLIGHT', env)
                 continue
             self.assertLess(max(scene['screenshots_s']), run['seconds'])
@@ -90,6 +90,12 @@ class Follow(unittest.TestCase):
             self.assertFalse(any(axes))
             self.assertLess(start + length, run['seconds'])
             self.assertGreaterEqual(start, {'02-01':140, '04-01':175, '05-01':84, '04-03':76}.get(card, 14))
+            if card == '06-01':
+                self.assertEqual(start, 252)
+                self.assertIn(240, scene['screenshots_s'])
+                self.assertIn(250, scene['screenshots_s'])
+                self.assertGreaterEqual(length, 40)
+                self.assertTrue(all(e['at_s'] >= start for e in scene['capture']))
             if card == '02-01':
                 self.assertGreaterEqual(scene['capture'][0]['at_s'], start)
                 self.assertEqual(scene['capture'][0]['input'], 'ly=224')

@@ -3,14 +3,19 @@ import math
 import re
 
 # Preserve unreviewed opening movies. Extend this list from visual evidence only.
-INTRO = {(1, 2), (6, 1), (7, 1), (9, 4)}
-START = {(2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
+INTRO = {(1, 2), (7, 1), (9, 4)}
+START = {(6, 1): 252, (2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
 
 
 def configure(scene, run, card, *, vertical=False):
     if card in INTRO:
         return
     start = START.get(card, 14)
+    if card == (6, 1):
+        # Two captures showed the unskipped film through 240s, then the
+        # Prison Escape HUD at 250s. Keep 6s beyond the observed target change.
+        run['seconds'] = 295
+        scene['screenshots_s'] = [2, *range(10, 241, 10), 247, 250]
     if card == (2, 1):
         # The opening film lasts ~121 s. Preserve the spawn view and let the
         # main character move only after control was seen in Sewers.

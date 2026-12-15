@@ -68,3 +68,20 @@ class Grounded(unittest.TestCase):
                         ('KZSF_TIMER_LABEL_LEVEL', 'KZSF_SHADER_CATALOG_DIR',
                          'GOW3_STAGING_RESERVE_LAYOUT') for k in env))
                 self.assertEqual(baseline, candidate)
+
+
+    def test_tower_pair(self):
+        from deck_grounded_campaign import tower
+        a, base = tower('run', 'image', 'seed')
+        b, experiment = tower('run', 'image', 'seed', reserve=True)
+        self.assertEqual(a, b)
+        self.assertEqual(a['requested_checkpoint'], 3)
+        env = experiment['env']
+        layout = env.pop('GOW3_STAGING_RESERVE_LAYOUT')
+        self.assertEqual(sum(int(size)*int(count) for _, size, count in
+                             (x.split(':') for x in layout.split(','))), 480)
+        self.assertEqual(base, experiment)
+        self.assertNotIn('KZSF_SHADER_CATALOG_DIR', env)
+        self.assertEqual(env['GOW3_DIRECT_COPY_LEVEL'], 'Tower')
+        self.assertEqual(env['GOW3_BENCH_SURVIVAL'], '1')
+        self.assertEqual(base['max_temp'], 80)

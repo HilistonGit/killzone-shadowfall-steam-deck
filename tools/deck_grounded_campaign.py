@@ -62,3 +62,17 @@ def packaged(name, build, chapter, checkpoint, seed=None, *, courtyard=True):
         env.pop(key, None)
     env['KZSF_COURTYARD_PROFILE'] = '1' if courtyard else '0'
     return scene, run
+
+
+def tower(name, build, seed, *, reserve=False, catalog=None):
+    """Keep the experimental startup layout out of ordinary campaign runs."""
+    scene, run = packaged(name, build, 4, 3, seed)
+    env = run['env']
+    env.pop('KZSF_COURTYARD_PROFILE')
+    env.update(KZSF_TIMER_LABEL_LEVEL='Tower', GOW3_GUARDED_COPY_LEVEL='Tower',
+               GOW3_DIRECT_COPY_LEVEL='Tower', GOW3_INPUT_LATENCY_TRACE='1')
+    if reserve:
+        env['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:9,h:24:1,h:32:1,h:64:1,d:16:10,d:24:1,d:32:1'
+    if catalog:
+        env['KZSF_SHADER_CATALOG_DIR'] = catalog
+    return scene, run

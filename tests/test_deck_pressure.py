@@ -43,3 +43,10 @@ class Pressure(unittest.TestCase):
         self.assertEqual(shader_waits(logs), dict(reports=2, skipped_draws=3, waits=12,
                                                   total_ms=300, worst_ms=186))
         self.assertIsNone(shader_waits('')['worst_ms'])
+
+    def test_video_gate(self):
+        from deck_grounded_report import review_flags
+        intro = dict(median_fps=60, max_ms=55)
+        play = dict(median_fps=30, max_ms=630)
+        self.assertIn('possible video-only capture', review_flags([], [intro]))
+        self.assertEqual(review_flags(['Tower'], [intro, play]), ['review loading boundary'])

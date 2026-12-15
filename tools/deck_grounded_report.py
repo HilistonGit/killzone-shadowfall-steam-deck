@@ -78,6 +78,17 @@ def shader_waits(game):
                 worst_ms=max((x[3] for x in intervals), default=None))
 
 
+def review_flags(sections, windows):
+    flags = []
+    if not sections:
+        flags.append('unconfirmed section')
+    if windows and all(w['median_fps'] > 50 for w in windows):
+        flags.append('possible video-only capture')
+    if any(w['max_ms'] > 500 for w in windows):
+        flags.append('review loading boundary')
+    return flags
+
+
 def screen(folder):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
@@ -108,6 +119,7 @@ def screen(folder):
             p95=round(ms[int(.95*len(ms))], 2), p99=round(ms[int(.99*len(ms))], 2),
             max_ms=round(peak, 2), at_s=round(at, 3), over50=sum(dt > 50 for dt in ms),
             over100=sum(dt > 100 for dt in ms), excess_ms=round(excess_ms(frames, start, end))))
+    result['review_flags'] = review_flags(sections, result['windows'])
     telemetry = folder / 'telemetry.json'
     if telemetry.is_file():
         result['pressure_intervals'] = list(pressure_intervals(json.loads(telemetry.read_text()), frames))

@@ -109,3 +109,18 @@ def growth_turn(name, build, seed):
                  screenshots_s=[2, 8, 10, 13, 16, 19, 23, 27, 31, 35, 40, 44, 49])
     run.update(seconds=51)
     return scene, run
+
+
+def growth_reserve(name, build, point, seed, *, reserve):
+    """Test the startup allocation pattern seen in the Growth Chamber loading burst."""
+    if point == 5:
+        scene, run = growth_turn(name, build, seed)
+    elif point == 6:
+        scene, run = packaged(name, build, 3, 6, seed)
+    else:
+        raise ValueError('Expected Growth Chamber card 5 or 6')
+    run['env']['KZSF_COURTYARD_PROFILE'] = 'auto'
+    if reserve:
+        # 32 + 21.34 + 21.34 + 25.14 MiB outstanding per memory type on 03-05.
+        run['env']['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:8,h:24:2,h:32:2,d:16:8,d:24:2,d:32:2'
+    return scene, run

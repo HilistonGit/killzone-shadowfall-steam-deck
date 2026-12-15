@@ -114,3 +114,19 @@ class Grounded(unittest.TestCase):
             self.assertRegex(event['input'], r'^[lr][xy]=\d+( [lr][xy]=\d+)*$')
             end = event['at_s'] + event['seconds']
         self.assertLess(end, run['seconds'])
+
+
+    def test_growth_allocation(self):
+        from deck_grounded_campaign import growth_reserve
+        for point in (5, 6):
+            args = ('growth', 'image', point, 'seed')
+            scene, control = growth_reserve(*args, reserve=False)
+            other, candidate = growth_reserve(*args, reserve=True)
+            self.assertEqual(scene, other)
+            layout = candidate['env'].pop('GOW3_STAGING_RESERVE_LAYOUT')
+            self.assertEqual(sum(int(size)*int(count) for _, size, count in
+                                 (x.split(':') for x in layout.split(','))), 480)
+            self.assertEqual(control, candidate)
+            self.assertEqual(control['env']['KZSF_COURTYARD_PROFILE'], 'auto')
+        with self.assertRaises(ValueError):
+            growth_reserve('growth', 'image', 4, 'seed', reserve=True)

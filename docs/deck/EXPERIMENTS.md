@@ -1275,3 +1275,9 @@ b1812872 на прежних данных. На 01-02 в интервале 157,
 ### 2026-12-16 — prologue coverage
 
 coverage-1215-232340-0101 observed prologue. Frames from the first 100 s show a planetary cinematic followed by story footage. BenchFlight rejected the late camera marker. Keep this failure, never treat it as traversal. Schedule 01-01 as a passive cinematic sample with no skip, no player inputs and no flight requirement. Retry coverage-1215-232340-1 starts at 0101 under the same runner lock and temperature checks. Preserve normal flight validation elsewhere.
+
+### 2026-12-16 — prologue, coverage-1215-232340-1-0101, 45ff1789
+
+Confirmed prologue / Section_Childhood, profile 0/0/0. Movie 2–73.8 s median 60.03 FPS p99 16.86 ms max 40.95. First guest camera 73.857. Transition ends 74.426, native 526 ms, 501 ms submit overlap, 402.7 ms kernel accounting, 1527 MB uploads, 52.3 ms staging, no synchronous compiles. Keep this boundary separate until present visibility verified. Post-transition 74.43–76 s 17.50 FPS with 18 frames >50 ms. 76–94 s median 24.44 FPS p95/p99 46.29/50.06, 5 >50 ms, max 54.85. Only initial cinematic sample. No FPS inference about player control.
+
+Queued platform-1215-235910-0101-1a/2b/3b/4a, exact same scenario, build and seed. B sets GOW3_GUARDED_COPY_LEVEL and GOW3_DIRECT_COPY_LEVEL to Section_Childhood as previously tested on eab5c12e. Verify live flags and align each recording by guest camera start. Do not mix 60 Hz video with 30 Hz scene.

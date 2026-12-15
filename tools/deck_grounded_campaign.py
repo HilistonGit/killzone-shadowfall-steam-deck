@@ -22,7 +22,7 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
         route = [(0, 'ly=0', 4), (4, 'lx=15 ly=60', 3), (7, 'ly=0 rx=160', 1),
                  (8, 'ly=0', 4), (12, 'ly=255', 2), (14, 'lx=255 ly=75', 4),
                  (18, 'ly=0 rx=95', 1), (19, 'ly=0', 5)]
-        seconds = 180 if (chapter, checkpoint) == (9, 4) else 100
+        seconds = {(1, 2): 210, (9, 4): 180}.get((chapter, checkpoint), 100)
         events = [dict(at_s=base + t, input=pad, seconds=length)
                   for base in range(4, seconds - 23, 24) for t, pad, length in route]
         if (chapter, checkpoint) == (4, 2):

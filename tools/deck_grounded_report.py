@@ -31,6 +31,31 @@ def pressure_intervals(samples, frames):
                        direct_scan_pages=delta(a, b, 'vmstat', 'pgscan_direct'),
                        process_major_faults=delta(a, b, 'process_major_faults'))
 
+def rank_windows(report, phases=()):
+    """Screen candidates without declaring a scene valid from frame timing alone.
+
+    Phases are visually reviewed (start, end, label) intervals in capture seconds.
+    Do not give a gameplay label to windows crossing a transition.
+    """
+    ranked = []
+    for row in report['windows']:
+        labels = [label for start, end, label in phases
+                  if start <= row['start'] and row['end'] <= end]
+        phase = labels[0] if len(labels) == 1 else 'unreviewed'
+        # Require a full sample before flagging a sustained low frame rate.
+        fps = row['median_fps'] if row['end'] - row['start'] >= 10 else float('inf')
+        if row['max_ms'] > 500 or fps < 20:
+            priority = 0
+        elif row['max_ms'] >= 100 or fps < 28:
+            priority = 1
+        elif row['over50'] or row['p95'] > 36 or row['p99'] > 40:
+            priority = 2
+        else:
+            priority = 3
+        ranked.append(dict(row, phase=phase, priority=priority))
+    return sorted(ranked, key=lambda x: (x['priority'], -x['max_ms'], -x['excess_ms']))
+
+
 def screen(folder):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':

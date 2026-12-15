@@ -74,7 +74,14 @@ def frame_gaps(log, origin):
                     waits.append((begin, end))
     for start, end, misses, dedicated in gaps:
         near = [(a, b) for a, b in waits if start <= a < end and abs(b-end) <= 5000]
+        # A wait can straddle two frames. Keep the existing unique end-of-frame
+        # evidence separate from the union of clipped waits over 5 ms.
+        covered, cursor = 0, start
+        for a, b in sorted((a, b) for a, b in waits if a < end and b > start):
+            covered += max(0, min(b, end) - max(a, cursor))
+            cursor = max(cursor, b)
         yield dict(end_s=round(end/1e6-origin, 6), gap_ms=(end-start)/1000,
+                   long_submit_overlap_ms=covered/1000,
                    ring_misses=misses, dedicated_misses=dedicated,
                    submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,
                    submit_bounds_s=[t/1e6-origin for t in near[0]] if len(near) == 1 else None)

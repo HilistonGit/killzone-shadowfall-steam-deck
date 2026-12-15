@@ -29,6 +29,15 @@ class VisibleStalls(unittest.TestCase):
         self.assertEqual(rows[0]['new_device_mib'], 24)
         self.assertNotIn('staging_alloc_ms', rows[1])
 
+    def test_submit_overlap_is_clipped_and_not_double_counted(self):
+        from deck_visible_stalls import frame_gaps
+        log = "LatencyFrame ts_us=1000000\nLatencyFrame ts_us=1100000\n"
+        for a, b in ((1080000,1120000),(980000,1040000),(1030000,1050000),(1055000,1056100)):
+            log += f"LatencySubmitDone ts_us={a} release_us={b} wait_at_end=1\n"
+        gap, = frame_gaps(log, 1)
+        self.assertEqual(gap["long_submit_overlap_ms"], 70)
+        self.assertIsNone(gap["submit_wait_ms"])
+
     def test_native_scope(self):
         rows = list(native_rows('LatencyFrame ts_us=3500000 address=0 tick=5\n'
             'Stall: 103.8 ms frame\n       ms in: protect 99.7, image create 0.1\n'

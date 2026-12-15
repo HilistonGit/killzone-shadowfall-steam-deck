@@ -434,15 +434,17 @@ def industrial_upper_probes(name, build, seed, *, candidate):
 
 
 def wait_diagnostic(name, build, seed, card):
-    """Diagnostic only. Keep the two high-overhead collectors on different runs."""
+    """Observe waits without suspending the graphics thread for stack unwinding."""
     if card == (4, 1):
         scene, run = courtyard_ring_comparison(name, build, seed, candidate=False)
         run['env']['GOW3_FAULT_PROFILE'] = '1'
         scene['main_wait_sample'] = dict(thread='gpu', start_s=115, seconds=15)
     elif card == (6, 3):
         scene, run = rooftop_triplet(name, build, seed, 'both')
-        scene.update(syscall_capture_start_s=26, syscall_stack_filter='futex')
-        run['profile'] = 'syscall-stacks'
+        scene['main_wait_sample'] = dict(thread='gpu', start_s=24, seconds=8)
+    elif card == (7, 3):
+        scene, run = industrial_triplet_comparison(name, build, seed, candidate=False)
+        scene['main_wait_sample'] = dict(thread='gpu', start_s=41, seconds=10)
     else:
         raise ValueError('Unknown diagnostic window')
     return scene, run
@@ -456,3 +458,18 @@ def industrial_triplet_comparison(name, build, seed, *, candidate):
         run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = scene['expected_observed_section']
     return scene, run
 
+
+
+def exchange_comparison(name, build, seed, *, candidate):
+    # Keep the 01-02 introduction unskipped. End before the observed loop.
+    scene, run = packaged(name, build, 1, 2, seed)
+    scene['expected_observed_section'] = 'Section_Exchange'
+    scene['main_wait_sample'] = dict(thread='gpu', start_s=151, seconds=15)
+    run['seconds'] = 175
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 175]
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 175]
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1',
+                      GOW3_TRACE_STAGING_MISSES='1')
+    if candidate:
+        run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Section_Exchange'
+    return scene, run

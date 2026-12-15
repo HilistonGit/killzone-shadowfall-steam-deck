@@ -171,16 +171,26 @@ class Follow(unittest.TestCase):
         self.assertEqual(a[1]['max_temp'], 80)
         self.assertEqual(a[1]['seconds'], 85)
 
+    def test_exchange_comparison(self):
+        from deck_grounded_campaign import exchange_comparison
+        a, b = [exchange_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_TRIPLET_LEVEL'), 'Section_Exchange')
+        self.assertEqual(a, b)
+        self.assertNotIn('GOW3_BENCH_FLIGHT', a[1]['env'])
+        self.assertTrue(all(e['at_s'] + e['seconds'] <= a[1]['seconds'] for e in a[0]['capture']))
+
     def test_wait_diagnostics(self):
         from deck_grounded_campaign import wait_diagnostic
         a, b = [wait_diagnostic('test', 'build', 'seed', c) for c in ((4, 1), (6, 3))]
         self.assertEqual(a[0]['main_wait_sample'], dict(thread='gpu', start_s=115, seconds=15))
         self.assertEqual(a[1]['env']['GOW3_FAULT_PROFILE'], '1')
         self.assertNotIn('GOW3_FAULT_PROFILE', b[1]['env'])
-        self.assertEqual(b[1]['profile'], 'syscall-stacks')
-        self.assertEqual(b[0]['syscall_stack_filter'], 'futex')
-        self.assertEqual(b[0]['syscall_capture_start_s'], 26)
-        for scene, run in (a, b):
+        c = wait_diagnostic('test', 'build', 'seed', (7, 3))
+        self.assertEqual(b[0]['main_wait_sample'], dict(thread='gpu', start_s=24, seconds=8))
+        self.assertEqual(c[0]['main_wait_sample'], dict(thread='gpu', start_s=41, seconds=10))
+        for scene, run in (a, b, c):
+            self.assertEqual(run['profile'], 'none')
+            self.assertNotIn('syscall_capture_start_s', scene)
             self.assertEqual(run['max_temp'], 80)
             self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')
 

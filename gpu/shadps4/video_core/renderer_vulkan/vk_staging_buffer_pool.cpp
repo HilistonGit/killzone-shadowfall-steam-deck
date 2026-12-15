@@ -173,6 +173,48 @@ StagingBufferRef StagingBufferPool::RequestFromRing(Ring& ring, u64 size, u64 al
         }
     }
 
+    // On large streaming bursts a previous batch can retire during the scan.
+    // Never flush here or wait for our own recording tick. An older tick may
+    // still be queued on the submit worker, so use one bounded timeline wait.
+    if (!best && ring.blocks.size() >= 4 && retry_count < 4 &&
+        KzsfLevelProfile::retry_ring_section.load(std::memory_order_relaxed)) {
+        const u64 current = scheduler.CurrentTick();
+        u64 oldest = current;
+        for (const auto& block : ring.blocks) {
+            if (const auto tick = block.buffer->PendingRangeTick(); tick && *tick < oldest)
+                oldest = *tick;
+        }
+        if (oldest < current) {
+            ++retry_count;
+            auto* work = scheduler.GetWorkSemaphore();
+            const auto handle = work->Handle();
+            const vk::SemaphoreWaitInfo info{
+                .semaphoreCount = 1, .pSemaphores = &handle, .pValues = &oldest,
+            };
+            const bool ready = work->IsFree(oldest) ||
+                instance.GetDevice().waitSemaphores(&info, 250000) == vk::Result::eSuccess;
+            if (ready) {
+                work->Refresh();
+                for (size_t i = 0; i < ring.blocks.size(); ++i) {
+                    const auto index = (start + i) % ring.blocks.size();
+                    auto& block = ring.blocks[index];
+                    const auto tick = block.buffer->PendingRangeTick();
+                    if (!tick || !work->IsFree(*tick)) continue;
+                    // Revalidate the entire range. Retiring a prefix is insufficient.
+                    if (auto offset = block.buffer->Reserve(size, alignment, false)) {
+                        ring.current = index;
+                        best = &block;
+                        best_offset = *offset;
+                        break;
+                    }
+                }
+            }
+            if (TraceStagingMisses())
+                std::printf("Staging retry: frame=%llu type=%u ready=%d reused=%d\n",
+                            (unsigned long long)frame, unsigned(type), int(ready), int(best != nullptr));
+        }
+    }
+
     if (!best) {
         if (TraceStagingMisses()) {
             const auto current = scheduler.CurrentTick();
@@ -334,6 +376,7 @@ void StagingBufferPool::FreeDeferred(const StagingBufferRef& ref) {
 }
 
 void StagingBufferPool::TickFrame() {
+    retry_count = 0;
     ++frame;
     // Only the pool owner mutates cache entries. Normal trimming and GPU ticks apply.
     auto& host = large_caches[u32(MemoryType::HostUncached)];

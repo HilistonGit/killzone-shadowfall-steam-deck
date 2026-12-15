@@ -10,6 +10,8 @@ from deck_grounded_report import require_observed_section
 from deck_train_phase import review_train_phase
 
 CASES = {
+    '1001': ('Section_01', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL',
+                            'KZSF_TIMER_LABEL_LEVEL'), '111'),
     '0101': ('Section_Childhood', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'), '111'),
     '0502': ('Section_Urban', ('KZSF_TIMER_LABEL_LEVEL',), '100'),
     '0704': ('Section_Maintenance', ('GOW3_BORROW32_LEVEL',), '000'),
@@ -51,8 +53,12 @@ def validate(folder, card, candidate):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    if flags != {expected if candidate else '000'}:
+    baseline = '100' if card == '1001' else '000'
+    if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
+    # Section_01 is shared with Forest. Require independent epilogue evidence.
+    if card == '1001' and (m['level_asset_identity'] != ['epilogue'] or not m.get('flight_verified')):
+        raise ValueError('Missing epilogue flight evidence')
     if card == '0502' and not (review_train_phase(folder) or {}).get('phase_matched'):
         raise ValueError('Carriage scene did not match reference')
     if card == '0704':

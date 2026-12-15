@@ -1347,3 +1347,7 @@ coverage-1215-232340-1-1-1-1-1-0804 Section_Ruins. Four 155–166 ms spikes at 3
 ### 2026-12-16 — Ruins Arena
 
 coverage-1215-232340-1-1-1-1-1-0805 Section_Ruins_Arena 14–30 s 30.11 FPS p99 50.70 ms. 14.114/14.466 s peaks 81.51/100.91 ms both overlap screenshot, with nested staging 28.2/37.0 ms and 16/32 MiB fresh device allocations. Do not assign the whole gap to allocation. Rear wall and sofa dominated the late sample. Queued retry-0805 retains movement to 24 s, removes screenshots around the staging burst and sidesteps toward the corridor in route-005. Confirm X travel and visuals on replay.
+
+### 2026-12-16 — Canyon Entry
+
+09-01 pyrrhus_assault initially missed the camera marker: first cutscene until ~43 s. Delay both player input and camera follow until 50 s. Verified coverage-1215-232340-1-1-1-1-1-1-0901 Section_Canyon_Entry with 176 anchors and 23.13 X span, no confined interval. Movie 2–40 s median 60.03 FPS p99 17.14 ms, eight >50 between 2.317 and 3.273 s including 84.30 ms (83.54 ms submit overlap, 74.2 ms kernel aggregate). Movement 50–52 s median 25.92 FPS, five >50, peak 68.15, 41.4 ms write fault aggregate, no staging. 52–96 s median 29.67 FPS p99 41.49 max 43.00, zero >50. Do not mix in the unclassified transition.

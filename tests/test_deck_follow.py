@@ -111,6 +111,15 @@ class Follow(unittest.TestCase):
         self.assertEqual(scene['capture'][0]['at_s'], 14)
         self.assertEqual(next(e['input'] for e in scene['capture'] if e['at_s']==24), 'lx=245')
 
+    def test_canyon_intro(self):
+        from deck_grounded_campaign import coverage_plan
+        routes, suite = coverage_plan("extra", "build", "seed", "/bench")
+        run = next(r for r in suite['runs'] if r['name'].endswith('-0901'))
+        scene = routes[run['scenario']]
+        self.assertEqual(min(e['at_s'] for e in scene['capture']), 50)
+        self.assertTrue(run['env']['GOW3_BENCH_FLIGHT'].startswith('50,47,'))
+        self.assertIn(40, scene['screenshots_s'])
+
     def test_growth_backtrack(self):
         routes, suite = priority_plan('test', 'build', 'seed', '/bench')
         run = suite['runs'][PRIORITY.index('03-06')]

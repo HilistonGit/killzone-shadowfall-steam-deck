@@ -279,9 +279,12 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
                                 (borrow_host_reserve && type == MemoryType::HostUncached);
     const auto fits = [&](const LargeBuffer& entry) {
         const u64 bytes = entry.buffer->SizeBytes();
-        // Oversized borrowing is limited to preallocated, non-deferred buffers.
+        // Maintenance may reuse an idle 32 MiB dynamic block for its third
+        // simultaneous 21.34 MiB upload. Keep the requested view size.
         // The smallest free fit still wins and scheduler ticks still guard reuse.
-        const bool can_borrow = borrow_reserve && entry.reserved && !deferred;
+        const bool can_borrow = (borrow_reserve && entry.reserved && !deferred) ||
+            ((type == MemoryType::HostUncached || type == MemoryType::DeviceLocal) &&
+             KzsfLevelProfile::MaintenanceFit(size, bytes, deferred, entry.reserved));
         return bytes >= size && (bytes <= max_size || can_borrow);
     };
 
@@ -335,6 +338,11 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
         });
     }
 
+    if (size == 22374400 && best->buffer->SizeBytes() == 32 * 1_MB &&
+        !best->reserved && TraceStagingMisses()) {
+        std::printf("Maintenance borrow: frame=%llu type=%u size=22374400 capacity=33554432\n",
+                    (unsigned long long)frame, unsigned(type));
+    }
     // No further CPU writes once the first consumer claims the buffer.
     if (best->first_use_deadline) {
         std::printf("Courtyard warm: claim frame=%llu size=%llu\n",

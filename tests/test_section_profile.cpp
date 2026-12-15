@@ -4,6 +4,22 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    unsetenv("GOW3_BORROW32_LEVEL");
+    Enter("Section_Maintenance");
+    assert(!MaintenanceFit(22374400, 32ull << 20, false, false));
+    setenv("GOW3_BORROW32_LEVEL", "Section_Maintenance,Trains", 1);
+    Enter("Section_Maintenance");
+    assert(MaintenanceFit(22374400, 32ull << 20, false, false));
+    assert(!MaintenanceFit(22374400, 32ull << 20, true, false));
+    assert(!MaintenanceFit(22374400, 32ull << 20, false, true));
+    assert(!MaintenanceFit(22374400, 64ull << 20, false, false));
+    assert(!MaintenanceFit(22374401, 32ull << 20, false, false));
+    Enter("Trains");
+    assert(!maintenance_borrow.load());
+    Enter("Section_Maintenance");
+    Enter(nullptr);
+    assert(!maintenance_borrow.load());
+    unsetenv("GOW3_BORROW32_LEVEL");
     unsetenv("GOW3_GUARDED_COPY_LEVEL");
     unsetenv("GOW3_DIRECT_COPY_LEVEL");
     unsetenv("GOW3_CONSTANT_LABEL_WRITER_ONLY");

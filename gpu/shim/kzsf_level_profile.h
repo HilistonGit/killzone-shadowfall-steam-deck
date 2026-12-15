@@ -5,6 +5,14 @@
 #include <cstring>
 
 namespace KzsfLevelProfile {
+inline std::atomic<bool> maintenance_borrow{false};
+
+inline bool MaintenanceFit(std::uint64_t request, std::uint64_t capacity,
+                           bool deferred, bool reserved) {
+    return request == 22374400 && capacity == (32ull << 20) && !deferred && !reserved &&
+           maintenance_borrow.load(std::memory_order_relaxed);
+}
+
 inline std::atomic<bool> retain_platform_section{false};
 
 // Per-trim budget, only for previously allocated device blocks. No new reservation.
@@ -49,6 +57,10 @@ inline bool MatchesSection(const char* sections, const char* active) {
 }
 // Called by GPU startup and the section observer, outside the fault handler.
 inline void Enter(const char* section) {
+    maintenance_borrow.store(
+        section && std::strcmp(section, "Section_Maintenance") == 0 &&
+        MatchesSection(std::getenv("GOW3_BORROW32_LEVEL"), section),
+        std::memory_order_relaxed);
     retain_platform_section.store(
         section && std::strcmp(section, "Trains") == 0 &&
         MatchesSection(std::getenv("GOW3_RETAIN_PLATFORM_LEVEL"), section),

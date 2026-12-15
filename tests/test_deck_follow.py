@@ -32,7 +32,15 @@ class Follow(unittest.TestCase):
             self.assertEqual((run["resolution"], run["max_temp"]), ("720p", 80))
             self.assertEqual(run["env"]["GOW3_BENCH_SURVIVAL"], "1")
             self.assertLess(max(scene["screenshots_s"]), run["seconds"])
-            if card in ("01-01", "03-01", "09-04"):
+            if card == "05-02":
+                import json
+                ref = json.loads((Path(__file__).resolve().parents[1] / "tools/deck_train_reference.json").read_bytes())
+                self.assertEqual(scene["capture"], ref["capture"])
+                self.assertEqual(scene["screenshots_s"], ref["screenshots_s"])
+                self.assertEqual(scene["expected_start_section"], "Section_Urban")
+                self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
+                self.assertNotIn("GOW3_BENCH_LOOK", run["env"])
+            elif card in ("01-01", "03-01", "09-04"):
                 self.assertFalse(scene["capture"])
                 self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
             else:

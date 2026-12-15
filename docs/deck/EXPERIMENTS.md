@@ -1309,3 +1309,9 @@ coverage-1215-232340-1-1-0301 section_new_hangar. Unskipped dialogue 2–90 s, 6
 New frame_gap fields before_final_submit_ms and final_submit_in_gap_ms split a unique end-adjacent submit, including calls under 5 ms. Missing/ambiguous matches stay null. Pre-submit time may include other waits. Gow3Stats::t_write_faults aggregates handlers across threads in page_manager.cpp. It is not exclusive main-thread time. In coverage-1215-232340-1-1-0303 the 67.420 s gap splits 84.698/5.458 ms versus 23.991/46.482 ms at 45.271. These require different investigations.
 
 Same series 0404 Tower 10–40 s cinematic median 30 p99 43.54 ms max 55.16. Retain the visible 40–44 s handoff for review, including 60.90 and 66.97 ms frames. The latter splits 52.64/14.31 ms without staging allocations. 44–96 s gameplay median 30.01 FPS p95/p99 35.95/37.48 ms max 58.55, two >50. No >100 in these intervals.
+
+### 2026-12-16 — carriage QTE and Canyon
+
+coverage-1215-232340-1-1-0502 Section_Urban flags 000. route-004 at 20 s shows RS prompt. Analog-only route repeats the attack. At 19–24 s median 22.38 FPS p99 52.55 ms, not representative of the subsequent carriage. Switch to deck_train_reference.json with R3, section verification, natural view, no flight oscillation. New 45 s capture uses 2 s warmup versus historical 80 s. Require deck_train_phase.review_train_phase image matches before comparing later gameplay. Queued platform-1215-235910-0502-1a/2b/3b/4a with timer label candidate for Section_Urban only. Do not assume the previous eab5c12e gain transfers to 45ff1789.
+
+0503 Section_Canyon at 14–96 s median 30.02 FPS p99 35.82 ms max 66.84 ms, two >50. Camera remained near the railing, not a full traversal.

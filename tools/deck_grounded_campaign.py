@@ -171,6 +171,18 @@ def coverage_plan(prefix, build, seed, directory):
     return _campaign_plan(prefix, build, seed, directory, REMAINING, False)
 
 
+def carriage_phase(scene, run):
+    """Use the verified QTE sequence and natural camera for phase comparisons."""
+    import json
+    from pathlib import Path
+    reference = json.loads(Path(__file__).with_name('deck_train_reference.json').read_bytes())
+    scene.update(capture=reference['capture'], screenshots_s=reference['screenshots_s'],
+                 expected_start_section='Section_Urban', min_scene_draws=50,
+                 require_world_camera=True, scene_timeout_s=90, warmup_s=2)
+    scene['setup'][-1]['seconds'] = 15
+    run['seconds'] = 45
+
+
 def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
     import re
     if not re.fullmatch(r'[a-zA-Z0-9_-]+', prefix) or not seed:
@@ -190,7 +202,10 @@ def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
             env.pop(key, None)
         env['KZSF_COURTYARD_PROFILE'] = 'auto'
         from deck_follow import configure
-        configure(scene, run, (chapter, point), vertical=card == '03-02')
+        if card == '05-02':
+            carriage_phase(scene, run)
+        else:
+            configure(scene, run, (chapter, point), vertical=card == '03-02')
         if card == '03-01':
             # Repeated menu directions previously selected a different chapter.
             for step in scene['setup']:
@@ -311,7 +326,7 @@ def drain_comparison(name, build, seed, card, *, candidate):
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 67]
     configure(scene, run, card)
     if card == (4, 1):
-        # Keep screenshot work away from 2РІР‚вЂњ5 s and 120 s spikes.
+        # Keep screenshot work away from 2-5 s and 120 s spikes.
         scene['screenshots_s'] = [1, 8, 55, 90, 108, 132, 145, 155, 161, 171, 177, 186, 195]
     scene['expected_observed_section'] = sections[card]
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_PIPE_PARK='1' if candidate else '0')

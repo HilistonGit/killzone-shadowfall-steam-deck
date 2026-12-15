@@ -88,7 +88,6 @@ private:
     Scheduler& scheduler;
 
     unsigned retry_count = 0;
-    unsigned retry_count = 0;
     std::array<Ring, NUM_TYPES> rings;
     u64 keep_blocks = 0; ///< gow3: ring blocks never trimmed
     u64 keep_device_blocks = 0; ///< gow3: same for the device-local ring

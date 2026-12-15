@@ -120,3 +120,18 @@ class Follow(unittest.TestCase):
         self.assertIn(dict(at_s=59, input='rx=58', seconds=.65), scene['capture'])
         self.assertFalse(any(e['input'] == 'l1' for e in scene['capture']))
         self.assertEqual(scene['main_wait_sample']['thread'], 'main')
+
+    def test_industrial_comparison(self):
+        from deck_grounded_campaign import industrial_comparison
+        from deck_follow import industrial_window
+        a, b = [industrial_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_RETAIN_DESCENT_LEVEL'), 'Section_Industrial')
+        self.assertEqual(a, b)
+        self.assertFalse(any(42 <= t <= 48 for t in a[0]['screenshots_s']))
+        poses = [dict(elapsed_since_hook_s=t, xyz=[735, 0, z])
+                 for t, z in [(43, 164), (44.8, 158), (45.2, 152), (47, 146)]]
+        self.assertEqual(industrial_window(poses), (43, 48))
+        with self.assertRaises(ValueError):
+            industrial_window(poses[::3])
+        with self.assertRaises(ValueError):
+            industrial_window(poses + poses)

@@ -141,3 +141,25 @@ def check(log, poses, mode):
     return dict(mode=mode, samples=len(points), span_xyz=spread, moving_samples=moving,
                 confined_s=confined)
 
+
+
+def industrial_window(poses):
+    """Locate the 17-unit drop in Industrial, rejecting teleports and other shafts."""
+    crossings = []
+    for a, b in zip(poses, poses[1:]):
+        z1, z2 = a['xyz'][2], b['xyz'][2]
+        if z1 >= 155 > z2:
+            t, u = a['elapsed_since_hook_s'], b['elapsed_since_hook_s']
+            if not (0 < u-t < .65 and 0 < z1-z2 < 10 and
+                    729 < b['xyz'][0] < 745 and -6 < b['xyz'][1] < 4):
+                raise ValueError('Unverified Industrial descent')
+            crossings.append(t + (u-t)*(z1-155)/(z1-z2))
+    if len(crossings) != 1:
+        raise ValueError('Expected a single Industrial descent')
+    t = crossings[0]
+    def near(offset, bottom, top):
+        return any(abs(p['elapsed_since_hook_s'] - t - offset) < .45 and
+                   bottom <= p['xyz'][2] <= top for p in poses)
+    if not near(-2, 162, 165) or not near(2, 145, 148):
+        raise ValueError('Missing upper or lower landing')
+    return round(t-2, 3), round(t+3, 3)

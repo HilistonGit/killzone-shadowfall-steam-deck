@@ -304,3 +304,20 @@ def rooftop_wait_probe(name, build, seed):
     scene['expected_start_section'] = 'Section_Rooftops_1'
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')
     return scene, run
+
+
+def industrial_comparison(name, build, seed, *, candidate):
+    """Keep the original approach and descent. Stop before repeated corner turns."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 7, 3, seed)
+    configure(scene, run, (7, 3))
+    scene['expected_start_section'] = 'Section_Industrial'
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 64]
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t <= 64 and not 42 <= t <= 48]
+    run['seconds'] = 67
+    env = run['env']
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',
+               GOW3_BENCH_FLIGHT='14,50,0,0,0,0,0')
+    if candidate:
+        env['GOW3_RETAIN_DESCENT_LEVEL'] = 'Section_Industrial'
+    return with_native_probes(scene, run)

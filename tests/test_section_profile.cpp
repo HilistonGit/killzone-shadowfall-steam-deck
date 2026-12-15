@@ -10,6 +10,15 @@ int main() {
     unsetenv("GOW3_DISJOINT_TIMER_LABEL_WRITE");
     unsetenv("KZSF_TIMER_LABEL_LEVEL");
     unsetenv("GOW3_SMALL_UPLOAD_BATCH_LEVEL");
+    setenv("GOW3_RETAIN_DESCENT_LEVEL", "Section_Industrial", 1);
+    Enter("Section_Industrial");
+    assert(retain_descent_section.load());
+    Enter("Section_Industrial_2");
+    assert(!retain_descent_section.load());
+    Enter("Section_Industrial");
+    Enter(nullptr);
+    assert(!retain_descent_section.load());
+    unsetenv("GOW3_RETAIN_DESCENT_LEVEL");
     constexpr auto mib = 1024ull * 1024;
     Enter("Section_Rooftops_1");
     assert(TextureUploadBatchBytes(128 * mib) == 128 * mib);

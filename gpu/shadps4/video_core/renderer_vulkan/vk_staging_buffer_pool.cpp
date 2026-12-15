@@ -433,8 +433,15 @@ void StagingBufferPool::TickFrame() {
                             (unsigned long long)frame, (unsigned long long)(before - 1));
             }
         }
-        TrimRing(rings[i], device ? keep_device_blocks : keep,
-                 device ? device_ring_idle_frames : idle);
+        // Industrial traverses a shaft ~1250 frames after the initial burst.
+        // Trim excess at the normal age, then keep at most eight existing blocks longer.
+        if (device && KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed)) {
+            TrimRing(rings[i], std::max<u64>(8, keep_device_blocks), device_ring_idle_frames);
+            TrimRing(rings[i], keep_device_blocks, std::max<u64>(1600, device_ring_idle_frames));
+        } else {
+            TrimRing(rings[i], device ? keep_device_blocks : keep,
+                     device ? device_ring_idle_frames : idle);
+        }
         TrimLarge(large_caches[i], device ? DEVICE_IDLE_FRAMES : idle);
     }
     PublishStats();
@@ -479,7 +486,25 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
             std::printf("Staging retain64: frame=%llu idle=%llu\n",
                         (unsigned long long)frame, (unsigned long long)idle_frames);
     }
-    std::erase_if(cache, [this, idle_frames, retained](const LargeBuffer& entry) {
+    // Retention does not change size, reservation or GPU completion checks in RequestLarge.
+    const VideoCore::Buffer* descent32 = nullptr;
+    const VideoCore::Buffer* descent64 = nullptr;
+    if (&cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
+        KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed)) {
+        for (const auto& entry : cache) {
+            if (entry.reserved || entry.held || entry.quick_retire || entry.first_use_deadline ||
+                frame - entry.last_used_frame >= 1600) continue;
+            const auto bytes = entry.buffer->SizeBytes();
+            if (bytes == 32 * 1_MB && !descent32) descent32 = entry.buffer.get();
+            if (bytes == 64 * 1_MB && !descent64) descent64 = entry.buffer.get();
+        }
+        if (TraceStagingMisses() && frame % 300 == 0)
+            std::printf("Staging descent: frame=%llu size32=%d size64=%d ring=%zu\n",
+                        (unsigned long long)frame, int(descent32 != nullptr), int(descent64 != nullptr),
+                        rings[u32(MemoryType::DeviceLocal)].blocks.size());
+    }
+    std::erase_if(cache, [this, idle_frames, retained, descent32, descent64](const LargeBuffer& entry) {
+        if (entry.buffer.get() == descent32 || entry.buffer.get() == descent64) return false;
         if (entry.buffer.get() == retained && frame - entry.last_used_frame < 600)
             return false;
         // The intro lasts ~4000 ticks. Only the unused scene hint gets extra time.

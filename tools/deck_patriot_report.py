@@ -20,6 +20,7 @@ def summarize(folder):
         next(f)
         frames = [(float(r['elapsed']) / 1e9, float(r['frametime']), float(r['gpu_load']))
                   for r in csv.DictReader(f)]
+    samples = json.loads((folder / 'telemetry.json').read_text())
     print(folder.name, len(frames), 'frames')
     for a, b in [(0, 60), (60, 80), (80, 105), (105, 135), (135, move), (move, end)]:
         rows = [(dt, t, g) for t, dt, g in frames if a <= t < b]
@@ -27,9 +28,13 @@ def summarize(folder):
             raise ValueError(f'Missing window {a}-{b}')
         ms = sorted(x[0] for x in rows)
         peak, t, _ = max(rows)
+        window = [s for s in samples if a <= s['elapsed_s'] < b]
+        swap = max(s['VmSwap_mib'] for s in window)
+        major = window[-1]['process_major_faults'] - window[0]['process_major_faults']
         print(f'{a}-{b} {1000/statistics.median(ms):.2f}fps p99 {ms[int(.99*len(ms))]:.1f} '
               f'>50 {sum(x>50 for x in ms)} >100 {sum(x>100 for x in ms)} '
-              f'max {peak:.1f}@{t:.2f} gpu {statistics.median(x[2] for x in rows):.0f}')
+              f'max {peak:.1f}@{t:.2f} gpu {statistics.median(x[2] for x in rows):.0f} '
+              f'swap {swap:.0f}MiB major {major}')
     log = (folder / 'capture-game.log').read_text(errors='replace')
     faults = [float(v) for v in re.findall(r'fault handlers: .*?write faults ([\d.]+) ms', log)]
     if faults:

@@ -5,7 +5,7 @@ from pathlib import Path
 from deck_campaign_scenario import selection
 
 
-def plan(name, build, section=None, original=False):
+def plan(name, build, section=None, original=False, small_batch=False):
     base = Path(__file__).parent
     scenario = json.loads((base / 'deck-scenario-ch05-crowd-walk.json').read_text())
     run = json.loads((base / 'deck-plan-ch05-grounded-walk.json').read_text())['runs'][0]
@@ -35,6 +35,10 @@ def plan(name, build, section=None, original=False):
     env.pop('GOW3_BENCH_LOOK', None)
     for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
         env.pop(key, None)
+    if small_batch:
+        if not section:
+            raise ValueError('Specify a section to enable the observer')
+        env['GOW3_SMALL_UPLOAD_BATCH_LEVEL'] = section
     if section:
         env['KZSF_TIMER_LABEL_LEVEL'] = section
     env['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1'
@@ -47,10 +51,11 @@ if __name__ == '__main__':
     parser.add_argument('build')
     parser.add_argument('--section', help='B only: exact observed game section')
     parser.add_argument('--original', action='store_true', help='Reproduce the v1 A/B only')
+    parser.add_argument('--small-batch', action='store_true', help='64 MiB in selected section only')
     args = parser.parse_args()
     if not args.name or Path(args.name).name != args.name:
         parser.error('expected a simple run name')
-    scenario, run = plan(args.name, args.build, args.section, args.original)
+    scenario, run = plan(args.name, args.build, args.section, args.original, args.small_batch)
     run['scenario'] = str(Path(run['scenario']).resolve())
     for filename, obj in [(run['scenario'], scenario), (args.name+'.json', {'runs': [run]})]:
         with open(filename, 'x') as out:

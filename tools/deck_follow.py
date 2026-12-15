@@ -59,6 +59,18 @@ def configure(scene, run, card, *, vertical=False):
                  (28, 'ly=0', 2), (30.4, 'ry=0', 1.6), (32.2, 'ly=0', 5),
                  (38, 'ly=255', 2), (40.5, 'ry=255', 1.6), (43, 'ly=255', 3)]
         events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (3, 6):
+        # The forward loops repeatedly returned to the corner by the lights.
+        # Preserve the measured approach, then backtrack before taking a side turn.
+        events = [e for e in events if e['at_s'] < 47]
+        path = [(47, 'ly=255', 4), (51, 'ly=255', 3), (54, 'lx=232', 1.25),
+                (56, 'ly=245', 3), (60, 'rx=200', .55), (61, 'lx=220', 1.4),
+                (63, 'ly=25', 2.7), (66, 'lx=35', 1.2), (68, 'ly=220', 2),
+                (71, 'rx=60', .65), (72, 'ly=235', 3.2), (76, 'lx=220', 1.3),
+                (78, 'ly=30', 3), (82, 'rx=62', .65), (83, 'ly=20', 3),
+                (87, 'lx=32', 1.4), (89, 'ly=235', 3), (93, 'ly=225', 2.5)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
+                      if t + length <= end)
     if card == (6, 3):
         # The 44 s screenshot showed the door prompt at the end of the approach.
         # Leave time for the opening animation before moving through the doorway.

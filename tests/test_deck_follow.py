@@ -33,6 +33,16 @@ class Follow(unittest.TestCase):
                     self.assertTrue(all(axis.split("=")[0] in ("lx","ly","rx","ry")
                                         for axis in step["input"].split()))
 
+    def test_growth_backtrack(self):
+        routes, suite = priority_plan('test', 'build', 'seed', '/bench')
+        run = suite['runs'][PRIORITY.index('03-06')]
+        steps = routes[run['scenario']]['capture']
+        self.assertIn(dict(at_s=44, input='ly=24', seconds=2.4), steps)
+        self.assertIn(dict(at_s=47, input='ly=255', seconds=4), steps)
+        self.assertTrue(all(a['at_s']+a['seconds'] <= b['at_s']
+                            for a,b in zip(steps, steps[1:])))
+        self.assertLessEqual(steps[-1]['at_s']+steps[-1]['seconds'], run['seconds']-3)
+
     def test_motion(self):
         def samples(z):
             poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, i*z]) for i in range(20)]

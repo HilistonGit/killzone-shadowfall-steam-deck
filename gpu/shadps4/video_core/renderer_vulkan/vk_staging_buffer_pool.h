@@ -69,6 +69,7 @@ private:
         bool held;
         bool reserved = false;
         u64 warm_remaining = 0;
+        u64 first_use_deadline = 0;
     };
 
     static constexpr size_t NUM_TYPES = 3;

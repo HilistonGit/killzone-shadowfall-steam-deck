@@ -293,6 +293,11 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
     }
 
     // No further CPU writes once the first consumer claims the buffer.
+    if (best->first_use_deadline) {
+        std::printf("Courtyard warm: claim frame=%llu size=%llu\n",
+                    (unsigned long long)frame, (unsigned long long)size);
+        best->first_use_deadline = 0;
+    }
     if (best->warm_remaining) {
         std::printf("Courtyard warm: early claim at %llu MiB remaining\n",
                     (unsigned long long)(best->warm_remaining / 1_MB));
@@ -338,7 +343,8 @@ void StagingBufferPool::TickFrame() {
         host.emplace_back(LargeBuffer{
             .buffer = std::make_unique<VideoCore::Buffer>(instance, 0, target,
                 MemoryType::HostUncached, "StagingBufferPool:Courtyard"),
-            .tick = 0, .last_used_frame = frame, .held = false, .warm_remaining = target});
+            .tick = 0, .last_used_frame = frame, .held = false, .warm_remaining = target,
+            .first_use_deadline = frame + 5400});
         std::printf("Courtyard warm: start frame=%llu\n", (unsigned long long)frame);
     }
     for (auto& b : host) {
@@ -397,7 +403,9 @@ void StagingBufferPool::TrimRing(Ring& ring, u64 keep, u64 idle_frames) {
 
 void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_frames) {
     std::erase_if(cache, [this, idle_frames](const LargeBuffer& entry) {
-        return !entry.reserved && !entry.held && frame - entry.last_used_frame >= idle_frames &&
+        // The intro lasts ~4000 ticks. Only the unused scene hint gets extra time.
+        return !entry.reserved && !entry.held && frame >= entry.first_use_deadline &&
+               frame - entry.last_used_frame >= idle_frames &&
                scheduler.IsFree(entry.tick);
     });
 }

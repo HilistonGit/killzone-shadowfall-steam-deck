@@ -61,3 +61,11 @@ class Patriot(unittest.TestCase):
         self.assertAlmostEqual(excess_ms(frames, 1, 2), 20)
         self.assertAlmostEqual(excess_ms(frames, 0, 1), 100 - 1000 / 30 - 20)
         self.assertEqual(excess_ms(frames, 0, .9), 0)
+
+    def test_copy_profile(self):
+        from deck_patriot_transition import transition_runs
+        _, (a, b) = transition_runs('pilot', 'build', 'seed', 'catalog', 'AB', 'copy')
+        for key in ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
+            self.assertEqual(b['env'].pop(key), 'Courtyard')
+        self.assertIn('h:176:1', a['env']['GOW3_STAGING_RESERVE_LAYOUT'])
+        self.assertEqual(a, dict(b, name=a['name']))

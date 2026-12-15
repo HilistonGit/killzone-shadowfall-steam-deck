@@ -1,8 +1,11 @@
 """Paired warm-cache Courtyard transition captures, with no cutscene skip."""
 from deck_patriot_plan import plan
+from deck_patriot_report import excess_ms
 
 
-def transition_runs(prefix, build, seed, catalog, variants='ABBA'):
+def transition_runs(prefix, build, seed, catalog, variants='ABBA', experiment='reserve'):
+    if experiment not in ('reserve', 'copy'):
+        raise ValueError('Unknown transition experiment')
     if not variants or set(variants) - {'A', 'B'}:
         raise ValueError('Expected A/B variants')
     scenario, _ = plan(prefix, build, 'Courtyard', original=True)
@@ -10,7 +13,10 @@ def transition_runs(prefix, build, seed, catalog, variants='ABBA'):
     runs = []
     for index, variant in enumerate(variants, start=1):
         _, run = plan(prefix, build, 'Courtyard', original=True,
-                      reserve_mib=176 if variant == 'B' else 160)
+                      reserve_mib=176 if experiment == 'copy' or variant == 'B' else 160)
+        if experiment == 'copy' and variant == 'B':
+            run['env'].update(GOW3_GUARDED_COPY_LEVEL='Courtyard',
+                              GOW3_DIRECT_COPY_LEVEL='Courtyard')
         run.update(name=f'{prefix}-{index}{variant}', cache='seeded', cache_seed=seed, seconds=140)
         run['env']['KZSF_SHADER_CATALOG_DIR'] = catalog
         runs.append(run)
@@ -55,20 +61,28 @@ def transition_metrics(folder):
         raise ValueError('Incomplete recording')
     game = (folder / 'capture-game.log').read_text(errors='replace')
     errors = (folder / 'capture-errors.log').read_text(errors='replace')
-    if 'SectionProfile: name=Courtyard timer_labels=1' not in errors:
+    env = manifest['overrides']
+    guarded = int('Courtyard' in env.get('GOW3_GUARDED_COPY_LEVEL', '').split(','))
+    direct = int('Courtyard' in env.get('GOW3_DIRECT_COPY_LEVEL', '').split(','))
+    expected = f'SectionProfile: name=Courtyard timer_labels=1 guarded_copy={guarded} direct_copy={direct}'
+    if expected not in errors.splitlines():
         raise ValueError('No Courtyard timer label activation')
     samples = json.loads((folder / 'telemetry.json').read_text())
+    print(expected, 'shader-ro MiB', re.findall(r'shader-ro (\d+) MiB', game)[-8:])
     peak, end_s = max((ms, t) for t, ms in frames if 60 <= t < 80)
     print(peak_faults(samples, end_s, peak))
     print(folder.name, 'new large allocations', game.count('request 178147328 allocate'),
           'peak staging ms', max(map(float, re.findall(r'nested staging allocation ([0-9.]+) ms', game)), default=None))
-    for start, end in [(60, 80), (105, 135)]:
+    for start, end in [(60, 80), (68, 80), (105, 135)]:
         times = sorted(dt for t, dt in frames if start <= t < end)
         rows = [r for r in samples if start <= r['elapsed_s'] < end]
         print(start, end, 'FPS/p95/p99/max', *(round(v, 2) for v in (
             1000 / median(times), times[int(.95 * len(times))],
             times[int(.99 * len(times))], times[-1])),
             '>50/100', sum(t > 50 for t in times), sum(t > 100 for t in times),
+            'excess30 ms', round(excess_ms(frames, start, end)),
+            'PSI full ms', round((rows[-1]['memory_psi_total_us']['full'] -
+                                  rows[0]['memory_psi_total_us']['full']) / 1000),
             'swap MiB', round(max(r['VmSwap_mib'] for r in rows)),
             'initial free MiB', round(rows[0]['system_memory_kib']['MemAvailable'] / 1024))
 

@@ -89,3 +89,23 @@ def growth_pair(prefix, build, seed):
             env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard', GOW3_GUARDED_COPY_LEVEL=sections,
                        GOW3_DIRECT_COPY_LEVEL=sections)
         yield scene, run
+
+
+def growth_turn(name, build, seed):
+    """03-05 route candidate. The original loop faces a wall after its first strafe."""
+    scene, run = packaged(name, build, 3, 5, seed)
+    # Keep control inputs identical through the first checkpoint screenshot.
+    events = [event for event in scene['capture'] if event['at_s'] < 10]
+    # The second strafe ends at t=11. Back off and turn to the marker on the right.
+    path = [(11, 'ly=245', .55), (12, 'rx=240', .56),
+            (14, 'ly=35', 1.1), (16, 'lx=240', .65),
+            (18, 'rx=215', .42), (20, 'ly=0', 2.4),
+            (24, 'lx=0', 1.4), (26, 'rx=0', .55),
+            (28, 'ly=0', 3), (32, 'ly=255', 1.5),
+            (34, 'rx=255', .95), (36, 'ly=0', 4),
+            (41, 'lx=240', 1.6), (43, 'rx=30', .62), (45, 'ly=0', 4)]
+    events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path)
+    scene.update(id='growth-turn-03-05', capture=events,
+                 screenshots_s=[2, 8, 10, 13, 16, 19, 23, 27, 31, 35, 40, 44, 49])
+    run.update(seconds=51)
+    return scene, run

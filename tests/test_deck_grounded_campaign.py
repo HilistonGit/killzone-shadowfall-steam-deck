@@ -100,3 +100,17 @@ class Grounded(unittest.TestCase):
             self.assertEqual(env['GOW3_DIRECT_COPY_LEVEL'], 'Courtyard,Section_Growth_Chamber')
             self.assertEqual(env['GOW3_GUARDED_COPY_LEVEL'], env['GOW3_DIRECT_COPY_LEVEL'])
             self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', env)
+
+
+    def test_growth_turn(self):
+        from deck_grounded_campaign import growth_turn
+        scene, run = growth_turn('turn', 'image', 'seed')
+        self.assertEqual(scene['requested_checkpoint'], 5)
+        self.assertEqual(run['seconds'], 51)
+        self.assertLess(max(scene['screenshots_s']), run['seconds'])
+        end = 0
+        for event in scene['capture']:
+            self.assertGreaterEqual(event['at_s'], end)
+            self.assertRegex(event['input'], r'^[lr][xy]=\d+( [lr][xy]=\d+)*$')
+            end = event['at_s'] + event['seconds']
+        self.assertLess(end, run['seconds'])

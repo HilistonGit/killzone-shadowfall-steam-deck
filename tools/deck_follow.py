@@ -4,13 +4,20 @@ import re
 
 # Preserve unreviewed opening movies. Extend this list from visual evidence only.
 INTRO = {(1, 2), (2, 1), (6, 1), (7, 1), (9, 4)}
-START = {(4, 1): 175, (5, 1): 84, (2, 3): 20}
+START = {(4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
 
 
 def configure(scene, run, card, *, vertical=False):
     if card in INTRO:
         return
     start = START.get(card, 14)
+    if card == (6, 4):
+        # The upper landing ends at 60 s. Additional cycles just press into a railing.
+        run['seconds'] = 63
+        scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 63]
+    if card == (3, 2) and vertical:
+        run['seconds'] = 53
+        scene['screenshots_s'] = [2, 8, 10, 12] + list(range(14, 52, 2))
     end = run['seconds'] - 3
     if end - start < 12:
         raise ValueError('Insufficient camera window')
@@ -21,7 +28,7 @@ def configure(scene, run, card, *, vertical=False):
                       GOW3_BENCH_LOOK='0.58,11,0.54,8' if vertical else '0.88,12,0.17,7')
     # Preserve bespoke routes. Else steer through alternating short arcs and
     # back away before turning, instead of holding forward against geometry.
-    if not vertical and card in {*START, (4, 2), (3, 5)}:
+    if not vertical and card in {(4, 1), (5, 1), (2, 3), (4, 2), (3, 5)}:
         return
     events = []
     for i, t in enumerate(range(start, end - 9, 10)):
@@ -35,6 +42,16 @@ def configure(scene, run, card, *, vertical=False):
             path = [(0, f'ry={up}', .55), (1, 'ly=0', 2.5), (4, f'ry={down}', .55),
                     (5, f'rx={turn}', .65), (6, 'ly=32', 2), (8, 'ly=235', 1)]
         events.extend(dict(at_s=t+dt, input=pad, seconds=s) for dt, pad, s in path)
+    if card == (3, 2) and vertical:
+        # Enter the shaft and pitch down before inertia carries us to the far wall.
+        route = [(14, 'ly=0', 2.3), (16.4, 'ry=255', 1.65), (18.2, 'ly=0', 5),
+                 (23.5, 'ly=255', 1.1), (25, 'ry=0', 1.55), (27, 'lx=42', .8),
+                 (28, 'ly=0', 2), (30.4, 'ry=0', 1.6), (32.2, 'ly=0', 5),
+                 (38, 'ly=255', 2), (40.5, 'ry=255', 1.6), (43, 'ly=255', 3)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (6, 4):
+        events.extend([dict(at_s=54, input='ly=24', seconds=2.4),
+                       dict(at_s=57, input='ly=220', seconds=1.1)])
     scene['capture'] = events
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
 
@@ -54,5 +71,17 @@ def check(log, poses, mode):
         raise ValueError('Insufficient movement for camera comparison')
     if mode == 'vertical' and spread[2] < 2:
         raise ValueError('Vertical travel not demonstrated')
-    return dict(mode=mode, samples=len(points), span_xyz=spread, moving_samples=moving)
+    # Oscillating in a corner can accumulate a large path length. Mark intervals
+    # with little spatial coverage for visual review even if the sticks moved.
+    confined = []
+    for i, (start, _) in enumerate(anchors):
+        if anchors[-1][0] - start < 15:
+            break
+        if confined and start < confined[-1][1]:
+            continue
+        chunk = [a for t, a in anchors[i:] if t < start + 15]
+        if max(max(axis) - min(axis) for axis in zip(*chunk)) < 2:
+            confined.append([start, start + 15])
+    return dict(mode=mode, samples=len(points), span_xyz=spread, moving_samples=moving,
+                confined_s=confined)
 

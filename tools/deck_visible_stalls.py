@@ -185,6 +185,28 @@ def clock_alignment(frames, log, origin):
             i = hits[0]
             anchors[i] = None if i in anchors else times[i]-t
     values = [v for v in anchors.values() if v is not None]
+    if len(values) >= 5:
+        offset = median(values)
+        if max(abs(v-offset) for v in values) <= .002:
+            return offset, len(values)
+
+    # At sustained 20-24 FPS, isolated 41-50 ms matches collide frequently.
+    # Require unique five-frame signatures, disjoint in BOTH timelines.
+    # Never fit against a stall or discard inconsistent sequence offsets.
+    values = []
+    last_i = last_j = -1
+    for i, (t, ms) in enumerate(frames):
+        if i-last_i < 5 or not 41 <= ms < 50:
+            continue
+        if not all(0 < frames[i-k][1] < 50 for k in range(5)):
+            continue
+        hits = [j for j in range(max(5, bisect_left(times, t-.15)), bisect_right(times, t+.15))
+                if all(abs((times[j-k]-times[j-k-1])*1000-frames[i-k][1]) < .4
+                       for k in range(5))]
+        if len(hits) != 1 or hits[0]-last_j < 5:
+            continue
+        last_i, last_j = i, hits[0]
+        values.append(times[last_j]-t)
     if len(values) < 5:
         return None
     offset = median(values)

@@ -169,6 +169,26 @@ class VisibleStalls(unittest.TestCase):
         match_gpu_timeouts(rows, 44039, line)
         self.assertEqual(len(rows[0]['amdgpu_timeout_s']), 1)
 
+    def test_dense_alignment_uses_independent_sequences(self):
+        from deck_visible_stalls import clock_alignment
+        frames, lines = [], []
+        for i in range(5):
+            t = (i+1)*1000
+            lines.append(f'LatencyFrame ts_us={(t+55)*1000}')
+            for ms in (33, 33, 32, 31, 44):
+                t += ms
+                frames.append((t/1000, ms))
+                lines.append(f'LatencyFrame ts_us={(t+55)*1000}')
+            # Duplicate isolated matches for each interval.
+            lines.append(f'LatencyFrame ts_us={(t+99)*1000}')
+        log = '\n'.join(lines)
+        result = clock_alignment(frames, log, 0)
+        self.assertAlmostEqual(result[0], .055)
+        self.assertEqual(result[1], 5)
+        self.assertIsNone(clock_alignment(frames[:-1], log, 0))
+        shifted = [(t + (.01 if t > 5 else 0), ms) for t, ms in frames]
+        self.assertIsNone(clock_alignment(shifted, log, 0))
+
     def test_alignment_excludes_stalls_and_inconsistent_offsets(self):
         from deck_visible_stalls import clock_alignment
         frames = [(t, 44) for t in range(1, 6)]

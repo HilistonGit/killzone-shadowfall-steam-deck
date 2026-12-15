@@ -52,6 +52,23 @@ class VisibleStalls(unittest.TestCase):
         for altered in (log.replace('seq=8', 'seq=9'), log[:-1] + 'c'):
             self.assertIsNone(guest_evidence(rows, altered, 1, tasks)[0]['frame_gap']['guest_update_gap_ms'])
 
+    def test_futex_tags(self):
+        from deck_bench import futex_tag
+        from deck_visible_stalls import scheduler_samples
+        from unittest.mock import MagicMock
+        task, tags = MagicMock(), {}
+        read = task.__truediv__.return_value.read_text
+        def tag(line):
+            read.return_value = line
+            return futex_tag(task, "futex_do_wait", tags)
+        self.assertEqual([tag(x) for x in ("running", "202 0xab 0x81", "202 0xab 0x89",
+                         "202 0xab 0", "202 0xcd 0x80")], ["", "", "F1", "F1", "F2"])
+        read.side_effect = PermissionError()
+        self.assertEqual(tag(""), "")
+        rows = [dict(monotonic_s=t, state="S", wchan="futex", cpu_ns=0,
+                     ready_ns=0, futex_tag=f) for t, f in enumerate(["F1", "", "F2"])]
+        self.assertEqual(scheduler_samples(rows, 0, 0, 2)["futex_tags"], {"F1": 1})
+
     def test_submit_samples_only_inside_unique_wait(self):
         from deck_visible_stalls import guest_evidence, frame_gaps
         line = 'LatencySubmitDone ts_us=1060000 release_us=1100000 wait_at_end=1\n'

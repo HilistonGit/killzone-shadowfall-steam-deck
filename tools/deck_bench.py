@@ -24,10 +24,27 @@ import deck_camera
 NEUTRAL = 'lx=128 ly=128 rx=128 ry=128'
 
 
+def futex_tag(task, channel, tags):
+    """Linux x86-64 SYS_futex. Keep addresses local to this sampler."""
+    if 'futex' not in channel:
+        return ''
+    try:
+        fields = (task / 'syscall').read_text().split()
+        if len(fields) < 3 or fields[0] != '202':
+            return ''
+        address, operation = int(fields[1], 0), int(fields[2], 0) & 127
+        if operation not in (0, 9) or not address:
+            return ''
+        return tags.setdefault(address, f'F{len(tags)+1}')
+    except (OSError, ValueError):
+        return ''
+
+
 def sample_thread_wait(task, path, deadline):
     with path.open('w', newline='') as output:
         writer = csv.writer(output)
-        writer.writerow(('monotonic_s', 'state', 'wchan', 'cpu_ns', 'ready_ns'))
+        writer.writerow(('monotonic_s', 'state', 'wchan', 'cpu_ns', 'ready_ns', 'futex_tag'))
+        tags = {}
         while time.monotonic() < deadline:
             try:
                 state = (task / 'stat').read_text().rsplit(')', 1)[1].split()[0]
@@ -35,7 +52,8 @@ def sample_thread_wait(task, path, deadline):
                 cpu_ns, ready_ns, _ = (task / 'schedstat').read_text().split()
             except (FileNotFoundError, ProcessLookupError):
                 break
-            writer.writerow((time.monotonic(), state, channel, cpu_ns, ready_ns))
+            writer.writerow((time.monotonic(), state, channel, cpu_ns, ready_ns,
+                             futex_tag(task, channel, tags)))
             time.sleep(.003)
 
 

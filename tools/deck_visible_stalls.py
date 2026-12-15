@@ -94,6 +94,7 @@ def scheduler_samples(tasks, origin, start, end):
             cpu_ms=(int(last['cpu_ns'])-int(first['cpu_ns']))/1e6,
             ready_ms=(int(last['ready_ns'])-int(first['ready_ns']))/1e6,
             states=dict(Counter(s['state'] for s in samples)),
+            futex_tags=dict(Counter(s["futex_tag"] for s in samples if s.get("futex_tag"))),
             waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
 
 

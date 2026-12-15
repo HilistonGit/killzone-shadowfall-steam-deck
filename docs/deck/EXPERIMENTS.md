@@ -1321,3 +1321,11 @@ coverage-1215-232340-1-1-0502 Section_Urban flags 000. route-004 at 20 s shows R
 coverage-1215-232340-1-1-1-0504, Section_Shanty. Approach 14–32 s median 30.06 FPS p95/p99 37.13/49.83 ms, 5 >50, max 66.83 at 22.387 s, unique submit overlap 49.877 ms, no staging. 32–96 s confined at the railing (Y=236.56), p99 35.66 ms, excluded from traversal. route-015 shows walkway. Preserve approach and test movement parallel to rail in future plans. Verify X range exceeds 2.56 and clearance visually.
 
 Remote platform-1215-235910 audit before launch. Both 0101 and 0502 ABBA plans use identical paired build 45ff1789, seed patriot-1215-120933, scenario per card, 720p, 50% LOD, 80 C. Native pacing in launcher sets GOW3_VBLANK_HZ=60 and GOW3_FPS_LIMIT=0 despite scenario fps_limit setting. Only Childhood guarded/direct or Urban timer selection differs in requested environments. Actual flags and phase matches must still be verified.
+
+### 2026-12-16 — chapter 7 remaining cards and 08-01 intro
+
+coverage-1215-232340-1-1-1-0702 SpaceDive 14–96 s median 30.03 FPS p99 35.64 ms peak 66.48 overlaps screenshot. Confined by rails. No periodic corruption among 28 shots. Separately, priority-1215-224447-1-1-1-0701 route-022 Laplacian correlations at offsets 128/256 are .531/-.002 X, .414/-.004 Y. With cosine similarity >.6 at offset 128 the matching strips start every 256 columns and every 240 rows (y=40,280,520), width 128 height 112. Consistent with a 5x3 grid on 1280x720. This does not identify a faulty texture or establish causality. Historical PNG no longer present for direct comparison.
+
+0704 Maintenance 14–40 s median 29.74 p99 51.17 ms. 24.379 s peak 190 ms overlaps a screenshot, 21.525 s peak 112.066 ms independent of screenshots. Tick 2654: two matching blocks recording in each pool, one device and three host wrong sizes. 46.592 ms in two new allocations for 22374400 bytes each. Experimental a619d73 permits idle 32 MiB dynamic block reuse only on exact Section_Maintenance with GOW3_BORROW32_LEVEL, non-deferred host/device, retaining scheduler checks. Confirm borrow log and misses before attributing any gain. New comparison excludes shots around both spikes and tests input after the route.
+
+0801 pyrrhus_deep first 100 s shows ongoing story dialogue. Record passive sample, no flight claim.

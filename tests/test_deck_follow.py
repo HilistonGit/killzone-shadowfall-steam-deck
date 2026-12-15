@@ -17,6 +17,15 @@ class Follow(unittest.TestCase):
             self.assertLessEqual(a['at_s'] + a['seconds'], b['at_s'])
         self.assertLessEqual(events[-1]['at_s'] + events[-1]['seconds'], run['seconds'])
 
+    def test_maintenance_comparison(self):
+        from deck_grounded_campaign import maintenance_comparison
+        a, b = [maintenance_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(b[1]['env'].pop('GOW3_BORROW32_LEVEL'), 'Section_Maintenance')
+        self.assertEqual(a, b)
+        self.assertFalse(any(16 <= t <= 27 for t in a[0]['screenshots_s']))
+        self.assertEqual(a[1]['max_temp'], 80)
+        self.assertEqual(a[1]['env']['GOW3_BENCH_SURVIVAL'], '1')
+
     def test_shanty_walkway(self):
         from deck_grounded_campaign import coverage_plan
         routes, suite = coverage_plan("extra", "build", "seed", "/bench")
@@ -50,7 +59,7 @@ class Follow(unittest.TestCase):
                 self.assertEqual(scene["expected_start_section"], "Section_Urban")
                 self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
                 self.assertNotIn("GOW3_BENCH_LOOK", run["env"])
-            elif card in ("01-01", "03-01", "09-04"):
+            elif card in ("01-01", "03-01", "08-01", "09-04"):
                 self.assertFalse(scene["capture"])
                 self.assertNotIn("GOW3_BENCH_FLIGHT", run["env"])
             else:

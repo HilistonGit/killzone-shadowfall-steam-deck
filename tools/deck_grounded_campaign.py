@@ -211,7 +211,7 @@ def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
             for step in scene['setup']:
                 if step.get('input') == 'down':
                     step['seconds'] = .08
-        if card in ('01-01', '03-01', '09-04'):
+        if card in ('01-01', '03-01', '08-01', '09-04'):
             # Video only until reviewed. No skip or steering during playback.
             scene['capture'] = []
         if card == '04-02' and guard_trains:
@@ -499,6 +499,22 @@ def sewers_reuse_comparison(name, build, seed, *, candidate):
                       GOW3_TRACE_STAGING_MISSES='1')
     if candidate:
         run['env']['GOW3_RETAIN_TRIPLET_LEVEL'] = 'Sewers'
+    return with_native_probes(scene, run)
+
+
+def maintenance_comparison(name, build, seed, *, candidate):
+    """Match the 07-04 corridor, excluding screenshot work from the loading burst."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 7, 4, seed)
+    configure(scene, run, (7, 4))
+    scene['expected_observed_section'] = 'Section_Maintenance'
+    scene['screenshots_s'] = [10, 15, 29, 34]
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 37]
+    run['seconds'] = 40
+    run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',
+                      GOW3_BENCH_FLIGHT='14,23,0,0,0,0,0')
+    if candidate:
+        run['env']['GOW3_BORROW32_LEVEL'] = 'Section_Maintenance'
     return with_native_probes(scene, run)
 
 

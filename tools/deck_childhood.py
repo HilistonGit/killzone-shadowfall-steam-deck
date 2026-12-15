@@ -20,7 +20,32 @@ def window(frames, start, end):
                 over50=sum(v > 50 for v in values), over100=sum(v > 100 for v in values))
 
 
-def analyze(folder):
+def thread_cost(samples, log, start, end, hz):
+    '''CPU time for persistent threads only. Use Deck getconf CLK_TCK, not display Hz.'''
+    if hz <= 0 or not math.isfinite(hz):
+        raise ValueError('Invalid clock tick rate')
+    rows = [s for s in samples if start <= s['elapsed_s'] <= end]
+    if len(rows) < 2 or rows[-1]['elapsed_s'] - rows[0]['elapsed_s'] < .9 * (end-start):
+        raise ValueError('Insufficient thread history')
+    left, right = rows[0], rows[-1]
+    flips = [int(t)*1000 for t in re.findall(r'LatencyFrame ts_us=(\d+)', log)]
+    count = sum(left['monotonic_ns'] < t <= right['monotonic_ns'] for t in flips)
+    if not count:
+        raise ValueError('Missing native frames')
+    def threads(s):
+        return {(t['tid'], t['name']): t['system_ticks'] for t in s['threads']}
+    first, last = threads(left), threads(right)
+    common = set.intersection(*(set(threads(s)) for s in rows))
+    costs = [(last[k]-first[k], k) for k in common]
+    if not costs or any(delta < 0 for delta, _ in costs):
+        raise ValueError('Missing or reset system counters')
+    scale = 1000 / (hz * count)
+    return dict(native_frames=count, system_ms_per_flip=round(sum(x for x, _ in costs)*scale, 3),
+                busiest=[dict(tid=k[0], name=k[1], system_ms_per_flip=round(x*scale, 3))
+                         for x, k in sorted(costs, reverse=True)[:3]])
+
+
+def analyze(folder, hz=None):
     def read(name):
         return json.loads((folder/name).read_text())
     m = read('manifest.json')
@@ -45,10 +70,17 @@ def analyze(folder):
         raise ValueError('No MangoHud clock alignment')
     offset, count = alignment
     frames = [(t+offset-anchor, ms) for t, ms in frames]
-    return dict(run=folder.name, flags=''.join(flags.pop()), camera_s=round(anchor, 4),
+    cpu = thread_cost(read('telemetry.json'), (folder/'capture-game.log').read_text(errors='replace'),
+                      anchor+2, anchor+20, hz) if hz is not None else None
+    return dict(cpu=cpu, run=folder.name, flags=''.join(flags.pop()), camera_s=round(anchor, 4),
                 anchors=count, boundary=window(frames, 0, 2), scene=window(frames, 2, 20))
 
 
 if __name__ == '__main__':
-    for arg in sys.argv[1:]:
-        print(json.dumps(analyze(Path(arg))))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--clk-tck', type=int)
+    parser.add_argument('folders', nargs='+')
+    args = parser.parse_args()
+    for arg in args.folders:
+        print(json.dumps(analyze(Path(arg), args.clk_tck)))

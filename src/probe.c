@@ -1381,10 +1381,10 @@ static void bench_camera_update(uintptr_t view, double now) {
                 return;
             }
             bench_camera_origin=requested;
-            fprintf(stderr,"BenchFlight marker observed after %.3f s\n",now-requested);
+            fprintf(stderr,"BenchFlight marker delay %.3f s\n",now-requested);
         }
         bench_camera_start_file=NULL;
-        fprintf(stderr,"BenchFlight capture origin ts_us=%.0f\n",now*1000000.);
+        fprintf(stderr,"BenchFlight capture origin ts_us=%.0f\n",bench_camera_origin*1000000.);
     }
     const double elapsed=now-bench_camera_origin;
     if (elapsed < bench_flights[0].start) return;

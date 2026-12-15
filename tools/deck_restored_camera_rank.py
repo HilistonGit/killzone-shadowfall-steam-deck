@@ -1,5 +1,6 @@
 """Rank verified campaign checkpoints by frame time after native camera restoration."""
 import argparse
+from deck_camera import flight_origins_us
 import csv
 import json
 import re
@@ -17,7 +18,7 @@ def restored_window(run, settle_seconds=2):
     restores = re.findall(r"BenchFlight finished elapsed=([\d.]+); native camera restored", errors)
     if len(restores) != 1:
         return None
-    origins = re.findall(r"^BenchFlight capture origin ts_us=(\d+)$", errors, re.M)
+    origins = flight_origins_us(errors)
     if len(origins) > 1:
         return None
     # Older recordings may only contain the host-issued flight start.

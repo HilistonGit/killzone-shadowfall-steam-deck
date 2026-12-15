@@ -1,7 +1,19 @@
 """Read actual rendered world-camera pose and align it using bounded controller pulses."""
 import json
 import math
+import re
 import time
+
+
+def flight_origins_us(log):
+    """Old follow runs logged observation time despite using the requested origin."""
+    stamps = [int(x) for x in re.findall(r'^BenchFlight capture origin ts_us=(\d+)$', log, re.M)]
+    delays = re.findall(r'^BenchFlight marker observed after (\d+\.\d+) s$', log, re.M)
+    if delays:
+        if len(delays) != 1 or len(stamps) != 1:
+            raise ValueError('Ambiguous follow clock')
+        stamps[0] -= round(float(delays[0])*1e6)
+    return stamps
 
 
 def validate_capture_flight(route, seconds):
@@ -122,4 +134,5 @@ def validate_flight(log, route, requirements=None):
         raise RuntimeError('Requested look-around was not observed')
     return dict(completed=True, heading_span=heading_span, pitch_span=pitch_span, max_displacement=distance, path_length=path_length, bounds=bounds,
                 poses=poses, player_teleported=False,
-                clock=('seconds since capture marker observed' if 'BenchFlight capture origin' in log else 'monotonic seconds since native hook installation, not capture start'))
+                clock=('seconds since controller replay start' if 'BenchFlight marker ' in log else
+                       'seconds since capture marker observed' if 'BenchFlight capture origin' in log else 'monotonic seconds since native hook installation, not capture start'))

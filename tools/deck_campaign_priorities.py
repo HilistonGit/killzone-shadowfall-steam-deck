@@ -1,5 +1,6 @@
 """Rank candidate gameplay hitches in a collected campaign suite."""
 import argparse
+from deck_camera import flight_origins_us
 from collections import Counter
 import csv
 import json
@@ -211,7 +212,7 @@ def inspect_run(folder, manifest=None):
     camera_log = folder / "capture-errors.log"
     if is_flight and camera_log.is_file():
         camera_text = camera_log.read_text(encoding="utf-8", errors="replace")
-        origins = re.findall(r"^BenchFlight capture origin ts_us=(\d+)$", camera_text, re.M)
+        origins = flight_origins_us(camera_text)
         starts = re.findall(r"^BenchFlight started elapsed=([0-9]+\.[0-9]+) ", camera_text, re.M)
         if len(origins) == len(starts) == 1:
             first_update = int(origins[0]) / 1e6 + float(starts[0])

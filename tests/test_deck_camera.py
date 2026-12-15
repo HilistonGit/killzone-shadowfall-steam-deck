@@ -14,6 +14,16 @@ def matrix(degrees):
 
 
 class CameraTests(unittest.TestCase):
+    def test_marker_time(self):
+        old = 'BenchFlight marker observed after 2.224 s\nBenchFlight capture origin ts_us=47234624526\n'
+        new = 'BenchFlight marker delay 2.224 s\nBenchFlight capture origin ts_us=47232400994\n'
+        self.assertEqual(camera.flight_origins_us(old), [47232400526])
+        self.assertEqual(camera.flight_origins_us(new), [47232400994])
+        self.assertEqual(camera.flight_origins_us('BenchFlight capture origin ts_us=111'), [111])
+        self.assertEqual(camera.flight_origins_us(''), [])
+        with self.assertRaises(ValueError):
+            camera.flight_origins_us(old + old)
+
     def test_wraparound_angle(self):
         self.assertAlmostEqual(camera.yaw_error(matrix(179), matrix(-179)), 2)
 

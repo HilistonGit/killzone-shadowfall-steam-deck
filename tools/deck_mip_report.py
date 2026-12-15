@@ -1,5 +1,6 @@
 """Join mip address publications to later large image registrations within one run."""
 from pathlib import Path
+from deck_camera import flight_origins_us
 import argparse,json,re,sys
 p=argparse.ArgumentParser();p.add_argument('suite',type=Path);a=p.parse_args();results=[]
 for manifest in sorted(a.suite.glob('*/manifest.json')):
@@ -9,9 +10,9 @@ for manifest in sorted(a.suite.glob('*/manifest.json')):
  full=d/'runtime-errors-full.log'
  source=full if full.exists() else d/'capture-errors.log'
  raw=source.read_text(errors='replace')
+ origins=flight_origins_us(raw)
+ origin=origins[0] if len(origins)==1 else None
  for line in raw.splitlines():
-  q=re.search(r'BenchFlight capture origin ts_us=(\d+)',line)
-  if q:origin=int(q[1])
   q=re.search(r'BenchFlight pose elapsed=([\d.]+)',line)
   if q:elapsed=float(q[1])
   if 'TextureMipAddress ts_us=' in line:

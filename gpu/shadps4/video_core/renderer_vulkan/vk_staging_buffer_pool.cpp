@@ -461,7 +461,27 @@ void StagingBufferPool::TrimRing(Ring& ring, u64 keep, u64 idle_frames) {
 }
 
 void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_frames) {
-    std::erase_if(cache, [this, idle_frames](const LargeBuffer& entry) {
+    // Base reloads a 64 MiB image shortly after the usual 300-frame expiry.
+    // Extend only one existing device buffer, never a fixed or warming reserve.
+    const VideoCore::Buffer* retained = nullptr;
+    if (&cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
+        KzsfLevelProfile::retain_device64_section.load(std::memory_order_relaxed)) {
+        u64 latest = 0;
+        for (const auto& entry : cache) {
+            if (!entry.reserved && !entry.held && !entry.quick_retire &&
+                !entry.first_use_deadline && entry.buffer->SizeBytes() == 64 * 1_MB &&
+                entry.last_used_frame >= latest) {
+                retained = entry.buffer.get();
+                latest = entry.last_used_frame;
+            }
+        }
+        if (retained && frame - latest == idle_frames && TraceStagingMisses())
+            std::printf("Staging retain64: frame=%llu idle=%llu\n",
+                        (unsigned long long)frame, (unsigned long long)idle_frames);
+    }
+    std::erase_if(cache, [this, idle_frames, retained](const LargeBuffer& entry) {
+        if (entry.buffer.get() == retained && frame - entry.last_used_frame < 600)
+            return false;
         // The intro lasts ~4000 ticks. Only the unused scene hint gets extra time.
         const u64 keep = entry.quick_retire ? std::min<u64>(90, idle_frames) : idle_frames;
         if (entry.reserved || entry.held || frame < entry.first_use_deadline ||

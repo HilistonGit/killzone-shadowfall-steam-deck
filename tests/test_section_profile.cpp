@@ -62,8 +62,8 @@ int main() {
     assert(!TimerLabelsEnabled());
     Enter(nullptr);
     assert(!TimerLabelsEnabled());
-    setenv("GOW3_GUARDED_COPY_LEVEL", "Courtyard", 1);
-    setenv("GOW3_DIRECT_COPY_LEVEL", "Courtyard", 1);
+    setenv("GOW3_GUARDED_COPY_LEVEL", "Courtyard,Section_Landing", 1);
+    setenv("GOW3_DIRECT_COPY_LEVEL", "Courtyard,Section_Landing", 1);
     const auto verify = [](const char* section, bool copy, bool timers) {
         Enter(section);
         assert(guarded_copy_section.load() == copy);
@@ -72,6 +72,9 @@ int main() {
         assert(TimerLabelsEnabled() == timers);
     };
     verify("Courtyard", true, true);
+    verify("Section_Landing", true, true);
+    verify("Section_Landing_2", false, false);
+    verify("Section_Landing", true, true);
     verify("Trains", false, true);
     verify("Courtyard", true, true);
     verify(nullptr, false, false);

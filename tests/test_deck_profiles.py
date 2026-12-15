@@ -20,8 +20,8 @@ class DeckProfiles(unittest.TestCase):
             env = {}
             self.assertTrue(configure(env, dmi))
             self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base,Section_01',
-                                   'GOW3_GUARDED_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall',
-                                   'GOW3_DIRECT_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall'})
+                                   'GOW3_GUARDED_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing',
+                                   'GOW3_DIRECT_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing'})
             explicit = {'KZSF_COURTYARD_PROFILE': 'auto', 'GOW3_PAD_FILE': 'test'}
             self.assertTrue(configure(explicit, dmi))
             self.assertEqual({k:explicit[k] for k in env}, env)

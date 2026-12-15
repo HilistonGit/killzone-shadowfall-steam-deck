@@ -24,7 +24,7 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
     # Mode 1 keeps historical Courtyard-only diagnostic plans reproducible.
     # Enter() also enables timer labels for a guarded copy section.
     sections = 'Courtyard,Tower' if mode == 'auto' else 'Courtyard'
-    copies = sections + ',Section_Growth_Chamber,Section_Wall' if mode == 'auto' else sections
+    copies = sections + ',Section_Growth_Chamber,Section_Wall,Section_Landing' if mode == 'auto' else sections
     # Timer labels can be useful independently of either resource copy path.
     timers = sections + ',Section_Base,Section_01' if mode == 'auto' else sections
     env.update(KZSF_TIMER_LABEL_LEVEL=timers, GOW3_GUARDED_COPY_LEVEL=copies,

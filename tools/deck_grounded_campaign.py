@@ -233,13 +233,13 @@ def label_comparison(name, build, seed, variant, card=(2, 3)):
 
 
 def landing_comparison(name, build, seed, *, candidate):
-    """Compare the deployed Landing policy with labels plus guarded/direct copies."""
+    """Compare the pre-promotion Landing policy with labels plus guarded/direct copies."""
     from deck_follow import configure
     scene, run = packaged(name, build, 8, 3, seed)
     configure(scene, run, (8, 3))
     scene['expected_observed_section'] = 'Section_Landing'
     env = run['env']
-    env['KZSF_COURTYARD_PROFILE'] = 'auto'
+    env['KZSF_COURTYARD_PROFILE'] = '0'
     if candidate:
         env.pop('KZSF_COURTYARD_PROFILE')
         env.update(KZSF_TIMER_LABEL_LEVEL='Section_Landing',

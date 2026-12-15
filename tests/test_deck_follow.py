@@ -52,7 +52,7 @@ class Follow(unittest.TestCase):
         from deck_grounded_campaign import landing_comparison
         a, b = [landing_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
         self.assertEqual(a[0], b[0])
-        self.assertEqual(a[1]['env']['KZSF_COURTYARD_PROFILE'], 'auto')
+        self.assertEqual(a[1]['env']['KZSF_COURTYARD_PROFILE'], '0')
         self.assertNotIn('GOW3_DIRECT_COPY_LEVEL', a[1]['env'])
         self.assertEqual(b[1]['env']['GOW3_DIRECT_COPY_LEVEL'], 'Section_Landing')
         for scene, run in (a, b):

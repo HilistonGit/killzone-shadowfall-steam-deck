@@ -669,6 +669,32 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
             const char* v=std::getenv("GOW3_TEXTURE_FINGERPRINT");
             return v && std::string_view(v)=="1";
         }();
+#ifdef __linux__
+        // Sample page residency before dispatch without dereferencing guest memory.
+        // Return -1 for an unsupported mapping instead of claiming it was swapped.
+        static const bool trace_large = [] {
+            const char* v = std::getenv("GOW3_TRACE_LARGE_RESIDENCY");
+            return v && std::string_view(v) == "1";
+        }();
+        if (trace_large && size == 64_MB) {
+            const auto resident = [](uintptr_t address) -> int {
+                if (sysconf(_SC_PAGESIZE) != 4096) return -1;
+                const auto begin = address & ~uintptr_t(4095);
+                const size_t bytes = 64_MB + (address - begin);
+                std::vector<unsigned char> flags((bytes + 4095) / 4096);
+                if (mincore(reinterpret_cast<void*>(begin), bytes, flags.data()) != 0) return -1;
+                return int(std::count_if(flags.begin(), flags.end(),
+                                         [](unsigned char v) { return (v & 1) != 0; }));
+            };
+            const auto src_pages = resident(device_addr);
+            const auto dst_pages = resident(reinterpret_cast<uintptr_t>(staging.mapped));
+            std::fprintf(stderr,
+                         "LargeUpload64 ts_us=%lld src=%#llx src_resident=%d dst_resident=%d\n",
+                         (long long)std::chrono::duration_cast<std::chrono::microseconds>(
+                             std::chrono::steady_clock::now().time_since_epoch()).count(),
+                         (unsigned long long)device_addr, src_pages, dst_pages);
+        }
+#endif
         const bool trace=fingerprint && size>=8_MB && size<=24_MB;
         if (trace) std::fprintf(stderr,"MipUpload addr=%llx dst=%llx bytes=%u\n",
             (unsigned long long)device_addr,(unsigned long long)staging.mapped,size);

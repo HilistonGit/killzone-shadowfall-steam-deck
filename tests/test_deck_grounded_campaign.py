@@ -8,6 +8,13 @@ from deck_campaign_scenario import LEVELS
 
 
 class Grounded(unittest.TestCase):
+    def test_forest_separates_loading_and_movement(self):
+        scene, _ = grounded('forest', 'build', 2, 3, 'catalog')
+        route = scene['capture']
+        self.assertEqual(route[0]['at_s'], 20)
+        self.assertEqual(sum(e['input'].startswith('ly=') for e in route), 8)
+        self.assertFalse(any('lx=' in e['input'] for e in route))
+
     def test_inventory(self):
         names = set()
         for chapter, count in enumerate(CARD_COUNTS, 1):

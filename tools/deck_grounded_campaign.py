@@ -25,6 +25,13 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
         seconds = {(1, 2): 210, (2, 1): 270, (6, 1): 270, (7, 1): 270, (9, 4): 180}.get((chapter, checkpoint), 100)
         events = [dict(at_s=base + t, input=pad, seconds=length)
                   for base in range(4, seconds - 23, 24) for t, pad, length in route]
+        if (chapter, checkpoint) == (2, 3):
+            # Early input gets consumed by the variable Forest load. Keep the
+            # first 20 s separate, then walk short out-and-back legs on the ramp.
+            events = [dict(at_s=start + t, input=pad, seconds=duration)
+                      for start in (20, 40, 60, 80)
+                      for t, pad, duration in ((0, 'ly=46', 2.5), (4, 'rx=178', .55),
+                                               (8, 'rx=77', .55), (12, 'ly=209', 2.5))]
         if (chapter, checkpoint) == (4, 2):
             # The train platform has open sides. Stay near the railing and survey
             # the moving trains. This is a platform sample, not a traversal.

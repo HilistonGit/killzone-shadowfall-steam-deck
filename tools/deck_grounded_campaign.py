@@ -228,3 +228,27 @@ def label_comparison(name, build, seed, variant, card=(2, 3)):
                                      seconds=.18))
     scene['screenshots_s'].append(114)
     return scene, run
+
+
+def landing_comparison(name, build, seed, *, candidate):
+    """Compare the deployed Landing policy with labels plus guarded/direct copies."""
+    from deck_follow import configure
+    scene, run = packaged(name, build, 8, 3, seed)
+    configure(scene, run, (8, 3))
+    scene['expected_start_section'] = 'Section_Landing'
+    env = run['env']
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1',
+               GOW3_PRESENT_FEEDBACK='1')
+    if candidate:
+        env.pop('KZSF_COURTYARD_PROFILE')
+        env.update(KZSF_TIMER_LABEL_LEVEL='Section_Landing',
+                   GOW3_GUARDED_COPY_LEVEL='Section_Landing',
+                   GOW3_DIRECT_COPY_LEVEL='Section_Landing')
+    # Preserve the identical 14–50 s look window. Isolate input after release.
+    for i in range(8):
+        t = run['seconds'] + 2*i
+        scene['capture'].append(dict(at_s=t, input='rx=255' if i % 2 == 0 else 'rx=0',
+                                     seconds=.18))
+    scene['screenshots_s'].extend([52, 69])
+    run['seconds'] += 18
+    return scene, run

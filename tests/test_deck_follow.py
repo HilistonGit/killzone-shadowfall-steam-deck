@@ -43,3 +43,19 @@ class Follow(unittest.TestCase):
                 end = event['at_s'] + event['seconds']
             self.assertLessEqual(end, run['seconds'])
 
+
+    def test_landing_input_after_release(self):
+        from deck_grounded_campaign import landing_comparison
+        a, b = [landing_comparison('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(a[0], b[0])
+        self.assertEqual(a[1]['env']['KZSF_COURTYARD_PROFILE'], 'auto')
+        self.assertNotIn('GOW3_DIRECT_COPY_LEVEL', a[1]['env'])
+        self.assertEqual(b[1]['env']['GOW3_DIRECT_COPY_LEVEL'], 'Section_Landing')
+        for scene, run in (a, b):
+            release = sum(map(float, run['env']['GOW3_BENCH_FLIGHT'].split(',')[:2]))
+            pulses = [e for e in scene['capture'] if e['input'] in ('rx=255', 'rx=0')]
+            self.assertEqual([e['input'] for e in pulses], ['rx=255', 'rx=0'] * 4)
+            self.assertGreaterEqual(pulses[0]['at_s'], release + 3)
+            self.assertLess(pulses[-1]['at_s'] + 1, run['seconds'])
+            self.assertEqual(run['max_temp'], 80)
+            self.assertEqual(run['env']['GOW3_BENCH_SURVIVAL'], '1')

@@ -171,7 +171,7 @@ def priority_plan(prefix, build, seed, directory):
         routes[run['scenario']] = scene
         runs.append(run)
     return routes, dict(runs=runs, remove_generated_out=True, remove_private_caches=True,
-                        archive_extra_recipes=True)
+                        require_catalog_match_for_cleanup=True, archive_extra_recipes=True)
 
 
 def intro_preload(name, build, seed, chapter, *, extended=False):

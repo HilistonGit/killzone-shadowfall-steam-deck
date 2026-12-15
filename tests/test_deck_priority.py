@@ -14,6 +14,8 @@ class Survey(unittest.TestCase):
 
     def test_batch(self):
         routes, plan = priority_plan('suite', 'build', 'seed', '/bench')
+        self.assertTrue(plan['archive_extra_recipes'])
+        self.assertTrue(plan['require_catalog_match_for_cleanup'])
         self.assertEqual(len(routes), len(PRIORITY))
         for card, run in zip(PRIORITY, plan['runs'], strict=True):
             self.assertEqual(run['name'], 'suite-' + card.replace('-', ''))

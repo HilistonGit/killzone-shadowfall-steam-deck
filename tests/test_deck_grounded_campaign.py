@@ -130,3 +130,21 @@ class Grounded(unittest.TestCase):
             self.assertEqual(control['env']['KZSF_COURTYARD_PROFILE'], 'auto')
         with self.assertRaises(ValueError):
             growth_reserve('growth', 'image', 4, 'seed', reserve=True)
+
+
+    def test_wall_walk(self):
+        from deck_grounded_campaign import packaged, wall_walk
+        a, base = wall_walk('wall', 'image', 'seed')
+        b, trial = wall_walk('wall', 'image', 'seed', scoped=True)
+        self.assertEqual(a, b)
+        original, _ = packaged('wall', 'image', 5, 1, 'seed')
+        self.assertEqual([x for x in a['capture'] if x['at_s'] < 100], original['capture'])
+        for key in ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
+            self.assertEqual(trial['env'].pop(key), base['env'].pop(key)+',Section_Wall')
+        self.assertEqual(base, trial)
+        end = 0
+        for e in a['capture']:
+            self.assertGreaterEqual(e['at_s'], end)
+            self.assertRegex(e['input'], r'^[lr][xy]=\d+( [lr][xy]=\d+)*$')
+            end = e['at_s'] + e['seconds']
+        self.assertLess(end, base['seconds'])

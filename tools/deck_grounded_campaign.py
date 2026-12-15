@@ -124,3 +124,27 @@ def growth_reserve(name, build, point, seed, *, reserve):
         # 32 + 21.34 + 21.34 + 25.14 MiB outstanding per memory type on 03-05.
         run['env']['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:8,h:24:2,h:32:2,d:16:8,d:24:2,d:32:2'
     return scene, run
+
+
+def wall_walk(name, build, seed, *, scoped=False):
+    """Preserve the complete intro and the first 100 s of the original 05-01 route."""
+    scene, run = packaged(name, build, 5, 1, seed)
+    scene['id'] = 'wall-crowd-05-01'
+    scene['screenshots_s'] += [105, 113, 120, 130, 140, 150, 160, 170, 179]
+    # The control route reaches the crowd at ~71 s. Avoid any skip buttons.
+    for t, pad, duration in [(100, 'ly=0', 8), (108, 'lx=180 ly=20', 3),
+            (111, 'ly=0', 9), (120, 'lx=75 ly=20', 3), (123, 'ly=0', 8),
+            (131, 'rx=205', .42), (132, 'ly=0', 6), (138, 'lx=0', 2),
+            (140, 'ly=0', 7), (147, 'rx=40', .55), (148, 'ly=0', 9),
+            (157, 'lx=255 ly=45', 2), (159, 'ly=0', 10), (169, 'rx=215', .45),
+            (170, 'ly=0', 9)]:
+        scene['capture'].append(dict(at_s=t, input=pad, seconds=duration))
+    run['seconds'] = 181
+    env = run['env']
+    env.pop('KZSF_COURTYARD_PROFILE')
+    copies = 'Courtyard,Tower,Section_Growth_Chamber'
+    if scoped:
+        copies += ',Section_Wall'
+    env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard,Tower',
+               GOW3_GUARDED_COPY_LEVEL=copies, GOW3_DIRECT_COPY_LEVEL=copies)
+    return scene, run

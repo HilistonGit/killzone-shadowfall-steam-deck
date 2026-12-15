@@ -112,7 +112,7 @@ def configure(scene, run, card, *, vertical=False):
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
 
 
-def check(log, poses, mode):
+def check(log, poses, mode, card=None):
     anchors = [(float(t), list(map(float, xyz.split(',')))) for t, xyz in
                re.findall(r'BenchAnchor elapsed=([\d.]+) xyz=([-\d.,]+)', log)]
     if not poses or len(anchors) != len(poses):
@@ -121,6 +121,13 @@ def check(log, poses, mode):
         if t != p['elapsed_since_hook_s'] or len(a) != 3 or a != p['xyz']:
             raise ValueError('Camera left the native eye position')
     points = [a for _, a in anchors]
+    # Native coordinates alone also track a fall and respawn. The Trains sample
+    # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
+    if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):
+        raise ValueError('Trains camera left the starting platform')
+    if mode == 'surface' and any(math.dist(a, b) > 12 and 0 < t2 - t1 <= .5
+                                 for (t1, a), (t2, b) in zip(anchors, anchors[1:])):
+        raise ValueError('Discontinuous camera path, check for respawn')
     spread = [max(v)-min(v) for v in zip(*points)]
     moving = sum(math.dist(a, b) > .5 for a, b in zip(points, points[4:]))
     if max(spread) < 2 or moving < 8:

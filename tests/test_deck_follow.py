@@ -152,3 +152,12 @@ class Follow(unittest.TestCase):
                 f.write_text(json.dumps(invalid))
                 with self.assertRaises(ValueError):
                     require_observed_section(d, 'Tower')
+
+    def test_surface_respawn_is_not_movement_coverage(self):
+        for card, drop, error in [((4, 2), 3, 'platform'), ((6, 2), 30, 'respawn')]:
+            poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, 932 - (drop if i == 10 else 0)])
+                     for i in range(20)]
+            log = ''.join("BenchAnchor elapsed=%.3f xyz=%.3f,0,%.3f\n" %
+                          (p['elapsed_since_hook_s'], p['xyz'][0], p['xyz'][2]) for p in poses)
+            with self.assertRaisesRegex(ValueError, error):
+                check(log, poses, 'surface', card)

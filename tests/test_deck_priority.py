@@ -65,3 +65,14 @@ class Survey(unittest.TestCase):
             self.assertEqual(b['env'].pop('GOW3_TEXTURE_PRELOAD_TTL_SECONDS'), '90')
             self.assertEqual(a, b)
             self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', a['env'])
+
+    def test_forest_only_changes_labels(self):
+        from deck_grounded_campaign import forest_labels
+        sa, a = forest_labels('same', 'build', 'seed')
+        sb, b = forest_labels('same', 'build', 'seed', enabled=True)
+        self.assertEqual(sa, sb)
+        self.assertEqual(sa['requested_checkpoint'], 3)
+        key = 'KZSF_TIMER_LABEL_LEVEL'
+        self.assertEqual(b['env'].pop(key), a['env'].pop(key) + ',Section_01')
+        self.assertNotIn('Section_01', b['env']['GOW3_DIRECT_COPY_LEVEL'])
+        self.assertEqual(a, b)

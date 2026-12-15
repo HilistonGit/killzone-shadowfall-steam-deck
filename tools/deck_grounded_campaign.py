@@ -188,3 +188,14 @@ def intro_preload(name, build, seed, chapter, *, extended=False):
     env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TEXTURE_PRELOAD='1',
                GOW3_TEXTURE_PRELOAD_TTL_SECONDS='90' if extended else '30')
     return scene, run
+
+
+def forest_labels(name, build, seed, *, enabled=False):
+    """Retest the historical Section_01 label path without enabling direct copies."""
+    scene, run = packaged(name, build, 2, 3, seed)
+    env = run['env']
+    env.pop('KZSF_COURTYARD_PROFILE')
+    copies = 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall'
+    env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard,Tower' + (',Section_01' if enabled else ''),
+               GOW3_GUARDED_COPY_LEVEL=copies, GOW3_DIRECT_COPY_LEVEL=copies)
+    return scene, run

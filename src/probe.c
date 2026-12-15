@@ -1320,7 +1320,25 @@ static void bench_camera_update(uintptr_t view, double now) {
     if (!bench_flight_count || bench_camera_aborted) return;
     if (bench_camera_start_file) {
         if (access(bench_camera_start_file,F_OK)) return;
-        bench_camera_origin=now; bench_camera_start_file=NULL;
+        bench_camera_origin=now;
+        if(bench_follow) {
+            // The first player view may arrive several seconds after the clock
+            // used by controller replay. Use its monotonic origin, not observation time.
+            FILE *marker=fopen(bench_camera_start_file,"r");
+            if(!marker) return;
+            double requested=0.;
+            int parsed=fscanf(marker,"%lf",&requested);
+            fclose(marker);
+            if(parsed!=1) return; // Old runners may still be writing the file.
+            if(!isfinite(requested) || requested>now || now-requested>bench_flights[0].start) {
+                bench_camera_aborted=1;
+                fprintf(stderr,"BenchFlight aborted: invalid or late capture marker\n");
+                return;
+            }
+            bench_camera_origin=requested;
+            fprintf(stderr,"BenchFlight marker observed after %.3f s\n",now-requested);
+        }
+        bench_camera_start_file=NULL;
         fprintf(stderr,"BenchFlight capture origin ts_us=%.0f\n",now*1000000.);
     }
     const double elapsed=now-bench_camera_origin;

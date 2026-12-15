@@ -951,7 +951,9 @@ def run(args):
             if delay:
                 flight_marker_due = time.monotonic() + delay
             else:
-                (dest / "flight.start").write_text(str(time.monotonic()))
+                marker = dest / 'flight.start.tmp'
+                marker.write_text(str(started if overrides.get('GOW3_BENCH_FOLLOW') else time.monotonic()))
+                marker.replace(dest / 'flight.start')
         syscall_started = False
         if args.profile == 'syscall-stacks' and syscall_capture_start_s == 0:
             profilers.start(pid)
@@ -991,7 +993,9 @@ def run(args):
         while time.monotonic()-started < args.seconds+1 or profilers.frame_pending():
             profilers.check()
             if flight_marker_due is not None and time.monotonic() >= flight_marker_due:
-                (dest / "flight.start").write_text(str(time.monotonic()))
+                marker = dest / 'flight.start.tmp'
+                marker.write_text(str(time.monotonic()))
+                marker.replace(dest / 'flight.start')
                 flight_marker_due = None
             if watchdog.reason:
                 raise RuntimeError(watchdog.reason)

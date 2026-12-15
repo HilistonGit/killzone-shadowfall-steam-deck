@@ -56,13 +56,21 @@ def frame_gaps(log, origin):
     previous = None
     misses, dedicated = [], []
     waits, releases = [], []
+    compile_waits = []
     gaps = []
     for line in log.splitlines():
         if line.startswith('LatencyFrame ts_us='):
             stamp = int(line.split('=', 1)[1].split()[0])
             if previous is not None and stamp - previous > 45000:
-                gaps.append((previous, stamp, misses, dedicated))
-            previous, misses, dedicated = stamp, [], []
+                gaps.append((previous, stamp, misses, dedicated, compile_waits))
+            previous, misses, dedicated, compile_waits = stamp, [], [], []
+        elif line.startswith('Shaders: waited '):
+            # CountWait has no timestamp. Preserve log brackets only, never add
+            # this duration to overlapping submit waits or GPU timings.
+            m = re.match(r'Shaders: waited (\d+) ms for a compile: target (0x[\da-f]+|0), '
+                         r'(\d+) px wide, drawn (\d+) frames in a row', line)
+            if m:
+                compile_waits.append(dict(ms=int(m[1]), target=m[2], width=int(m[3]), streak=int(m[4])))
         elif line.startswith(('Staging ring miss:', 'Staging dedicated miss:')):
             target = dedicated if line.startswith('Staging dedicated') else misses
             target.append({k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', line)})
@@ -74,7 +82,7 @@ def frame_gaps(log, origin):
                     releases.append((begin, end))
                 if end - begin > 5000:
                     waits.append((begin, end))
-    for start, end, misses, dedicated in gaps:
+    for start, end, misses, dedicated, compile_waits in gaps:
         near = [(a, b) for a, b in waits if start <= a < end and abs(b-end) <= 5000]
         # A wait can straddle two frames. Keep the existing unique end-of-frame
         # evidence separate from the union of clipped waits over 5 ms.
@@ -90,6 +98,7 @@ def frame_gaps(log, origin):
                    before_final_submit_ms=(final[0][0]-start)/1000 if unique else None,
                    final_submit_in_gap_ms=(min(end, final[0][1])-final[0][0])/1000 if unique else None,
                    long_submit_overlap_ms=covered/1000,
+                   compile_waits_in_log=compile_waits,
                    ring_misses=misses, dedicated_misses=dedicated,
                    submit_wait_ms=(near[0][1]-near[0][0])/1000 if len(near) == 1 else None,
                    submit_bounds_s=[t/1e6-origin for t in near[0]] if len(near) == 1 else None)

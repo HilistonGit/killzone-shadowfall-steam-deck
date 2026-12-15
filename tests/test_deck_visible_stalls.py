@@ -6,6 +6,16 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_wait_brackets_ignore_pre_capture_and_short_frames(self):
+        from deck_visible_stalls import frame_gaps
+        msg = 'Shaders: waited 159 ms for a compile: target 0xabc, 1280 px wide, drawn 3 frames in a row\n'
+        log = (msg + 'LatencyFrame ts_us=1000000\n' + msg + 'LatencyFrame ts_us=1033000\n'
+               + msg + 'LatencyFrame ts_us=1223000\nLatencyFrame ts_us=1343000\n')
+        a, b = frame_gaps(log, 1)
+        self.assertEqual(a['compile_waits_in_log'], [dict(ms=159, target='0xabc', width=1280, streak=3)])
+        self.assertEqual(b['compile_waits_in_log'], [])
+        self.assertEqual(a['long_submit_overlap_ms'], 0)
+
     def test_dedicated_misses_not_counted_as_ring_or_carried_across_frames(self):
         from deck_visible_stalls import frame_gaps
         log = ('LatencyFrame ts_us=1000000\n'

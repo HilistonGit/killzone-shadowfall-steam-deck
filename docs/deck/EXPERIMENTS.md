@@ -816,3 +816,25 @@ Current-build standalone focus retries 180449/180835, eab5c12e: 05-04 and 07-04 
 The clean AppImage 3b1e2cb78fa7a8f2cbbf8270acf92f14eae11a50b37372283e8b0b8b6e0396a8 was built without Tracy from the previous release source plus the display fixes. The extracted files on Deck matched the 23,633-entry inventory. No game binary or game archive was bundled.
 
 Gaming Mode automation 223207 used the regular launcher and controller navigation without an explicit native-menu override. The chapter 6 checkpoint 3 run applied 960×540 and FSR 1 selection, and the second run applied 1280×800 and Off → FSR 1 → FSR 3.1 in the same process. Both set LOD 60%. The latter created the FSR 3 context, retained the HUD and logged the corrected lower strip. The FSR 1 dispatch was measured in the earlier diagnostic build. The clean artifact logged the FSR 1 command and guest dimensions, not the dispatch itself. The clean artifact sent HDR10 Rec.2020 metadata; the Steam brightness badge was previously checked by the user and was not rechecked in this run. On the same doorway the 800p capture scaled static features by about 1.11 on both axes relative to 16:9. Both world runs averaged 30.00 FPS with p99 33.52 and 33.53 ms. Run 223829 verified that the menu Exit command terminated the process with code 0. No manual test or publication.
+
+## 2026-12-15 — 04-01 The Patriot / Courtyard, холодный кеш
+
+Локальная ветка perf/patriot-gameplay. Стенд Gaming Mode, AppImage 3b1e2cb7, 720p, LOD 50%, штатный лимит 30, порог 80 °C, отдельный снимок сохранения, survival через DebugSettings. Контроль по ресурсам terrorist_attack, SectionProfile и скриншотам. Вступление не пропускать. MangoHud log_interval=0 плюс GOW3_FRAME_STATS и GOW3_STREAMING_DIAG. Запись Tracy и RenderDoc в этой серии не включалась. Подмена VK_IMPLICIT_LAYER_PATH плагином Mako исключала системный MangoHud из процесса. Только в автоматическом сценарии сбрасываем эту переменную. Влияние плагина на FPS не измерено. Обычный запуск с текущими настройками игрока не эквивалентен стенду.
+
+Запуски в environment/logs/deck-bench/patriot-1215-<номер>. Для генерации на Deck использовать tools/deck_patriot_plan.py NAME BUILD с --original для v1, --section Courtyard для быстрых меток, --small-batch для C, --catalog SHA256_INDEX для D. Указать локальный снимок на стенде, если исходного нет. Отчёт tools/deck_patriot_report.py RUN_DIR [...]. Версия v1 идёт вперёд с 177 с и упирается в ограждение. Версия v2 с 150 с смещается в стороны, но остаётся возле проёма. Ни одна не доказывает прохождение уровня или боевую нагрузку. Кадры сверять визуально.
+
+| Прогон | Изменение | 105–135 с, медиана FPS | p99 мс | >50 мс | переход, пик мс | ожидание компиляции мс |
+|---|---|---:|---:|---:|---:|---:|
+| A 112906 | v1, без профиля | 24,90 | 58,8 | 71 | 1235 | 164 |
+| B 113359 | v1, KZSF_TIMER_LABEL_LEVEL=Courtyard | 30,03 | 62,5 | 26 | 1383 | 150 |
+| C 113824 | v2, B плюс GOW3_SMALL_UPLOAD_BATCH_LEVEL=Courtyard | 29,99 | 58,0 | 28 | 1098 | 154 |
+| D 114258 | v1, B плюс один рецепт | 30,00 | 59,1 | 34 | 820 | 0 |
+
+Кадр около 67 с относится к переходу в движок. В A зарегистрированы 803 изображения, 1050,2 МиБ потоковых копирований, 24 выделения буферов за 303 мс. Время операций в потоках перекрывается, не складывать. Компиляций в этом кадре нет. В B/C/D вложенные выделения staging заняли 457/255/81 мс. C увеличил число дренирований с 6 до 10 и пиковый VmSwap процесса на переходе с 0 до 342 МиБ. Оставить 128 МиБ. Следующий эксперимент — отделить резервирование и первое касание страниц от чтения ресурсов, фиксировать доступную память перед каждым запуском.
+
+Обработчик PageManager::WriteDisjointTimerLabel проверяет запись гостя по смещению 0x2f8246. Rasterizer::WriteDisjointTimerLabel проверяет владение диапазоном после DrainDrawPipe. B включает этот путь только в Courtyard. В B на 127,93 с кадр 151 мс совпал с 2810 major faults за интервал 127,39–127,96 с. VmSwap вырос позже, однозначно приписывать задержку swap нельзя. До повторного A/B с контролем давления памяти не включать профиль глобально. Старый список deck_play.py для eab5c12e не содержит Courtyard, смена хеша сама по себе регрессию не объясняет.
+
+В A/B на 181,7 с есть Shaders: waited для цели 0x2209d0000 непосредственно перед Stall с 0 compiles. Учитывать отдельный счётчик ожидания асинхронной компиляции. В обоих кешах совпал новый ключ g_0x8a74f429ca35a025.key (SHA-256 29526f7b4831786550abef5556f187ca0b048b1051aaf70b5b7f7db092da7cb6). Каталог D 75715ea6d08351bc3d35a5d40485225ccafc0266af2a55978eff299d3ac249bb подготовил 8599/8599 за 42,64 с. Драйверные бинарники в исходники не добавлялись.
+
+B/D — одинаковый профиль, настройки и маршрут. На 179–185 с худший кадр 197,3 → 63,2 мс. За весь отрезок 177–235 с максимум 197,3 → 67,0 мс, кадров >100 мс 1 → 0, >50 мс 2 → 2, p99 37,0 → 37,4 мс. Скриншоты подтверждают ту же площадь. Оставить рецепт. Пик температуры A/B/C/D 68/69/72/71 °C. Без отдельного повтора не считать редкие задержки устранёнными.
+

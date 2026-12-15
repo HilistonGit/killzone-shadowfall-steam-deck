@@ -6,6 +6,15 @@ from deck_grounded_report import pressure_intervals
 
 
 class Pressure(unittest.TestCase):
+    def test_require_native_catalog_acceptance(self):
+        from deck_grounded_report import catalog_import
+        a = 'Shader catalog: preparing 8805 supplied recipes before play'
+        b = 'Shader catalog: accepted 8805 pipeline recipes, imported 509 blobs'
+        self.assertEqual(catalog_import(a + '\n' + b), dict(recipes=8805, imported_blobs=509))
+        for log in ('', a, b, a + b + b, a + b.replace('8805', '8668')):
+            self.assertIsNone(catalog_import(log))
+
+
     def test_straddling_frame_and_missing_or_reset_counter(self):
         samples = [dict(elapsed_s=i, memory_psi_total_us=dict(full=x))
                    for i, x in enumerate([20, 3020, 0, 100])]

@@ -68,6 +68,14 @@ def rank_windows(report, phases=()):
     return sorted(ranked, key=lambda x: (x['priority'], -x['max_ms'], -x['excess_ms']))
 
 
+def catalog_import(log):
+    prepared = re.findall(r'Shader catalog: preparing (\d+) supplied recipes', log)
+    accepted = re.findall(r'Shader catalog: accepted (\d+) pipeline recipes, imported (\d+) blobs', log)
+    if len(prepared) != 1 or len(accepted) != 1 or prepared[0] != accepted[0][0]:
+        return None
+    return dict(recipes=int(prepared[0]), imported_blobs=int(accepted[0][1]))
+
+
 def shader_waits(game):
     """PendingDraws resets each printed interval. A partial tail need not be logged."""
     intervals = [tuple(map(int, x)) for x in re.findall(
@@ -103,7 +111,9 @@ def screen(folder):
     game = (folder / 'capture-game.log').read_text(errors='replace')
     errors = (folder / 'capture-errors.log').read_text(errors='replace')
     sections = re.findall(r'BenchSection: .*? name=(\S+)', errors)
-    result = dict(assets=manifest.get('level_asset_identity'), sections=sections,
+    proof = folder / 'catalog-startup.log'
+    result = dict(catalog_import=catalog_import(proof.read_text(errors='replace')) if proof.is_file() else None,
+                  assets=manifest.get('level_asset_identity'), sections=sections,
                   review='Confirm scene and movement visually before classifying gameplay',
                   shader_reports=shader_waits(game),
                   compile_waits_ms=[int(t) for t in re.findall(r'Shaders: waited (\d+) ms', game)],

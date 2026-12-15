@@ -1080,6 +1080,11 @@ def run(args):
                 gpu_frame_requested=frame_triggered,
                 outcome='triggered' if slow_capture_ready else 'no_sustained_slow_window'))
         write(dest / 'telemetry-summary.json', telemetry_summary(rows, manifest['hz']))
+        # Startup imports precede the timed route. Preserve only catalog diagnostics.
+        with (dest / 'catalog-startup.log').open('w') as proof:
+            for source in log.parent.glob('*.log'):
+                with source.open(errors='replace') as lines:
+                    proof.writelines(line for line in lines if 'Shader catalog:' in line)
         for p in log.parent.glob('*.log'):
             with p.open('rb') as f:
                 f.seek(offsets.get(p.name, 0))

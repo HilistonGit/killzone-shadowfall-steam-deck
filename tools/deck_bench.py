@@ -576,6 +576,10 @@ def run(args):
                MANGOHUD_CONFIGFILE=str(dest / 'MangoHud.conf'),
                GOW3_GPU_PROFILE='1' if args.profile == 'gpu' else '0')
     env.pop('MANGOHUD_CONFIG', None)
+    # Steam plugins can replace all implicit layers, including MangoHud and Gamescope.
+    if (scenario.get('system_vulkan_layers') and not interactive
+            and Path('/usr/share/vulkan/implicit_layer.d/MangoHud.x86_64.json').is_file()):
+        env.pop('VK_IMPLICIT_LAYER_PATH', None)
     if interactive:
         env.pop('GOW3_PAD_FILE', None)
         env.pop('GOW3_BENCH_CAMERA', None)

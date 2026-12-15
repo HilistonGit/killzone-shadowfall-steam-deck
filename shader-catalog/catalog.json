@@ -4,7 +4,7 @@
   "eboot_sha256": "434e9ac17a2b31fd2e62e7b1f8e2df03b56ee49ca95c5685b0b74431290b2e9f",
   "pipeline_key_version": 5,
   "shader_binary_version": 8,
-  "pipeline_count": 8598,
+  "pipeline_count": 8599,
   "coverage": "partial-observed-recipes",
   "files": [
     {
@@ -95941,6 +95941,11 @@
       "name": "g_0x8a65adb653ed0a50.key",
       "bytes": 1600,
       "crc32": 2495804797
+    },
+    {
+      "name": "g_0x8a74f429ca35a025.key",
+      "bytes": 1600,
+      "crc32": 2234217873
     },
     {
       "name": "g_0x8a7b6fe75b7844e5.key",

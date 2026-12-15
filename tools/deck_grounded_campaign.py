@@ -397,3 +397,14 @@ def elevator_reuse_comparison(name, build, seed, *, candidate):
         run['env']['GOW3_RETAIN_DESCENT_LEVEL'] = scene['expected_observed_section']
     return scene, run
 
+
+
+def industrial_upper_probes(name, build, seed, *, candidate):
+    """Measure camera response on the upper floor, separately from shaft performance."""
+    scene, run = industrial_copy_comparison(name, build, seed, candidate=candidate, retain=True)
+    scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 30]
+    scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 30]
+    run['seconds'] = 35
+    run['env']['GOW3_BENCH_FLIGHT'] = '14,16,0,0,0,0,0'
+    return with_native_probes(scene, run)
+

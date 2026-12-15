@@ -133,6 +133,16 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_industrial_upper_probes(self):
+        from deck_grounded_campaign import industrial_upper_probes
+        a, b = [industrial_upper_probes('test', 'build', 'seed', candidate=x) for x in (False, True)]
+        self.assertEqual(a[0], b[0])
+        events = a[0]['capture']
+        self.assertTrue(all(x['at_s']+x['seconds'] <= 30 for x in events[:-8]))
+        self.assertEqual([x['at_s'] for x in events[-8:]], list(range(35,51,2)))
+        self.assertEqual(a[1]['seconds'], 53)
+        self.assertTrue(all(t < 53 for t in a[0]['screenshots_s']))
+
     def test_elevator_reuse(self):
         from deck_grounded_campaign import elevator_reuse_comparison
         a, b = [elevator_reuse_comparison('test', 'build', 'seed', candidate=x)

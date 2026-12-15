@@ -76,3 +76,16 @@ def tower(name, build, seed, *, reserve=False, catalog=None):
     if catalog:
         env['KZSF_SHADER_CATALOG_DIR'] = catalog
     return scene, run
+
+
+def growth_pair(prefix, build, seed):
+    """Both cards share a section. Compare each card against its own control."""
+    for point, variant in ((5, 'a'), (6, 'b'), (5, 'b'), (6, 'a')):
+        scene, run = packaged(f'{prefix}-0{point}-{variant}', build, 3, point, seed)
+        if variant == 'b':
+            env = run['env']
+            env.pop('KZSF_COURTYARD_PROFILE')
+            sections = 'Courtyard,Section_Growth_Chamber'
+            env.update(KZSF_TIMER_LABEL_LEVEL='Courtyard', GOW3_GUARDED_COPY_LEVEL=sections,
+                       GOW3_DIRECT_COPY_LEVEL=sections)
+        yield scene, run

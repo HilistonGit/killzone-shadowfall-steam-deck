@@ -85,3 +85,18 @@ class Grounded(unittest.TestCase):
         self.assertEqual(env['GOW3_DIRECT_COPY_LEVEL'], 'Tower')
         self.assertEqual(env['GOW3_BENCH_SURVIVAL'], '1')
         self.assertEqual(base['max_temp'], 80)
+
+
+    def test_growth_pair(self):
+        from deck_grounded_campaign import growth_pair
+        runs = list(growth_pair('test', 'image', 'seed'))
+        self.assertEqual([r['name'] for _, r in runs],
+                         ['test-05-a', 'test-06-b', 'test-05-b', 'test-06-a'])
+        self.assertNotEqual(runs[0][0]['setup'], runs[1][0]['setup'])
+        for a,b in [(0,2),(3,1)]:
+            self.assertEqual(runs[a][0], runs[b][0])
+            self.assertEqual(runs[a][1]['env']['KZSF_COURTYARD_PROFILE'], '1')
+            env = runs[b][1]['env']
+            self.assertEqual(env['GOW3_DIRECT_COPY_LEVEL'], 'Courtyard,Section_Growth_Chamber')
+            self.assertEqual(env['GOW3_GUARDED_COPY_LEVEL'], env['GOW3_DIRECT_COPY_LEVEL'])
+            self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', env)

@@ -5,7 +5,7 @@ from pathlib import Path
 from deck_campaign_scenario import selection
 
 
-def plan(name, build, section=None, original=False, small_batch=False):
+def plan(name, build, section=None, original=False, small_batch=False, reserve_mib=160):
     base = Path(__file__).parent
     scenario = json.loads((base / 'deck-scenario-ch05-crowd-walk.json').read_text())
     run = json.loads((base / 'deck-plan-ch05-grounded-walk.json').read_text())['runs'][0]
@@ -41,7 +41,12 @@ def plan(name, build, section=None, original=False, small_batch=False):
         env['GOW3_SMALL_UPLOAD_BATCH_LEVEL'] = section
     if section:
         env['KZSF_TIMER_LABEL_LEVEL'] = section
-    env['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1'
+    # Startup allocation, not a live section switch. Restrict to explicit runs.
+    if reserve_mib not in (160, 176):
+        raise ValueError('Unsupported Patriot reserve')
+    rings = 8 if reserve_mib == 176 else 9
+    env['GOW3_STAGING_RESERVE_LAYOUT'] = (
+        f'h:16:{rings},h:24:1,h:32:1,h:{reserve_mib}:1,d:16:4,d:24:2,d:32:1')
     return scenario, run
 
 
@@ -53,10 +58,11 @@ if __name__ == '__main__':
     parser.add_argument('--original', action='store_true', help='Reproduce the v1 A/B only')
     parser.add_argument('--small-batch', action='store_true', help='64 MiB in selected section only')
     parser.add_argument('--catalog', help='SHA-256 of catalog.index already staged on Deck')
+    parser.add_argument('--reserve-mib', type=int, choices=[160, 176], default=160)
     args = parser.parse_args()
     if not args.name or Path(args.name).name != args.name:
         parser.error('expected a simple run name')
-    scenario, run = plan(args.name, args.build, args.section, args.original, args.small_batch)
+    scenario, run = plan(args.name, args.build, args.section, args.original, args.small_batch, args.reserve_mib)
     if args.catalog:
         if len(args.catalog) != 64 or set(args.catalog) - set('0123456789abcdef'):
             parser.error('expected lowercase catalog SHA-256')

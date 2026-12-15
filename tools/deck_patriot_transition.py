@@ -1,24 +1,18 @@
 """Paired warm-cache Courtyard transition captures, with no cutscene skip."""
-from copy import deepcopy
 from deck_patriot_plan import plan
 
 
 def transition_runs(prefix, build, seed, catalog, variants='ABBA'):
     if not variants or set(variants) - {'A', 'B'}:
         raise ValueError('Expected A/B variants')
-    scenario, base = plan(prefix, build, 'Courtyard', original=True)
+    scenario, _ = plan(prefix, build, 'Courtyard', original=True)
     scenario.update(id='patriot-transition', capture=[], screenshots_s=[2, 55, 90, 120, 138])
-    base.update(cache='seeded', cache_seed=seed, seconds=140)
-    base['env']['KZSF_SHADER_CATALOG_DIR'] = catalog
     runs = []
     for index, variant in enumerate(variants, start=1):
-        run = deepcopy(base)
-        run['name'] = f'{prefix}-{index}{variant}'
-        if variant == 'B':
-            # 178147328 bytes doesn't fit in 160 MiB. Trade one host block
-            # for a larger dedicated reserve, retaining 504 MiB overall.
-            run['env']['GOW3_STAGING_RESERVE_LAYOUT'] = (
-                'h:16:8,h:24:1,h:32:1,h:176:1,d:16:4,d:24:2,d:32:1')
+        _, run = plan(prefix, build, 'Courtyard', original=True,
+                      reserve_mib=176 if variant == 'B' else 160)
+        run.update(name=f'{prefix}-{index}{variant}', cache='seeded', cache_seed=seed, seconds=140)
+        run['env']['KZSF_SHADER_CATALOG_DIR'] = catalog
         runs.append(run)
     return scenario, runs
 

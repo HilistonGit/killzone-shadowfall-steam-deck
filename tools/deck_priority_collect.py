@@ -49,6 +49,9 @@ def summarize(folder, phases=None):
             report['anchor'] = check((folder / 'capture-errors.log').read_text(errors='replace'), poses, mode)
         except (ValueError, KeyError, FileNotFoundError) as error:
             report.update(rank=[], rejected_flight=str(error))
+    if report['rank'] and all((folder / f).is_file() for f in ('telemetry.json', 'events.json')):
+        from deck_visible_stalls import review
+        report['visible_stalls'] = review(folder, phases)
     images = sorted(folder.glob('route-*.png'))
     scores = []
     if images:

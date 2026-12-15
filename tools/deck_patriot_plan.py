@@ -23,8 +23,8 @@ def plan(name, build, section=None):
     env.pop('GOW3_BENCH_LOOK', None)
     for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
         env.pop(key, None)
-        if section:
-            env[key] = section
+    if section:
+        env['KZSF_TIMER_LABEL_LEVEL'] = section
     env['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:9,h:24:1,h:32:1,h:160:1,d:16:4,d:24:2,d:32:1'
     return scenario, run
 

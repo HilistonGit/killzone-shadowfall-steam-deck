@@ -41,3 +41,16 @@ class Patriot(unittest.TestCase):
             index.write_bytes(b'wrong')
             self.assertFalse(valid_bench_catalog(base, str(catalog)))
 
+
+    def test_transition_budget(self):
+        from deck_patriot_transition import transition_runs
+        scene, runs = transition_runs('pilot', 'build', 'seed', 'catalog')
+        self.assertFalse(scene['capture'])
+        self.assertEqual([r['name'][-1] for r in runs], list('ABBA'))
+        for r in runs:
+            layout = r['env'].pop('GOW3_STAGING_RESERVE_LAYOUT')
+            self.assertEqual(sum(int(size) * int(n) for _, size, n in
+                                 (item.split(':') for item in layout.split(','))), 504)
+            self.assertEqual('h:176:1' in layout, r['name'].endswith('B'))
+            r.pop('name')
+            self.assertEqual(r, runs[0])

@@ -56,7 +56,7 @@ inline bool MatchesSection(const char* sections, const char* active) {
     return false;
 }
 // Called by GPU startup and the section observer, outside the fault handler.
-inline void Enter(const char* section) {
+inline void Enter(const char* section, bool epilogue = false) {
     maintenance_borrow.store(
         section && std::strcmp(section, "Section_Maintenance") == 0 &&
         MatchesSection(std::getenv("GOW3_BORROW32_LEVEL"), section),
@@ -86,9 +86,10 @@ inline void Enter(const char* section) {
     const char* forced = std::getenv("GOW3_DISJOINT_TIMER_LABEL_WRITE");
     const char* selected = std::getenv("KZSF_TIMER_LABEL_LEVEL");
     const char* restrict_writer = std::getenv("GOW3_CONSTANT_LABEL_WRITER_ONLY");
-    const bool guarded = !forced && MatchesSection(std::getenv("GOW3_GUARDED_COPY_LEVEL"), section);
+    const bool scoped = epilogue && section && !std::strcmp(section, "Section_01");
+    const bool guarded = !forced && (scoped || MatchesSection(std::getenv("GOW3_GUARDED_COPY_LEVEL"), section));
     guarded_copy_section.store(guarded, std::memory_order_relaxed);
-    direct_copy_section.store(guarded && MatchesSection(std::getenv("GOW3_DIRECT_COPY_LEVEL"), section),
+    direct_copy_section.store(guarded && (scoped || MatchesSection(std::getenv("GOW3_DIRECT_COPY_LEVEL"), section)),
                               std::memory_order_relaxed);
     constant_writer_only.store(guarded || (restrict_writer && std::strcmp(restrict_writer, "1") == 0),
                                std::memory_order_relaxed);

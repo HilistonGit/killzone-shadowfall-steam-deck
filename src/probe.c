@@ -609,7 +609,13 @@ static void bench_section_name(uintptr_t object, uintptr_t accessor, char name[1
         if ((unsigned char)bytes[i] < 32 || (unsigned char)bytes[i] > 126) return;
     }
 }
+#include "episode_scope.h"
+extern uint64_t runtime_episode_evidence(void);
 static void *bench_section_observer(void *unused) {
+    const char *option = getenv("GOW3_EPILOGUE_COPY");
+    const int qualify = option && !strcmp(option, "1");
+    KzEpisodeScope scope = {0};
+    uintptr_t last_scene = 0;
     (void)unused;
     const char *trace_option = getenv("KZSF_BENCH_SECTION_TRACE");
     const int trace_changes = trace_option && !strcmp(trace_option, "1");
@@ -625,8 +631,22 @@ static void *bench_section_observer(void *unused) {
         bench_section_name(object, accessor, name);
         if (name[0] && (scene != bench_section_pointer(manager + 0x1f0) ||
                         object != bench_section_pointer(scene + 0xa0))) name[0] = 0;
-        if (object != last_object || accessor != last_accessor || strcmp(name, last_name)) {
-            gow3gpu_set_active_level(name);
+        int changed = object != last_object || accessor != last_accessor || strcmp(name, last_name);
+        int prior = scope.active;
+        if (qualify) {
+            changed |= scene != last_scene;
+            last_scene = scene;
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            uint64_t ms = (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+            uint64_t hints = runtime_episode_evidence();
+            kz_episode_update(&scope, hints, ms, name, changed);
+            if (trace_changes && (changed || prior != scope.active))
+                fprintf(stderr, "EpisodeScope: name=%s evidence=%u active=%d\n",
+                        name, (unsigned)(hints & 3), scope.active);
+        }
+        if (changed || prior != scope.active) {
+            gow3gpu_set_active_level(scope.active ? "Epilogue/Section_01" : name);
             if (trace_changes)
             fprintf(stderr, "BenchSection: object=%" PRIxPTR " accessor_image_offset=%" PRIxPTR " name=%s\n",
                     object, accessor ? accessor - (uintptr_t)image : 0, name);
@@ -757,7 +777,9 @@ static void install_cheats(Segment *segments, uint64_t count, uint64_t size) {
     static const unsigned char section_signature[] = {0x48,0x8d,0x05,0x65,0x2b,0xe1,0x02,0x48,0x8b,0x00};
     const char *section_profile = getenv("KZSF_TIMER_LABEL_LEVEL");
     if (!section_profile || !*section_profile) section_profile = getenv("GOW3_GUARDED_COPY_LEVEL");
-    if (((section_trace && !strcmp(section_trace, "1")) || (section_profile && *section_profile)) &&
+    const char *epilogue = getenv("GOW3_EPILOGUE_COPY");
+    if (((section_trace && !strcmp(section_trace, "1")) || (section_profile && *section_profile) ||
+         (epilogue && !strcmp(epilogue, "1"))) &&
         mapped(segments, count, 0xe25db4, sizeof(section_signature)) &&
         !memcmp(image + 0xe25db4, section_signature, sizeof(section_signature))) {
         pthread_t observer;

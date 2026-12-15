@@ -279,7 +279,9 @@ extern "C" int gow3gpu_init(const Gow3GpuConfig* config) {
 
 namespace Libraries::Kernel { void StartKernelService(); }
 extern "C" void gow3gpu_set_active_level(const char* level) {
-    KzsfLevelProfile::Enter(level);
+    const bool epilogue = level && !std::strcmp(level, "Epilogue/Section_01");
+    if (epilogue) level = "Section_01";
+    KzsfLevelProfile::Enter(level, epilogue);
     const char* trace = std::getenv("KZSF_BENCH_SECTION_TRACE");
     if (trace && std::strcmp(trace, "1") == 0) {
         std::fprintf(stderr, "SectionProfile: name=%s timer_labels=%d guarded_copy=%d direct_copy=%d\n",

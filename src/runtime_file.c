@@ -7,6 +7,12 @@
 #include "runtime.h"
 #ifndef _WIN32
 #include "gpu/gow3gpu.h"
+#include "episode_scope.h"
+#include <time.h>
+static uint64_t episode_evidence;
+uint64_t runtime_episode_evidence(void) {
+    return __atomic_load_n(&episode_evidence, __ATOMIC_ACQUIRE);
+}
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -310,7 +316,8 @@ static int64_t do_open(const char *guest,int flags,int mode) {
     }
     struct stat s;
     Listing *dir=NULL;
-    if (!fstat(host,&s) && S_ISDIR(s.st_mode)) dir=list_directory(path);
+    const int have_stat = !fstat(host,&s);
+    if (have_stat && S_ISDIR(s.st_mode)) dir=list_directory(path);
 #endif
     pthread_mutex_lock(&lock);
     int fd=-1;
@@ -319,6 +326,20 @@ static int64_t do_open(const char *guest,int flags,int mode) {
     files[fd]=(File){.used=1,.host=host,.dir=dir};
     snprintf(files[fd].path,sizeof(files[fd].path),"%s",guest);
     ++opens;
+#ifndef _WIN32
+    static const char level_root[] = "/app0/localcachepink/lumps/levels.single_player.";
+    if (have_stat && S_ISREG(s.st_mode) && s.st_size > 0 &&
+        !strncmp(guest, level_root, sizeof(level_root)-1)) {
+        const char *enabled = getenv("GOW3_EPILOGUE_COPY");
+        struct timespec now;
+        if (enabled && !strcmp(enabled, "1") && !clock_gettime(CLOCK_MONOTONIC, &now)) {
+            uint64_t ms = (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+            uint64_t old = runtime_episode_evidence();
+            uint64_t next = kz_episode_note(old, guest, ms);
+            if (next != old) __atomic_store_n(&episode_evidence, next, __ATOMIC_RELEASE);
+        }
+    }
+#endif
     pthread_mutex_unlock(&lock);
     if (audio_trace() && strstr(guest,"sound/")) printf("Audio trace: open(%s) -> fd %d, %lld bytes\n",guest,fd,(long long)s.st_size);
     const char *mod_trace=getenv("GOW3_MOD_TRACE"), *mod_root=getenv("GOW3_MODS_DIR");

@@ -1,6 +1,9 @@
 /* Exercise actual guest file operations on a linked overlay and writable saves. */
 #include "../src/runtime_file.c"
 #include <assert.h>
+#ifndef _WIN32
+void gow3gpu_hint_courtyard(void) {}
+#endif
 static int32_t guest_errno;
 int32_t *runtime_errno(void) { return &guest_errno; }
 int32_t runtime_guest_errno(int e) { return e; }
@@ -22,9 +25,31 @@ int main(void) {
     char target[512]; assert(_fullpath(target,source,sizeof(target)));
     assert(CreateSymbolicLinkA(link,target,SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE));
 #else
-    assert(!symlink(source,link));
+    assert(!symlink("../mod.dcx",link));
 #endif
     runtime_file_configure(game,user);
+#ifndef _WIN32
+    const char *markers[] = {
+        "/app0/localcachepink/lumps/levels.single_player.epilogue.section_01.assets_art_mipstats_01.core",
+        "/app0/localcachepink/lumps/levels.single_player.epilogue.section_01.assets_gameplay_gameplay.core",
+        "/app0/localcachepink/lumps/levels.single_player.behind_enemy_lines.section_01.assets_gameplay_gameplay.core"
+    };
+    assert(!setenv("GOW3_EPILOGUE_COPY", "1", 1));
+    assert(do_open(markers[0],0,0)<0 && !runtime_episode_evidence());
+    const char *lumps="/app0/localcachepink/lumps";
+    assert(!runtime_file_mount(lumps,game));
+    for (unsigned i=0;i<3;i++) {
+        char file[1024];
+        snprintf(file,sizeof(file),"%s%s",game,markers[i]+strlen(lumps));
+        FILE *marker=fopen(file,"w");
+        assert(marker && fputs("test", marker)>=0 && !fclose(marker));
+        int handle=(int)do_open(markers[i],0,0);
+        assert(handle>=3 && !do_close(handle));
+        assert((runtime_episode_evidence() & 3)==(i==0 ? 1 : i==1 ? 3 : 0));
+        assert(!unlink(file));
+    }
+    runtime_file_unmount(lumps);
+#endif
     for (int i=0;i<3;++i) {
         const char *path=i==0 ? "/app0/asset.dcx" : i==1 ? "/hostapp/asset.dcx" : "asset.dcx";
         int fd=(int)do_open(path,0,0); assert(fd>=3);

@@ -108,6 +108,11 @@ int main() {
     verify("Section_Landing", true, true);
     verify("Section_Childhood", true, true);
     verify("Section_Childhood_2", false, false);
+    Enter("Section_01", true);
+    assert(guarded_copy_section.load() && direct_copy_section.load() && TimerLabelsEnabled());
+    verify("Section_01", false, false);
+    Enter("Section_02", true);
+    assert(!guarded_copy_section.load() && !direct_copy_section.load());
     verify("Section_Childhood", true, true);
     verify("Section_Exchange", false, false);
     verify("Section_Landing_2", false, false);

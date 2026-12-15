@@ -1297,3 +1297,9 @@ coverage-1215-232340-1-0301 confirmed the_cassandra. Conversation screenshots an
 tools/deck_childhood.py on coverage-1215-232340-1-0101 aligned 120 anchors and identified flags 000. Camera +2 to +20 s, 432 frames median 24.41 FPS p95/p99 46.29/50.06 ms, five >50 ms. Compare with identical relative windows, excluding the initial transition. Verify manifests and scene images separately.
 
 coverage-1215-232340-1-1-0301 section_new_hangar. Unskipped dialogue 2–90 s, 60.04 FPS p95/p99 16.80/16.85 ms max 41.04. A separate 436.59 ms gap ended at 97.816 s between last dialogue sample and black frame at 98 s. Target changed 60 to 30 between 95.773 and 100.788 s. No evidence that this gap was visible gameplay. Exclude from gameplay ranking pending stronger evidence.
+
+### 2026-12-16 — coverage-1215-232340-1-1, Cassandra
+
+0303 section_new_crew 14–96 s median 30.01 FPS p99 37.03 ms six >50. Confined from 45 s at the console, OWL prompt in route-013 at 50 s. At 67.42 s the 90.13 ms frame had 58.9 ms write faults, no staging, 5.61 ms submit overlap. 67.256–67.832 s full PSI +22.379 ms but unchanged pswpin, pswpout and process major faults. Do not equate protection faults with swap. Next generated route calls OWL once and reverses down the walkway. Verify motion and console response before claiming traversal.
+
+0304 section_new_engineering 14–96 s median 30.04 FPS p99 36.45 ms, one >50 at 32.342 s (56.27 ms). Late images repeat near monitors. Limited route only.

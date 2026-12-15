@@ -85,6 +85,16 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                 (89, 'ly=240', 4), (94, 'ly=32', 3)]
         events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
                       if t + length <= end)
+    if card == (3, 3):
+        # The console at the end of the crew walkway shows an OWL prompt
+        # at 50 s. Try it once, then back out even if the interaction fails.
+        events = [e for e in events if e['at_s'] + e['seconds'] <= 50]
+        path = [(50.7, 'l1', .4), (54, 'ly=245', 4), (59, 'ly=248', 4),
+                (64, 'lx=191', 1), (66, 'ly=226', 3), (70, 'ly=36', 3),
+                (74, 'lx=52', 1), (76, 'ly=26', 3), (80, 'ly=235', 3),
+                (84, 'ly=242', 3), (88, 'rx=194', .6), (90, 'ly=30', 3)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
+                      if t + length <= end)
     if card == (3, 6):
         # The forward loops repeatedly returned to the corner by the lights.
         # Preserve the measured approach, then backtrack before taking a side turn.

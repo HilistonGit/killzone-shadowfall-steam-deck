@@ -49,7 +49,7 @@ def transition_metrics(folder):
     import re
     from statistics import median
     manifest = json.loads((folder / 'manifest.json').read_text())
-    if (manifest['status'] != 'captured' or manifest['duration_s'] != 140
+    if (manifest['status'] != 'captured' or manifest['duration_s'] not in (140, 197, 235)
             or manifest['level_asset_identity'] != ['terrorist_attack']):
         raise ValueError(f'Unverified capture {folder}')
     with (folder / 'frames.csv').open() as stream:
@@ -57,16 +57,25 @@ def transition_metrics(folder):
         next(stream)
         frames = [(float(row['elapsed']) / 1e9, float(row['frametime']))
                   for row in csv.DictReader(stream)]
-    if frames[-1][0] < 138:
+    if frames[-1][0] < manifest['duration_s'] - 2:
         raise ValueError('Incomplete recording')
     game = (folder / 'capture-game.log').read_text(errors='replace')
     errors = (folder / 'capture-errors.log').read_text(errors='replace')
     env = manifest['overrides']
-    guarded = int('Courtyard' in env.get('GOW3_GUARDED_COPY_LEVEL', '').split(','))
-    direct = int('Courtyard' in env.get('GOW3_DIRECT_COPY_LEVEL', '').split(','))
-    expected = f'SectionProfile: name=Courtyard timer_labels=1 guarded_copy={guarded} direct_copy={direct}'
-    if expected not in errors.splitlines():
-        raise ValueError('No Courtyard timer label activation')
+    keys = ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL')
+    if 'KZSF_COURTYARD_PROFILE' in env:
+        mode = env['KZSF_COURTYARD_PROFILE']
+        if mode not in ('0', '1') or any(k in env for k in keys):
+            raise ValueError('Ambiguous profile selection')
+        timer = guarded = direct = int(mode)
+    else:
+        timer, guarded, direct = (int('Courtyard' in env.get(k, '').split(',')) for k in keys)
+        if not timer:
+            raise ValueError('Missing explicit timer label selection')
+    prefix = 'SectionProfile: name=Courtyard '
+    expected = prefix + f'timer_labels={timer} guarded_copy={guarded} direct_copy={direct}'
+    if {line for line in errors.splitlines() if line.startswith(prefix)} != {expected}:
+        raise ValueError('Missing or inconsistent Courtyard profile')
     samples = json.loads((folder / 'telemetry.json').read_text())
     print(expected, 'shader-ro MiB', re.findall(r'shader-ro (\d+) MiB', game)[-8:])
     peak, end_s = max((ms, t) for t, ms in frames if 60 <= t < 80)

@@ -52,3 +52,19 @@ class Grounded(unittest.TestCase):
                 self.assertFalse(setup_pad_ack(log, len(old)))
             log.write_bytes(old + press + b'other event\n' + release)
             self.assertTrue(setup_pad_ack(log, len(old)))
+
+
+    def test_packaged(self):
+        from deck_grounded_campaign import packaged
+        for chapter, count in enumerate(CARD_COUNTS, 1):
+            for point in range(1, count + 1):
+                a, baseline = packaged('pair', 'image', chapter, point, courtyard=False)
+                b, candidate = packaged('pair', 'image', chapter, point)
+                self.assertEqual(a, b)
+                for run, mode in [(baseline, '0'), (candidate, '1')]:
+                    env = run['env']
+                    self.assertEqual(env.pop('KZSF_COURTYARD_PROFILE'), mode)
+                    self.assertFalse(any(k.endswith('_COPY_LEVEL') or k in
+                        ('KZSF_TIMER_LABEL_LEVEL', 'KZSF_SHADER_CATALOG_DIR',
+                         'GOW3_STAGING_RESERVE_LAYOUT') for k in env))
+                self.assertEqual(baseline, candidate)

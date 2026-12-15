@@ -52,3 +52,13 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
         run.update(cache='seeded', cache_seed=seed)
     return scene, run
 
+
+def packaged(name, build, chapter, checkpoint, seed=None, *, courtyard=True):
+    """Use embedded recipes and allocator defaults. Bench input disables DMI auto-selection."""
+    scene, run = grounded(name, build, chapter, checkpoint, None, seed)
+    env = run['env']
+    for key in ('KZSF_SHADER_CATALOG_DIR', 'GOW3_STAGING_RESERVE_LAYOUT',
+                'KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
+        env.pop(key, None)
+    env['KZSF_COURTYARD_PROFILE'] = '1' if courtyard else '0'
+    return scene, run

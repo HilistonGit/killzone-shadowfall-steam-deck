@@ -1393,3 +1393,13 @@ Staged priority-1216-032014 on b3abd21e, after platform completion and four-hour
 - 0703-wait at 47.279 s, 130.685 ms flip, 121.687 ms submit wait. No overlapping compiler event. Dedicated miss of 22,374,400 bytes, recorder 116.69 ms CPU and GPU command thread 115.61 ms CPU in parallel, both copy workers mostly sleeping. These are CPU measurements. Allocation causality unproven. Separate from 93 s compilation.
 - 1d3f31d8 experimental GOW3_EPILOGUE_COPY gates Section_01 on two successful epilogue asset opens within 30 seconds, consumed on fresh entry. Verify both 10-01 and 02-03 before considering rollout. Keep explicit ABBA independent.
 
+
+
+### 01-02 Exchange retention decision and 07-03 instrumentation
+
+platform-1215-235910-1-1-0102-a/b, matching prologue contact sheets. Do not mix 5–60 s movie (~60 FPS) into real-time results. At 60–120 s native median 30.01/30.11, p99 43.47/43.76 ms. At 120–170 s 30.04/30.02, p99 41.02/40.74. Both have eight >50 ms across 5–170 s and zero process swap. Section_Exchange retention reduces 22374400-byte misses 5 to 3 but no frame improvement. Leave off. B alone has 133.02 ms at 153.9 s (181 MB images, 88.5 ms kernel), insufficient to assign causality.
+
+At 64.518/64.539 s near movie transition native flip 108.46/117.03 ms vs MangoHud 92.48/101.18. Both register 182 images, upload 420 MB and issue 913 draws. Kernel 68.4/71.3 ms on command thread, buffer allocation 12/16 calls 34.108/41.231 ms and 905 guest copies 118.584/125.957 ms inclusive across threads. Never sum these. Confirm visibility before prioritizing transition. Test guarded copies separately only if section already observed at this instant.
+
+07-03 prior 46.078/46.297 s 120/148 ms correspond to 64 and 32 MiB requests, different from 47.279 s repeat. Added separate 43–51 s DrawRec CPU sample to pending coverage-1216-032014 without screenshots in 42–52 s. No ABBA settings changed.
+

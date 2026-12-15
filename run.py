@@ -347,7 +347,7 @@ def main():
         # native compilation before the guest runs. No SSH or benchmark script is involved.
         from deck_profiles import configure
         if configure(env):
-            print('Deck: Courtyard section profile available', flush=True)
+            print('Deck: guarded copy sections', env['GOW3_GUARDED_COPY_LEVEL'], flush=True)
         from shader_catalog import activate
         activate(Path(env.get('KZSF_SHADER_CATALOG_DIR', PORT / 'shader-catalog')), game, env)
         from save_backup import backup

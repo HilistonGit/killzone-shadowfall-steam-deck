@@ -9,7 +9,9 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
         return False
     mode = env.get('KZSF_COURTYARD_PROFILE', 'auto')
     if mode == 'auto':
-        if 'GOW3_PAD_FILE' in env or 'KZSF_BENCH_SECTION_TRACE' in env:
+        # Explicit auto lets the test harness exercise the same device check.
+        if 'KZSF_COURTYARD_PROFILE' not in env and (
+                'GOW3_PAD_FILE' in env or 'KZSF_BENCH_SECTION_TRACE' in env):
             return False
         try:
             if ((dmi / 'sys_vendor').read_bytes().strip() != b'Valve' or
@@ -19,7 +21,11 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
             return False
     elif mode != '1':
         return False
-    # The observer enters and leaves Courtyard, including on checkpoint reload.
-    env.update(dict.fromkeys(keys, 'Courtyard'))
+    # Mode 1 keeps historical Courtyard-only diagnostic plans reproducible.
+    # Enter() also enables timer labels for a guarded copy section.
+    sections = 'Courtyard,Tower' if mode == 'auto' else 'Courtyard'
+    copies = sections + ',Section_Growth_Chamber' if mode == 'auto' else sections
+    env.update(KZSF_TIMER_LABEL_LEVEL=sections, GOW3_GUARDED_COPY_LEVEL=copies,
+               GOW3_DIRECT_COPY_LEVEL=copies)
     return True
 

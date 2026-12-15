@@ -25,10 +25,25 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
         seconds = 180 if (chapter, checkpoint) == (9, 4) else 100
         events = [dict(at_s=base + t, input=pad, seconds=length)
                   for base in range(4, seconds - 23, 24) for t, pad, length in route]
+        if (chapter, checkpoint) == (4, 2):
+            # The opening ledge blocks forward motion. Face along it before moving.
+            seconds = 82
+            route = [(15, 'ry=70', .24), (16, 'rx=255', .64),
+                     (17, 'ly=0', 5), (22, 'lx=30 ly=45', 3),
+                     (25, 'rx=0', .32), (26, 'ly=0', 5),
+                     (31, 'lx=255 ly=145', 3), (34, 'ly=0', 5),
+                     (39, 'rx=255', .48), (40, 'ly=0', 6),
+                     (46, 'ly=255', 2), (48, 'lx=0 ly=64', 4),
+                     (52, 'rx=0', .64), (53, 'ly=0', 6),
+                     (59, 'lx=255', 4), (63, 'ly=0', 5),
+                     (68, 'rx=0', .48), (69, 'ly=0', 6), (75, 'lx=0', 4)]
+            events = [dict(at_s=t, input=pad, seconds=length) for t, pad, length in route]
         scene.update(id=f'grounded-{chapter:02}-{checkpoint:02}', setup=setup,
                      requested_chapter=chapter, requested_checkpoint=checkpoint,
                      expected_asset_levels=[LEVELS[chapter]], capture=events,
                      screenshots_s=[2] + list(range(10, seconds, 10)) + [seconds - 2])
+        if (chapter, checkpoint) == (4, 2):
+            scene['screenshots_s'] = [2, 10, 15, 17, 22, 26, 31, 39, 46, 52, 59, 68, 75, 80]
         run.update(level=f'chapter-{chapter:02}', seconds=seconds)
     scene['confirm_menu_input'] = True
     run['env']['KZSF_SHADER_CATALOG_DIR'] = catalog

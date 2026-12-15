@@ -6,6 +6,20 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_worker_stages_require_alignment_and_keep_nested_intervals(self):
+        from deck_visible_stalls import compile_evidence
+        prefix = '[compile-stage] kind=pipeline key=e20ca4f979f28b3a stage='
+        log = (prefix + 'gpl_fragment ms=155.000 end_us=2200000\n' +
+               prefix + 'driver_gpl ms=170.000 end_us=2205000\n' +
+               prefix + 'gpl_pre_raster ms=8.000 end_us=2100000\n')
+        rows = [dict(frame_gap=dict(end_s=.2, gap_ms=100), clock_anchors=n) for n in (0, 7)]
+        compile_evidence(rows, log, 2)
+        self.assertNotIn('compile_stage_overlaps', rows[0]['frame_gap'])
+        hits = rows[1]['frame_gap']['compile_stage_overlaps']
+        self.assertEqual([(h['stage'], h['overlap_ms']) for h in hits],
+                         [('gpl_fragment', 100), ('driver_gpl', 100)])
+        self.assertEqual(hits[0]['duration_ms'], 155)
+
     def test_wait_brackets_ignore_pre_capture_and_short_frames(self):
         from deck_visible_stalls import frame_gaps
         msg = 'Shaders: waited 159 ms for a compile: target 0xabc, 1280 px wide, drawn 3 frames in a row\n'

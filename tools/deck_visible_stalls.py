@@ -216,6 +216,35 @@ def clock_alignment(frames, log, origin):
 
 
 
+def compile_evidence(rows, errors, origin):
+    '''Report CPU-side stage overlap, not exclusive time or proof of a wait.
+
+    driver_gpl includes gpl_fragment and other library parts. Worker stages may
+    also overlap one another. Keep separate records, never sum durations.
+    '''
+    stages = []
+    for kind, key, stage, duration, stamp in re.findall(
+            r'\[compile-stage\] kind=(\w+) key=([0-9a-f]{16}) stage=(\w+) '
+            r'ms=(\d+\.\d+) end_us=(\d+)\b', errors):
+        end = int(stamp) / 1e6 - origin
+        ms = float(duration)
+        stages.append((end-ms/1000, end, kind, key, stage, ms))
+    for row in rows:
+        gap = row.get('frame_gap')
+        if not gap or not row.get('clock_anchors'):
+            continue
+        end = gap['end_s']
+        start = end-gap['gap_ms']/1000
+        hits = []
+        for a, b, kind, key, stage, ms in stages:
+            overlap = min(end, b) - max(start, a)
+            if overlap > .000001:
+                hits.append(dict(kind=kind, key=key, stage=stage, duration_ms=ms,
+                                 overlap_ms=round(1000*overlap, 3), end_s=round(b, 6)))
+        gap['compile_stage_overlaps'] = hits
+    return rows
+
+
 def review(folder, phases=None):
     def read(name):
         return json.loads((folder / name).read_text())
@@ -267,7 +296,9 @@ def review(folder, phases=None):
         if path.is_file():
             with path.open() as stream:
                 workers[key] = list(csv.DictReader(stream))
-    return guest_evidence(rows, errors.read_text(errors='replace') if errors.is_file() else '',
+    error_log = errors.read_text(errors='replace') if errors.is_file() else ''
+    compile_evidence(rows, error_log, origin)
+    return guest_evidence(rows, error_log,
                           origin, tasks, gpu_tasks, recorder_tasks, workers)
 
 

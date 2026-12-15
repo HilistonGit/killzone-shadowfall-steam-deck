@@ -7,7 +7,7 @@ INTRO = {(1, 2), (7, 1), (9, 4)}
 START = {(6, 1): 252, (2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
 
 
-def configure(scene, run, card, *, vertical=False):
+def configure(scene, run, card, *, vertical=False, original_rooftop=False):
     if card in INTRO:
         return
     start = START.get(card, 14)
@@ -83,12 +83,19 @@ def configure(scene, run, card, *, vertical=False):
         events.extend([dict(at_s=44.4, input='circle', seconds=.35),
                        dict(at_s=48, input='ly=28', seconds=3.25)])
         events.sort(key=lambda e: e['at_s'])
-    if card == (6, 2):
-        # The vent marker prompt appears at 59 s. Avoid changing the aim until
-        # the command has been delivered. Review subsequent movement separately.
-        events = [e for e in events if e['at_s'] != 59]
-        events.append(dict(at_s=59.25, input='l1', seconds=.25))
-        events.sort(key=lambda e: e['at_s'])
+    if card == (6, 2) and not original_rooftop:
+        # Vent prompt already visible at 24s. At 59s the reticle faced the
+        # vertical door post. Try before the corner and leave the sticks neutral.
+        events = [e for e in events if e['at_s'] < 34]
+        path = [(34.3, 'l1', .4), (37, 'ly=45', 2.2), (40, 'lx=40', 1.4),
+                (42, 'ly=28', 2), (45, 'ly=245', 4), (50, 'ly=250', 3),
+                (54, 'lx=235', 1.6), (57, 'rx=80', .55), (59, 'ly=35', 2.5),
+                (62, 'ly=220', 2), (65, 'lx=55', 1.1), (67, 'ly=22', 3)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path)
+        scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 72] + [36, 43, 53, 71]
+        run['seconds'] = 73
+        end = 70
+        run['env']['GOW3_BENCH_FLIGHT'] = f'{start},{end-start},0,0,0,0,0'
     if card == (6, 4):
         events.extend([dict(at_s=54, input='ly=24', seconds=2.4),
                        dict(at_s=57, input='ly=220', seconds=1.1)])

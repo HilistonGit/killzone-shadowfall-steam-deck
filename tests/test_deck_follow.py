@@ -175,7 +175,13 @@ class Follow(unittest.TestCase):
         for card, button in [('06-02', 'l1'), ('06-03', 'circle')]:
             scene = routes[plan['runs'][PRIORITY.index(card)]['scenario']]
             self.assertEqual(sum(e['input'] == button for e in scene['capture']), 1)
+        run = plan['runs'][PRIORITY.index('06-02')]
+        steps = routes[run['scenario']]['capture']
+        self.assertIn(dict(at_s=34.3, input='l1', seconds=.4), steps)
+        self.assertFalse(any(34 <= e['at_s'] < 37 and e['input'] != 'l1' for e in steps))
+        self.assertEqual(run['seconds'], 73)
         scene, run = rooftop_wait_probe('probe', 'build', 'seed')
+        self.assertEqual(run['seconds'], 100)
         self.assertIn(dict(at_s=59, input='rx=58', seconds=.65), scene['capture'])
         self.assertFalse(any(e['input'] == 'l1' for e in scene['capture']))
         self.assertEqual(scene['main_wait_sample']['thread'], 'main')

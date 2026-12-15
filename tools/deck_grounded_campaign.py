@@ -322,9 +322,7 @@ def rooftop_wait_probe(name, build, seed):
     """Replay the original 06-02 cut of the 19:20 survey with scheduler sampling."""
     from deck_follow import configure
     scene, run = packaged(name, build, 6, 2, seed)
-    configure(scene, run, (6, 2))
-    marker = next(e for e in scene['capture'] if e['input'] == 'l1')
-    marker.update(at_s=59, input='rx=58', seconds=.65)
+    configure(scene, run, (6, 2), original_rooftop=True)
     scene['main_wait_sample'] = dict(thread='main', start_s=54, seconds=15)
     scene['expected_observed_section'] = 'Section_Rooftops_1'
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_INPUT_LATENCY_TRACE='1')

@@ -121,6 +121,17 @@ def guest_evidence(rows, errors, origin, tasks, gpu_tasks=()):
     return rows
 
 
+def match_gpu_timeouts(rows, origin, kernel):
+    """Match kernel recovery messages to frames. Recovery may follow present by a few ms."""
+    stamps = [float(t)-origin for t in re.findall(
+        r'^\[\s*([0-9.]+)\].*amdgpu: ring \S+ timeout\b', kernel, re.M)]
+    for stamp in stamps:
+        hits = [r for r in rows if r['ms'] >= 500 and
+                r['at_s'] - r['ms']/1000 <= stamp <= r['at_s'] + .050]
+        if len(hits) == 1:
+            hits[0].setdefault('amdgpu_timeout_s', []).append(round(stamp, 6))
+
+
 def review(folder, phases=None):
     def read(name):
         return json.loads((folder / name).read_text())
@@ -141,6 +152,9 @@ def review(folder, phases=None):
         phases = read('reviewed-phases.json')
     rows = sorted(correlate(frames, phases, native, shots), key=lambda x:-x['ms'])
     attach_gaps(rows, list(frame_gaps(log, origin)))
+    kernel = folder / 'amdgpu-kernel.log'
+    if kernel.is_file():
+        match_gpu_timeouts(rows, origin, kernel.read_text(errors='replace'))
     errors = folder / 'capture-errors.log'
     wait_file = folder / 'main-wait.csv'
     tasks = []

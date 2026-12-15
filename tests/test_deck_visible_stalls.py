@@ -68,3 +68,13 @@ class VisibleStalls(unittest.TestCase):
                 self.assertEqual(gap[key]['covered_ms'], 20)
             else:
                 self.assertNotIn(key, gap)
+
+    def test_ring_timeout_only_once_within_recovery_tolerance(self):
+        from deck_visible_stalls import match_gpu_timeouts
+        rows = [dict(at_s=193.129, ms=5190), dict(at_s=193.16, ms=30)]
+        line = '[44233.810495] deck kernel: amdgpu: ring gfx_0.0.0 timeout, but soft recovered'
+        match_gpu_timeouts(rows, 44040.655, line)
+        self.assertEqual(rows[0]['amdgpu_timeout_s'], [193.155495])
+        self.assertNotIn('amdgpu_timeout_s', rows[1])
+        match_gpu_timeouts(rows, 44039, line)
+        self.assertEqual(len(rows[0]['amdgpu_timeout_s']), 1)

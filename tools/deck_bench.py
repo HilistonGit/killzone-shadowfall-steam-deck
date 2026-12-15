@@ -1030,18 +1030,23 @@ def run(args):
                 next_pacing_sample = elapsed + 5
             if main_wait and not wait_sampled and elapsed >= wait_start_s:
                 tasks = Path(f'/proc/{pid}/task')
-                if wait_thread == 'main':
-                    targets = [tasks / str(pid)]
-                else:
-                    targets = [task for task in tasks.iterdir()
-                               if text(task / 'comm').strip() == 'shadPS4:GpuComm']
-                if len(targets) != 1:
-                    raise RuntimeError(f'Unable to identify the {wait_thread} thread for wait sampling')
-                threading.Thread(target=sample_thread_wait,
-                                 args=(targets[0], dest / f'{wait_thread}-wait.csv',
-                                       started + wait_start_s + wait_duration_s),
-                                 daemon=True).start()
-                event_log.append(dict(action=f'{wait_thread}_wait_sample_started', elapsed_s=elapsed))
+                targets = {wait_thread: tasks / str(pid)}
+                if wait_thread == 'gpu':
+                    names = {'gpu': 'shadPS4:GpuComm'}
+                    if main_wait.get('recorder'):
+                        names['recorder'] = 'gow3:DrawRec'
+                    current = [(task, text(task / 'comm').strip()) for task in tasks.iterdir()]
+                    for key, name in names.items():
+                        found = [task for task, comm in current if comm == name]
+                        if len(found) != 1:
+                            raise RuntimeError(f'Unable to identify the {key} thread for wait sampling')
+                        targets[key] = found[0]
+                for key, target in targets.items():
+                    threading.Thread(target=sample_thread_wait,
+                                     args=(target, dest / f'{key}-wait.csv',
+                                           started + wait_start_s + wait_duration_s),
+                                     daemon=True).start()
+                    event_log.append(dict(action=f'{key}_wait_sample_started', elapsed_s=elapsed))
                 wait_sampled = True
             if args.profile == 'syscall-stacks' and not syscall_started and elapsed >= syscall_capture_start_s:
                 profilers.start(pid)

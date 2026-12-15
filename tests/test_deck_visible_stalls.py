@@ -92,6 +92,15 @@ class VisibleStalls(unittest.TestCase):
                      ready_ns=0, futex_tag=f) for t, f in enumerate(["F1", "", "F2"])]
         self.assertEqual(scheduler_samples(rows, 0, 0, 2)["futex_tags"], {"F1": 1})
 
+    def test_recorder_is_separate_and_clipped_to_submit(self):
+        from deck_visible_stalls import guest_evidence
+        rows = [dict(frame_gap=dict(end_s=2, gap_ms=100, submit_bounds_s=[1.95, 2]))]
+        tasks = [dict(monotonic_s=t, state="R", wchan="0", cpu_ns=100, ready_ns=200)
+                 for t in (1.91, 1.96, 1.98, 2.01)]
+        gap = guest_evidence(rows, "", 0, [], [], tasks)[0]["frame_gap"]
+        self.assertEqual(gap["draw_recorder_during_submit"]["samples"], 2)
+        self.assertNotIn("gpu_command_thread_during_submit", gap)
+
     def test_submit_samples_only_inside_unique_wait(self):
         from deck_visible_stalls import guest_evidence, frame_gaps
         line = 'LatencySubmitDone ts_us=1060000 release_us=1100000 wait_at_end=1\n'

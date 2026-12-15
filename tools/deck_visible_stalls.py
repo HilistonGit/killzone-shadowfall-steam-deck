@@ -103,7 +103,7 @@ def scheduler_samples(tasks, origin, start, end):
             waits=dict(Counter(s['wchan'] for s in samples if s['wchan'] not in ('', '0'))))
 
 
-def guest_evidence(rows, errors, origin, tasks, gpu_tasks=()):
+def guest_evidence(rows, errors, origin, tasks, gpu_tasks=(), recorder_tasks=()):
     """Report gaps between consecutive updates of the same view. No inferred CPU cause."""
     poses = [(int(seq), int(t), view) for seq, t, view in re.findall(
         r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', errors)]
@@ -121,6 +121,9 @@ def guest_evidence(rows, errors, origin, tasks, gpu_tasks=()):
         gap['guest_update_gap_ms'] = matches[0] if len(matches) == 1 else None
         if stats := scheduler_samples(tasks, origin, start, end):
             gap['main_thread'] = stats
+        if recorder_tasks and gap.get('submit_bounds_s'):
+            if stats := scheduler_samples(recorder_tasks, origin, *gap['submit_bounds_s']):
+                gap['draw_recorder_during_submit'] = stats
         if gpu_tasks and gap.get('submit_bounds_s'):
             if stats := scheduler_samples(gpu_tasks, origin, *gap['submit_bounds_s']):
                 gap['gpu_command_thread_during_submit'] = stats
@@ -204,8 +207,12 @@ def review(folder, phases=None):
     if (folder / 'gpu-wait.csv').is_file():
         with (folder / 'gpu-wait.csv').open() as stream:
             gpu_tasks = list(csv.DictReader(stream))
+    recorder_tasks = []
+    if (folder / 'recorder-wait.csv').is_file():
+        with (folder / 'recorder-wait.csv').open() as stream:
+            recorder_tasks = list(csv.DictReader(stream))
     return guest_evidence(rows, errors.read_text(errors='replace') if errors.is_file() else '',
-                          origin, tasks, gpu_tasks)
+                          origin, tasks, gpu_tasks, recorder_tasks)
 
 
 if __name__ == '__main__':

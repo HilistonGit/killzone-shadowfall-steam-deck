@@ -438,13 +438,13 @@ def wait_diagnostic(name, build, seed, card):
     if card == (4, 1):
         scene, run = courtyard_ring_comparison(name, build, seed, candidate=False)
         run['env']['GOW3_FAULT_PROFILE'] = '1'
-        scene['main_wait_sample'] = dict(thread='gpu', start_s=115, seconds=15)
+        scene['main_wait_sample'] = dict(thread='gpu', recorder=True, start_s=115, seconds=15)
     elif card == (6, 3):
         scene, run = rooftop_triplet(name, build, seed, 'both')
-        scene['main_wait_sample'] = dict(thread='gpu', start_s=24, seconds=8)
+        scene['main_wait_sample'] = dict(thread='gpu', recorder=True, start_s=24, seconds=8)
     elif card == (7, 3):
         scene, run = industrial_triplet_comparison(name, build, seed, candidate=False)
-        scene['main_wait_sample'] = dict(thread='gpu', start_s=41, seconds=10)
+        scene['main_wait_sample'] = dict(thread='gpu', recorder=True, start_s=41, seconds=10)
     else:
         raise ValueError('Unknown diagnostic window')
     return scene, run
@@ -464,7 +464,7 @@ def exchange_comparison(name, build, seed, *, candidate):
     # Keep the 01-02 introduction unskipped. End before the observed loop.
     scene, run = packaged(name, build, 1, 2, seed)
     scene['expected_observed_section'] = 'Section_Exchange'
-    scene['main_wait_sample'] = dict(thread='gpu', start_s=151, seconds=15)
+    scene['main_wait_sample'] = dict(thread='gpu', recorder=True, start_s=151, seconds=15)
     run['seconds'] = 175
     scene['capture'] = [e for e in scene['capture'] if e['at_s'] + e['seconds'] <= 175]
     scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 175]

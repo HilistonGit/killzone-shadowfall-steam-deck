@@ -193,12 +193,12 @@ class Follow(unittest.TestCase):
     def test_wait_diagnostics(self):
         from deck_grounded_campaign import wait_diagnostic
         a, b = [wait_diagnostic('test', 'build', 'seed', c) for c in ((4, 1), (6, 3))]
-        self.assertEqual(a[0]['main_wait_sample'], dict(thread='gpu', start_s=115, seconds=15))
+        self.assertEqual(a[0]['main_wait_sample'], dict(thread='gpu', recorder=True, start_s=115, seconds=15))
         self.assertEqual(a[1]['env']['GOW3_FAULT_PROFILE'], '1')
         self.assertNotIn('GOW3_FAULT_PROFILE', b[1]['env'])
         c = wait_diagnostic('test', 'build', 'seed', (7, 3))
-        self.assertEqual(b[0]['main_wait_sample'], dict(thread='gpu', start_s=24, seconds=8))
-        self.assertEqual(c[0]['main_wait_sample'], dict(thread='gpu', start_s=41, seconds=10))
+        self.assertEqual(b[0]['main_wait_sample'], dict(thread='gpu', recorder=True, start_s=24, seconds=8))
+        self.assertEqual(c[0]['main_wait_sample'], dict(thread='gpu', recorder=True, start_s=41, seconds=10))
         for scene, run in (a, b, c):
             self.assertEqual(run['profile'], 'none')
             self.assertNotIn('syscall_capture_start_s', scene)

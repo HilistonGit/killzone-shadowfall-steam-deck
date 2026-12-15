@@ -5,6 +5,7 @@
 #include <cstring>
 
 namespace KzsfLevelProfile {
+inline std::atomic<bool> trim_host_section{false};
 inline std::atomic<bool> guarded_copy_section{false};
 inline std::atomic<bool> direct_copy_section{false};
 inline std::atomic<bool> small_upload_batch_section{false};
@@ -25,6 +26,9 @@ inline bool MatchesSection(const char* sections, const char* active) {
 }
 // Called by GPU startup and the section observer, outside the fault handler.
 inline void Enter(const char* section) {
+    trim_host_section.store(
+        MatchesSection(std::getenv("GOW3_TRIM_HOST_LEVEL"), section),
+        std::memory_order_relaxed);
     small_upload_batch_section.store(
         MatchesSection(std::getenv("GOW3_SMALL_UPLOAD_BATCH_LEVEL"), section),
         std::memory_order_relaxed);

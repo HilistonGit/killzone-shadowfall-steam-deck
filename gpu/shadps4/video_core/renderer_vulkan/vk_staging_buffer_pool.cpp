@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "gow3_streaming_diag.h"
+#include "kzsf_level_profile.h"
 #include "gow3_toggles.h"
 #include "gow3_staging_reserve.h"
 #include <algorithm>
@@ -375,6 +376,19 @@ void StagingBufferPool::TickFrame() {
                         (unsigned long long)rings[i].tail_reuses,
                         (unsigned long long)rings[i].tail_bytes);
             rings[i].tail_reuses = rings[i].tail_bytes = 0;
+        }
+        // A streaming spike can leave hundreds of MiB pinned through the next
+        // scene. Decay the host ring gradually, never a caller's fixed reserve.
+        // TrimRing still checks both age and GPU completion before removal.
+        if (!unified_reserve && i == u32(MemoryType::HostUncached) &&
+            KzsfLevelProfile::trim_host_section.load(std::memory_order_relaxed) &&
+            frame % 30 == 0 && rings[i].blocks.size() > 128 * 1_MB / BLOCK_SIZE) {
+            const u64 before = rings[i].blocks.size();
+            TrimRing(rings[i], before - 1, std::min<u64>(idle, 300));
+            if (before != rings[i].blocks.size() && TraceStagingMisses()) {
+                std::printf("Staging host trim: frame=%llu blocks=%llu\n",
+                            (unsigned long long)frame, (unsigned long long)(before - 1));
+            }
         }
         TrimRing(rings[i], device ? keep_device_blocks : keep,
                  device ? device_ring_idle_frames : idle);

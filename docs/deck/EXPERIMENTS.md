@@ -1287,3 +1287,7 @@ Queued platform-1215-235910-0101-1a/2b/3b/4a, exact same scenario, build and see
 coverage-1215-232340-1-0202 Section_01 flags 1/0/0. At 24–74 s median 30.00 FPS p95/p99 35.84/37.25 ms, two >50, max 82.24. At ~75 s the player fell off the cliff (Z 66.38 to 35.88), then respawned at Z 80.8. Reject full traversal. Added 02-02-only lower-path floor check, confirmed rejection on collected data. New backtracking route after 37 s needs Deck verification.
 
 Childhood legacy activation is build-specific in tools/deck_play.py for eab5c12e. The scripts/deck_profiles.py automatic copy list does not include Childhood. Explicit copy-list overrides bypass all automatic lists, so verify flags on each arm and test auto selection separately before rollout.
+
+### 2026-12-16 — Cassandra opening
+
+coverage-1215-232340-1-0301 confirmed the_cassandra. Conversation screenshots and late flight marker invalidate the assumed gameplay route. Repeat as 100 s of unskipped passive cinematic, no trajectory credit. Keep short chapter selection presses.

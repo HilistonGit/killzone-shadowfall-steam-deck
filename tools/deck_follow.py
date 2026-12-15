@@ -3,7 +3,7 @@ import math
 import re
 
 # Preserve unreviewed opening movies. Extend this list from visual evidence only.
-INTRO = {(1, 1), (1, 2), (7, 1), (9, 4)}
+INTRO = {(1, 1), (1, 2), (3, 1), (7, 1), (9, 4)}
 START = {(6, 1): 252, (2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 20}
 
 

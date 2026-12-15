@@ -196,7 +196,7 @@ def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
             for step in scene['setup']:
                 if step.get('input') == 'down':
                     step['seconds'] = .08
-        if card in ('01-01', '09-04'):
+        if card in ('01-01', '03-01', '09-04'):
             # Video only until reviewed. No skip or steering during playback.
             scene['capture'] = []
         if card == '04-02' and guard_trains:
@@ -311,7 +311,7 @@ def drain_comparison(name, build, seed, card, *, candidate):
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 67]
     configure(scene, run, card)
     if card == (4, 1):
-        # Keep screenshot work away from 2вЂ“5 s and 120 s spikes.
+        # Keep screenshot work away from 2РІР‚вЂњ5 s and 120 s spikes.
         scene['screenshots_s'] = [1, 8, 55, 90, 108, 132, 145, 155, 161, 171, 177, 186, 195]
     scene['expected_observed_section'] = sections[card]
     run['env'].update(KZSF_COURTYARD_PROFILE='auto', GOW3_PIPE_PARK='1' if candidate else '0')

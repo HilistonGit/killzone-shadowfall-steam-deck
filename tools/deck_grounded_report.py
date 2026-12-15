@@ -68,6 +68,16 @@ def rank_windows(report, phases=()):
     return sorted(ranked, key=lambda x: (x['priority'], -x['max_ms'], -x['excess_ms']))
 
 
+def shader_waits(game):
+    """PendingDraws resets each printed interval. A partial tail need not be logged."""
+    intervals = [tuple(map(int, x)) for x in re.findall(
+        r'Shaders: (\d+) draws skipped while compiling \(live targets\), '
+        r'(\d+) waits for a compile \((\d+) ms in all, worst (\d+) ms\)', game)]
+    return dict(reports=len(intervals), skipped_draws=sum(x[0] for x in intervals),
+                waits=sum(x[1] for x in intervals), total_ms=sum(x[2] for x in intervals),
+                worst_ms=max((x[3] for x in intervals), default=None))
+
+
 def screen(folder):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
@@ -84,6 +94,7 @@ def screen(folder):
     sections = re.findall(r'BenchSection: .*? name=(\S+)', errors)
     result = dict(assets=manifest.get('level_asset_identity'), sections=sections,
                   review='Confirm scene and movement visually before classifying gameplay',
+                  shader_reports=shader_waits(game),
                   compile_waits_ms=[int(t) for t in re.findall(r'Shaders: waited (\d+) ms', game)],
                   windows=[])
     for start in range(0, duration, 10):

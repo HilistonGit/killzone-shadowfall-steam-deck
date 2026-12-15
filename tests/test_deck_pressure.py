@@ -34,3 +34,12 @@ class Pressure(unittest.TestCase):
         self.assertEqual(result['samples'], 1)
         self.assertEqual(result['swap_out_pages'], 0)
         self.assertIsNone(peak_pressure(intervals, 2.5, 750)['swap_out_pages'])
+
+    def test_shader_summaries_exclude_duplicate_detail(self):
+        from deck_grounded_report import shader_waits
+        logs = ('Shaders: waited 186 ms for a compile\n'
+                'Shaders: 0 draws skipped while compiling (live targets), 10 waits for a compile (295 ms in all, worst 186 ms)\n'
+                'Shaders: 3 draws skipped while compiling (live targets), 2 waits for a compile (5 ms in all, worst 4 ms); top: target\n')
+        self.assertEqual(shader_waits(logs), dict(reports=2, skipped_draws=3, waits=12,
+                                                  total_ms=300, worst_ms=186))
+        self.assertIsNone(shader_waits('')['worst_ms'])

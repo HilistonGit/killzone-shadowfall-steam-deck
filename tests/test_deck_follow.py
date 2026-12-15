@@ -82,6 +82,18 @@ class Follow(unittest.TestCase):
                     self.assertTrue(all(axis.split("=")[0] in ("lx","ly","rx","ry")
                                         for axis in step["input"].split()))
 
+    def test_dive_rejects_impact_and_teleport(self):
+        def replay(z):
+            poses = [dict(elapsed_since_hook_s=i/4, xyz=[1, 2, h]) for i, h in enumerate(z)]
+            log = ''.join(f'BenchAnchor elapsed={i/4} xyz=1,2,{h}\n' for i,h in enumerate(z))
+            return check(log, poses, 'vertical', (8, 2))
+        path = [2000 - 16*i for i in range(50)]
+        self.assertEqual(replay(path)['samples'], 50)
+        with self.assertRaisesRegex(ValueError, 'terrain'):
+            replay(path + [path[-1]]*22)
+        with self.assertRaisesRegex(ValueError, 'Discontinuous'):
+            replay(path + [900])
+
     def test_growth_backtrack(self):
         routes, suite = priority_plan('test', 'build', 'seed', '/bench')
         run = suite['runs'][PRIORITY.index('03-06')]

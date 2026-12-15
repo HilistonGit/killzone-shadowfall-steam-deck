@@ -1335,3 +1335,7 @@ coverage-1215-232340-1-1-1-0702 SpaceDive 14–96 s median 30.03 FPS p99 35.64 m
 coverage-1215-232340-1-1-1-1-0801 dialogue 2–98 s median 60.03 FPS p99 16.86 peak 48.03, no gameplay section identified. Reject 0802 from the same series: epilogue observed. Retry from 0802 with 80 ms direction pulses and >=850 ms release for 0802, 0804, 0805 only.
 
 Maintenance-a619d73.AppImage SHA256 9d3a084f6f1bfafe12ed7d5303fdf8cb48d78aadc4a609e17e3c66a99b0f1704 matched WSL, D: and Deck. Experimental only. Added four 0704 runs into platform-1215-235910 after 0502. No installed player changes.
+
+### 2026-12-16 — Low Alt Dive
+
+coverage-1215-232340-1-1-1-1-1-0802 pyrrhus_deep / Section_Low_Alt_Dive verified after shorter presses. 14–39 s median 30.09 FPS p99 49.03 ms peak 99.66, 7 >50, raw interval only. Standard walk route hits terrain around Y=-1102 Z=1255 at 42 s and fails traversal. Observed pre-impact speed ~73 units/s. The new pilot-specific check requires >=500 units descent, continuous samples <=650 ms apart, <=110 units/s and progress over five-second windows. Old data rejects on terrain instead of misclassifying normal dive speed as respawn. New pilot route uses slight lateral corrections. Recheck after the main comparisons, alongside 0202, 0303, 0504 and 0905.

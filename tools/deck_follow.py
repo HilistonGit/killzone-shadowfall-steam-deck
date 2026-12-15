@@ -8,6 +8,12 @@ START = {(6, 1): 252, (2, 1): 140, (4, 3): 76, (4, 1): 175, (5, 1): 84, (2, 3): 
 
 
 def configure(scene, run, card, *, vertical=False, original_rooftop=False):
+    if card == (8, 2):
+        # Low Alt Dive has built-in forward speed. The walking pattern hit
+        # the left canyon wall near Y=-1102 and remained there for 55 s.
+        vertical = True
+        run['seconds'] = 65
+        scene['screenshots_s'] = [2, 10, 18, 27, 38, 44, 51, 60]
     if card in INTRO:
         return
     start = START.get(card, 14)
@@ -30,6 +36,13 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         # The upper landing ends at 60 s. Additional cycles just press into a railing.
         run['seconds'] = 63
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 63]
+    if card == (8, 2):
+        # Gentle lateral corrections in the pilot frame, no forced thrust.
+        run['env']['GOW3_BENCH_LOOK'] = '0.12,12,0.06,7'
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in (
+            (16, 'lx=160', 1), (23, 'lx=98', .7), (31, 'lx=173', 1.3),
+            (35, 'lx=182', 1.2), (39, 'lx=162', .8), (45, 'lx=96', .9),
+            (51, 'lx=164', 1), (56, 'lx=102', .8))]
     if card == (3, 2) and vertical:
         run['seconds'] = 53
         scene['screenshots_s'] = [2, 8, 10, 12] + list(range(14, 52, 2))
@@ -57,6 +70,13 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
             path = [(0, f'ry={up}', .55), (1, 'ly=0', 2.5), (4, f'ry={down}', .55),
                     (5, f'rx={turn}', .65), (6, 'ly=32', 2), (8, 'ly=235', 1)]
         events.extend(dict(at_s=t+dt, input=pad, seconds=s) for dt, pad, s in path)
+    if card == (8, 2):
+        # Gentle lateral corrections in the pilot frame, no forced thrust.
+        run['env']['GOW3_BENCH_LOOK'] = '0.12,12,0.06,7'
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in (
+            (16, 'lx=160', 1), (23, 'lx=98', .7), (31, 'lx=173', 1.3),
+            (35, 'lx=182', 1.2), (39, 'lx=162', .8), (45, 'lx=96', .9),
+            (51, 'lx=164', 1), (56, 'lx=102', .8))]
     if card == (3, 2) and vertical:
         # Enter the shaft and pitch down before inertia carries us to the far wall.
         route = [(14, 'ly=0', 2.3), (16.4, 'ry=255', 1.65), (18.2, 'ly=0', 5),
@@ -188,6 +208,17 @@ def check(log, poses, mode, card=None):
         if t != p['elapsed_since_hook_s'] or len(a) != 3 or a != p['xyz']:
             raise ValueError('Camera left the native eye position')
     points = [a for _, a in anchors]
+    if card == (8, 2) and mode == 'vertical':
+        if points[0][2] - points[-1][2] < 500:
+            raise ValueError('Insufficient descent in Low Alt Dive')
+        for (t, a), (u, b) in zip(anchors, anchors[1:]):
+            if not 0 < u-t <= .65 or math.dist(a, b) > 110 * (u-t):
+                raise ValueError('Discontinuous Low Alt Dive')
+        for i, (t, a) in enumerate(anchors):
+            if t + 5 > anchors[-1][0]:
+                break
+            if not any(math.dist(a, b) > 5 for u, b in anchors[i+1:] if u <= t+5):
+                raise ValueError('Low Alt Dive stopped against terrain')
     # Native coordinates alone also track a fall and respawn. The Trains sample
     # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
     if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):

@@ -25,4 +25,19 @@ static inline unsigned gow3_bench_flight_parse(const char *text, Gow3BenchFlight
     }
     return count;
 }
+static inline int gow3_bench_follow_pose(Gow3FreeCamera *out,const float *native,float yaw,float tilt) {
+    for(int i=0;i<16;++i) if(!isfinite(native[i])) return 0;
+    memcpy(out->matrix,native,sizeof(out->matrix));
+    const float c=cosf(yaw),s=sinf(yaw),ct=cosf(tilt),st=sinf(tilt);
+    for(int i=0;i<3;++i) {
+        const float r=native[i],f=native[4+i],u=native[8+i];
+        const float forward=c*f-s*r;
+        out->matrix[i]=c*r+s*f;
+        out->matrix[4+i]=ct*forward+st*u;
+        out->matrix[8+i]=ct*u-st*forward;
+    }
+    out->heading=atan2f(out->matrix[5],out->matrix[4]);
+    out->pitch=asinf(fmaxf(-1.f,fminf(1.f,out->matrix[6])));
+    return 1;
+}
 #endif

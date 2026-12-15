@@ -1315,7 +1315,7 @@ static const char *bench_camera_start_file;
 static float bench_camera_pitch;
 static int bench_camera_pitch_override;
 static float bench_look[4];
-static int bench_look_enabled;
+static int bench_look_enabled, bench_follow;
 static void bench_camera_update(uintptr_t view, double now) {
     if (!bench_flight_count || bench_camera_aborted) return;
     if (bench_camera_start_file) {
@@ -1367,7 +1367,21 @@ static void bench_camera_update(uintptr_t view, double now) {
         }
     }
     Gow3FreeCamera shown=bench_camera;
-    if(bench_look_enabled) {
+    if(bench_follow) {
+        // The game supplies a new collision-resolved head pose at every refresh.
+        // Rotate in its local frame so zero-g roll and vertical travel survive.
+        const float t=(float)elapsed-bench_flights[0].start;
+        const float edge=fminf(1.f,fminf(t,bench_flights[0].duration-t));
+        const float fade=edge*edge*(3.f-2.f*edge);
+        float yaw=fade*bench_look[0]*sinf(t*6.28318530718f/bench_look[1]);
+        float tilt=fade*bench_look[2]*sinf(t*6.28318530718f/bench_look[3]);
+        if(!gow3_bench_follow_pose(&shown,pose,yaw,tilt)) {
+            bench_camera.active=0; bench_camera_aborted=1;
+            fprintf(stderr,"BenchFlight aborted: invalid native pose\n"); return;
+        }
+        if(now-bench_camera_log>=.25)
+            fprintf(stderr,"BenchAnchor elapsed=%.3f xyz=%.3f,%.3f,%.3f\n",elapsed,pose[12],pose[13],pose[14]);
+    } else if(bench_look_enabled) {
         shown.heading += bench_look[0]*sinf((float)elapsed*6.28318530718f/bench_look[1]);
         shown.pitch=fmaxf(-1.2f,fminf(1.2f,shown.pitch+bench_look[2]*sinf((float)elapsed*6.28318530718f/bench_look[3])));
         gow3_free_camera_basis(&shown);
@@ -1581,6 +1595,8 @@ static void install_free_camera(Segment *segments, uint64_t count, uint64_t size
     bench_camera_trace=trace && !strcmp(trace,"1");
     const char *flight=getenv("GOW3_BENCH_FLIGHT"), *survival=getenv("GOW3_BENCH_SURVIVAL");
     if(flight && survival && !strcmp(survival,"1")) {
+        const char *follow=getenv("GOW3_BENCH_FOLLOW");
+        bench_follow=follow && (!strcmp(follow,"surface") || !strcmp(follow,"vertical"));
         bench_flight_count=gow3_bench_flight_parse(flight,bench_flights,32);
         bench_camera_start_file=getenv("GOW3_BENCH_FLIGHT_START_FILE");
         const char *pitch=getenv("GOW3_BENCH_FLIGHT_PITCH");
@@ -1599,6 +1615,8 @@ static void install_free_camera(Segment *segments, uint64_t count, uint64_t size
                bench_look[2]<0 || bench_look[2]>1 || bench_look[3]<2 || bench_look[3]>60) bench_look_enabled=0;
             if(!bench_look_enabled) bench_flight_count=0;
         }
+        if(follow && (!bench_follow || !bench_look_enabled || pitch || bench_flight_count!=1 ||
+                      bench_flights[0].input.speed!=0)) bench_flight_count=0;
         if(!bench_flight_count) fprintf(stderr,"BenchFlight rejected invalid route\n");
     }
     if(!bench_camera_trace && !bench_flight_count) return;

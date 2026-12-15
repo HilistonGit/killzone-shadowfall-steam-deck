@@ -7,6 +7,16 @@ from deck_grounded_campaign import priority_plan, PRIORITY
 
 
 class Follow(unittest.TestCase):
+    def test_stahl_return_leg(self):
+        routes, plan = priority_plan('test', 'build', 'seed', '/bench')
+        run = plan['runs'][PRIORITY.index('09-05')]
+        events = routes[run['scenario']]['capture']
+        self.assertEqual(next(e['input'] for e in events if e['at_s'] == 58), 'ly=255')
+        self.assertTrue(any(e['at_s'] >= 72 and e['input'] == 'ly=32' for e in events))
+        for a, b in zip(events, events[1:]):
+            self.assertLessEqual(a['at_s'] + a['seconds'], b['at_s'])
+        self.assertLessEqual(events[-1]['at_s'] + events[-1]['seconds'], run['seconds'])
+
     def test_one_off_coverage(self):
         from deck_grounded_campaign import REMAINING, coverage_plan, LEVELS
         routes, suite = coverage_plan("extra", "build", "seed", "/bench")

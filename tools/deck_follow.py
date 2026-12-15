@@ -64,6 +64,16 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                  (28, 'ly=0', 2), (30.4, 'ry=0', 1.6), (32.2, 'ly=0', 5),
                  (38, 'ly=255', 2), (40.5, 'ry=255', 1.6), (43, 'ly=255', 3)]
         events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (9, 5):
+        # The Stahl corridor ends at y=-41.33. Preserve the approach until
+        # y ~ -39, then retrace the corridor and approach the doorway again.
+        events = [e for e in events if e['at_s'] + e['seconds'] <= 58]
+        path = [(58, 'ly=255', 4), (62.5, 'ly=245', 4), (67, 'ly=240', 3),
+                (71, 'rx=188', .55), (72, 'ly=32', 3), (76, 'ly=28', 3),
+                (80, 'rx=68', .55), (81, 'ly=42', 2), (84, 'ly=238', 4),
+                (89, 'ly=240', 4), (94, 'ly=32', 3)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
+                      if t + length <= end)
     if card == (3, 6):
         # The forward loops repeatedly returned to the corner by the lights.
         # Preserve the measured approach, then backtrack before taking a side turn.

@@ -1266,3 +1266,8 @@ b1812872 на прежних данных. На 01-02 в интервале 157,
 - 0701 Section_SpaceWeld P0. Gamescope route-022.png requested at 220.079 s reproduces the 128 px pattern (r=0.963). Adjacent samples are clean but sparse. Capture interval 50942048958895–50942525223116 ns cannot identify a present. Use the queued native burst at 219.75 s to distinguish renderer corruption from downstream output. A clean replay alone cannot close this intermittent issue.
 - 0703 Section_Industrial P1. At 43.939–48.939 s on descent, 16 frames above 50 ms including two above 100. At 46.078 s the 120.2 ms frame overlaps 57.1 ms staging (160 MiB device). At 46.297 s the 148.3 ms frame overlaps only 15.8 ms staging (32 MiB), with ~120 ms submit overlap and both recorder threads sampled in futex waits. Neither overlaps screenshot capture. Times nest. Trace downstream worker waits before changing allocation policy.
 - 0803 Section_Landing at 14–49 s, median 30.10 FPS, p95/p99 36.11/38.12 ms, peak 45.31 ms. Short route. p95 marginally exceeds target. No profile change.
+
+### 2026-12-16 — priority-1215-224447-1-1-1, chapter 9
+
+- 0902 Section_Base, 14–49 s median 30.11 FPS, p95/p99 37.42/38.96 ms. Only 20.913 s exceeded 50 ms (59.55 ms, 20.3 ms staging, 64 MiB device, no screenshot overlap).
+- 0905 Section_Stahl_Base, 14–60 s median 30.02 FPS, p95/p99 36.57/42.96 ms, three >50 ms, max 56.46. Exclude the late confined segment from traversal claims. The auto route pushed into the marked door at y=-41.33 (route-018 onward). Next generated route retreats at 58 s and reapproaches. Confirm positive Y travel and visual clearance on Deck before counting this leg. No production changes.

@@ -1077,3 +1077,12 @@ Use the native eye anchor and physics-driven turns in priority_plan. Never rate 
 08-03, 14–49 s, timer labels off/on/on/off. Runs retain-1215-184046-0803-route, landing-1215-184849-0803-b1/b2 and landing-1215-185427-0803-a2. Median FPS 28.11/30.05/30.04/27.83, p99 ms 46.50/38.26/108.94/58.52, maxima 94.28/52.34/227.23/78.30, >50 ms counts 3/1/26/18. B2 EnsureResident 172.9 ms inside ~227 ms stall, shader d1c4ffa0877dbef0 backed 1024848 KiB. B1 total shader RO 206 MiB. Keep standalone label change experimental.
 
 09-02 residency-1215-185754, same interval, labels vs labels with guarded/direct copy. Median FPS 30.10/30.06, p99 ms 39.21/39.42, max 51.47/141.52, full memory PSI delta 167/563 ms. B at 19.356 s needed 22413312 contiguous bytes, largest free block 18350080 of 170450384 free. Allocating 64 MiB took 107.127 ms. Separate 64 MiB upload near 20.9 s had all 16384 guest source pages resident. Do not infer swapped destination from mincore on Vulkan mappings. No rollout to Base.
+
+### 08-03 — повтор в обратном порядке, 15 декабря
+
+residency-1215-190353 B/A и residency-1215-190857 A/B. Везде timer_labels=1. B дополнительно включает guarded_copy и direct_copy. Только видимая игра 14–49 с. Положение глаз совпало с движком в 135/133/135/135 отсчётах, диапазон Z 2,43/2,53/2,44/2,42. На снимках одинаковый верхний проход без падения. Чёрный первый снимок последнего B до окна исключён.
+
+- B/A медиана 30,08/29,98 FPS, p99 37,79/108,23 мс, максимум 81,96/208,18 мс, >50 мс 1/32.
+- A/B медиана 30,08/29,98 FPS, p99 47,30/40,38 мс, максимум 95,00/61,74 мс, >50 мс 8/3.
+
+Оба порядка поддерживают проверку профиля Landing в отдельной сборке. У второго B VmSwap достиг 974 МиБ против 364 у A. Причинность по одному шейдеру не доказана. До проверки отклика со штатной камерой и соседних точек профиль не включать глобально.

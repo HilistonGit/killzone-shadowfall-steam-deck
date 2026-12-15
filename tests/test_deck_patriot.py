@@ -54,3 +54,10 @@ class Patriot(unittest.TestCase):
             self.assertEqual('h:176:1' in layout, r['name'].endswith('B'))
             r.pop('name')
             self.assertEqual(r, runs[0])
+
+    def test_budget_overlap(self):
+        from deck_patriot_report import excess_ms
+        frames = [(1.02, 100), (1.04, 20)]
+        self.assertAlmostEqual(excess_ms(frames, 1, 2), 20)
+        self.assertAlmostEqual(excess_ms(frames, 0, 1), 100 - 1000 / 30 - 20)
+        self.assertEqual(excess_ms(frames, 0, .9), 0)

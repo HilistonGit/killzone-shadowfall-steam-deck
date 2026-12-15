@@ -7,6 +7,15 @@ import statistics
 from pathlib import Path
 
 
+def excess_ms(frames, start, end, fps=30):
+    """Count only time beyond each frame's budget inside the given window."""
+    if fps <= 0 or end <= start:
+        raise ValueError('Invalid frame budget or window')
+    return sum(max(0, min(t * 1000, end * 1000) -
+                   max(start * 1000, t * 1000 - dt + 1000 / fps))
+               for t, dt, *_ in frames)
+
+
 def summarize(folder):
     manifest = json.loads((folder / 'manifest.json').read_text())
     if manifest.get('status') != 'captured':
@@ -31,8 +40,8 @@ def summarize(folder):
         window = [s for s in samples if a <= s['elapsed_s'] < b]
         swap = max(s['VmSwap_mib'] for s in window)
         major = window[-1]['process_major_faults'] - window[0]['process_major_faults']
-        print(f'{a}-{b} {1000/statistics.median(ms):.2f}fps p99 {ms[int(.99*len(ms))]:.1f} '
-              f'>50 {sum(x>50 for x in ms)} >100 {sum(x>100 for x in ms)} '
+        print(f'{a}-{b} {1000/statistics.median(ms):.2f}fps p95 {ms[int(.95*len(ms))]:.1f} p99 {ms[int(.99*len(ms))]:.1f} '
+              f'excess30 {excess_ms(frames,a,b):.0f}ms >50 {sum(x>50 for x in ms)} >100 {sum(x>100 for x in ms)} '
               f'max {peak:.1f}@{t:.2f} gpu {statistics.median(x[2] for x in rows):.0f} '
               f'swap {swap:.0f}MiB major {major}')
     log = (folder / 'capture-game.log').read_text(errors='replace')

@@ -358,3 +358,25 @@ def industrial_copy_comparison(name, build, seed, *, candidate, retain=False):
                    GOW3_DIRECT_COPY_LEVEL='Section_Industrial')
     return scene, run
 
+
+
+def startup_memory_comparison(name, build, seed, card, *, policy):
+    """Isolate player staging layout and image capacity in separate comparisons."""
+    from deck_play import PLAYER_ENV
+    if card == (4, 1):
+        scene, run = drain_comparison(name, build, seed, card, candidate=False)
+    elif card == (3, 2):
+        scene, run = elevator_comparison(name, build, seed, candidate=False)
+    else:
+        raise ValueError('Unverified startup route')
+    env = run['env']
+    if policy == 'player':
+        env['GOW3_STAGING_RESERVE_LAYOUT'] = PLAYER_ENV['GOW3_STAGING_RESERVE_LAYOUT']
+    elif policy == 'smaller_images':
+        if env['GOW3_IMAGE_RESERVE_MB'] != '4096':
+            raise ValueError('Unexpected image pool baseline')
+        env['GOW3_IMAGE_RESERVE_MB'] = '3328'
+    elif policy != 'dynamic':
+        raise ValueError('Unknown startup memory policy')
+    return scene, run
+

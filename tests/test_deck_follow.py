@@ -133,6 +133,22 @@ class Follow(unittest.TestCase):
                 self.assertEqual(b[1]['env'].pop(key), 'Section_Industrial')
             self.assertEqual(a, b)
 
+    def test_startup_policies(self):
+        from deck_grounded_campaign import startup_memory_comparison
+        from deck_play import PLAYER_ENV
+        for card in ((4, 1), (3, 2)):
+            def make(policy):
+                return startup_memory_comparison('test', 'build', 'seed', card, policy=policy)
+            a, b, c = map(make, ('dynamic', 'player', 'smaller_images'))
+            layout = 'GOW3_STAGING_RESERVE_LAYOUT'
+            self.assertEqual(b[1]['env'].pop(layout), PLAYER_ENV[layout])
+            self.assertEqual(a, b)
+            self.assertEqual(c[1]['env'].pop('GOW3_IMAGE_RESERVE_MB'), '3328')
+            self.assertEqual(a[1]['env'].pop('GOW3_IMAGE_RESERVE_MB'), '4096')
+            self.assertEqual(a, c)
+            with self.assertRaises(ValueError):
+                make('invalid')
+
     def test_industrial_comparison(self):
         from deck_grounded_campaign import industrial_comparison
         from deck_follow import industrial_window

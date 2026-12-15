@@ -2,7 +2,8 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from deck_grounded_campaign import priority_plan, survey_due, PRIORITY
+from deck_grounded_campaign import priority_plan, PRIORITY
+from deck_priority_gate import survey_due
 
 
 class Survey(unittest.TestCase):
@@ -23,3 +24,31 @@ class Survey(unittest.TestCase):
             self.assertNotIn('GOW3_DIRECT_COPY_LEVEL', run['env'])
             self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', run['env'])
             self.assertEqual(run['cache_seed'], 'seed')
+
+    def test_resume_only_pre_route_focus_failure(self):
+        import json
+        import tempfile
+        from deck_priority_gate import remaining
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
+            bench = Path(temp)
+            name = 'priority-123'
+            runs = [dict(name=name + '-' + str(i), max_temp=80) for i in range(3)]
+            (bench / (name + '.json')).write_text(json.dumps(dict(runs=runs)))
+            (bench / (name + '.status')).write_text('{"exit_code":1}')
+            for i in range(2):
+                folder = bench / 'runs' / runs[i]['name']
+                folder.mkdir(parents=True)
+                m = dict(status='captured' if not i else 'failed',
+                         error='Native game window is not foreground in Gamescope; capture invalid; x')
+                (folder / 'manifest.json').write_text(json.dumps(m))
+            thermal = folder / 'thermal.jsonl'
+            thermal.write_text('{"max_sensor_c":65}')
+            rest = remaining(bench, name, name+'-1')
+            self.assertEqual([x['name'] for x in rest['runs']], [name+'-1-1', name+'-1-2'])
+            thermal.write_text('{"max_sensor_c":80}')
+            with self.assertRaises(ValueError):
+                remaining(bench, name, name+'-1')
+            thermal.write_text('{"max_sensor_c":62}')
+            (folder / 'route-000.png').touch()
+            with self.assertRaises(ValueError):
+                remaining(bench, name, name+'-1')

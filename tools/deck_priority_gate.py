@@ -1,0 +1,119 @@
+"""One-shot Deck-side admission for an already uploaded priority plan.
+
+Invoke from the active benchmark session only. Exit 75 means retry later.
+No daemon, crontab, service or changes to the player's Steam shortcut.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+
+def survey_due(now, last_start, busy):
+    """Coalesce missed four-hour ticks. Recheck the runner lock at dispatch."""
+    return not busy and (last_start is None or now - last_start >= 4 * 3600)
+
+
+def remaining(bench, previous, name):
+    """Retry only an initial Gamescope focus failure. Preserve completed runs."""
+    plan = json.loads((bench / (previous + '.json')).read_text())
+    if not json.loads((bench / (previous + '.status')).read_text())['exit_code']:
+        raise ValueError('Previous series succeeded')
+    for index, run in enumerate(plan['runs']):
+        folder = bench / 'runs' / run['name']
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        if manifest['status'] == 'captured':
+            continue
+        if (manifest['status'] != 'failed' or not manifest.get('error', '').startswith(
+                'Native game window is not foreground in Gamescope; capture invalid;')
+                or (folder / 'route-000.png').exists()):
+            raise ValueError('Not a startup focus failure')
+        readings = [json.loads(line)['max_sensor_c'] for line in
+                    (folder / 'thermal.jsonl').read_text().splitlines() if line.strip()]
+        if not readings or max(readings) >= run['max_temp']:
+            raise ValueError('No safe temperature history')
+        plan['runs'] = plan['runs'][index:]
+        for item in plan['runs']:
+            item['name'] = name + item['name'][len(previous):]
+        return plan
+    raise ValueError('No incomplete card')
+
+
+def dispatch(root, name, first_due, shortcut):
+    import fcntl
+    import re
+    if not re.fullmatch(r'priority-[0-9-]+', name) or not shortcut.isdecimal():
+        raise ValueError('Invalid priority plan or Steam shortcut')
+    bench = root / 'bench'
+    state = bench / 'priority-last.json'
+    request = bench / 'steam-suite-request.json'
+    active = bench / 'steam-suite-active.json'
+    plan = bench / (name + '.json')
+    status = plan.with_suffix('.status')
+    with (bench / 'runner.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 75
+        last = json.loads(state.read_text()) if state.exists() else {}
+        now = time.time()
+        retry = name == last.get('name', '') + '-1'
+        if now < first_due or (not retry and not survey_due(now, last.get('start'), False)):
+            return 75
+        if active.exists() or request.exists() or subprocess.run(
+                ['pgrep', '-x', 'gow3-probe'], stdout=subprocess.DEVNULL).returncode != 1:
+            return 75
+        if status.exists() or last.get('name') == name:
+            raise ValueError('Use a new suite name')
+        if shutil.disk_usage(root).free < 8 * 1024**3:
+            raise RuntimeError('Less than 8 GiB available for survey')
+        if retry:
+            if last.get('retry') or now - last['start'] > 7200:
+                raise ValueError('Retry unavailable')
+            data = remaining(bench, last['name'], name)
+            if not plan.exists():
+                with plan.open('x') as out:
+                    json.dump(data, out)
+            elif json.loads(plan.read_text()) != data:
+                raise ValueError('Retry plan mismatch')
+        else:
+            data = json.loads(plan.read_text())
+        if not data['runs'] or data.get('continue_on_failure'):
+            raise ValueError('Expected fail-fast plan')
+        for run in data['runs']:
+            if not (run['name'].startswith(name + '-') and run['max_temp'] <= 80
+                    and run['env']['GOW3_BENCH_SURVIVAL'] == '1'
+                    and Path(run['scenario']).is_file()
+                    and not (bench / 'runs' / run['name']).exists()):
+                raise ValueError('Invalid or already used run')
+        pid = subprocess.check_output(['pgrep', '-x', 'steam'], text=True).split()[0]
+        env = dict(os.environ)
+        for entry in (Path('/proc') / pid / 'environ').read_bytes().split(b'\0'):
+            key, _, val = entry.partition(b'=')
+            if key in (b'DISPLAY', b'WAYLAND_DISPLAY', b'XAUTHORITY', b'XDG_RUNTIME_DIR',
+                       b'DBUS_SESSION_BUS_ADDRESS'):
+                env[key.decode()] = val.decode()
+        pending = plan.with_suffix('.pending')
+        with pending.open('x') as out:
+            json.dump(dict(plan=str(plan), log=str(plan.with_suffix('.log')), status=str(status)), out)
+        try:
+            os.link(pending, request)
+            subprocess.run(['/usr/bin/steam', 'steam://rungameid/' + shortcut], env=env,
+                           stdout=subprocess.DEVNULL, check=True, timeout=30)
+        except Exception:
+            if request.exists() and pending.samefile(request):
+                request.unlink()
+            raise
+        finally:
+            pending.unlink()
+        tmp = state.with_suffix('.tmp')
+        tmp.write_text(json.dumps(dict(name=name, start=last['start'] if retry else now, retry=retry)))
+        tmp.replace(state)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(dispatch(Path.cwd(), sys.argv[1], float(sys.argv[2]), sys.argv[3]))

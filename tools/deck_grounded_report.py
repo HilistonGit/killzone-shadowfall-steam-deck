@@ -166,6 +166,17 @@ def screen(folder, phases=None):
                   compile_waits_ms=[int(t) for t in re.findall(r'Shaders: waited (\d+) ms', game)],
                   windows=[])
     boundaries = {t for a, b, _ in phases for t in (a, b)}
+    telemetry = folder / 'telemetry.json'
+    if telemetry.is_file():
+        from deck_visible_stalls import clock_alignment
+        origins = [v['monotonic_ns']/1e9-v['elapsed_s'] for v in json.loads(telemetry.read_text())
+                   if 'monotonic_ns' in v and 'elapsed_s' in v]
+        if origins and max(origins)-min(origins) <= .005:
+            alignment = clock_alignment(frames, game, median(origins))
+            if alignment:
+                offset, count = alignment
+                frames = [(t+offset, dt) for t, dt in frames]
+                result.update(clock_offset_s=offset, clock_anchors=count)
     measured = [(t, dt) for t, dt in frames
                 if not any(t - dt / 1000 < edge <= t for edge in boundaries)]
     edges = sorted({0, duration, *range(0, duration, 10),

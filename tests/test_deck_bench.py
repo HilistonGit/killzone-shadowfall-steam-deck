@@ -16,6 +16,32 @@ import json
 
 
 class DeckBenchTests(unittest.TestCase):
+    def test_first_train_command_requires_adjacent_camera_updates(self):
+        from deck_train_phase import first_train_press
+        events = [dict(action='input', input='r3', elapsed_s=2)]
+        log = ('LatencyGuestCamera seq=164 ts_us=2990000 view=abc\n'
+               'LatencyGuestCamera seq=165 ts_us=3030000 view=abc\n')
+        self.assertEqual(first_train_press(events, log, 1)['seq_before'], 164)
+        self.assertIsNone(first_train_press(events, log.replace('165', '166'), 1))
+        self.assertIsNone(first_train_press(events, log.replace('3030000', '3200000'), 1))
+
+    def test_guest_sequence_anchor_skips_old_data_and_rejects_late_or_missing_frames(self):
+        process = Mock()
+        process.poll.return_value = None
+        with tempfile.TemporaryDirectory() as folder, patch.object(bench.time, 'monotonic', return_value=2):
+            path = Path(folder)/'errors.log'
+            old = b'LatencyGuestCamera seq=77 ts_us=1 view=b\n'
+            for seq, stamp in ((1, 1990000), (1, 1700000), (2, 1990000)):
+                path.write_bytes(old + b'LatencyGuestCamera seq=0 ts_us=1950000 view=a\n'
+                                 + f'LatencyGuestCamera seq={seq} ts_us={stamp} view=a\n'.encode())
+                if seq == 1 and stamp == 1990000:
+                    anchor = bench.wait_camera_sequence(path, len(old), process, 1)
+                    self.assertAlmostEqual(anchor['age_ms'], 10)
+                    self.assertEqual(anchor['view'], 'a')
+                else:
+                    with self.assertRaises(RuntimeError):
+                        bench.wait_camera_sequence(path, len(old), process, 1)
+
     def test_disposable_cache_plan_cannot_delete_seed_dependency(self):
         plan = {'remove_private_caches': True, 'runs': [
             {'name': 'source', 'cache': 'cold'},

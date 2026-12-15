@@ -48,3 +48,22 @@ def review_train_phase(folder):
         result['scope'] = 'pre-input entry'
     (folder / 'train-phase.json').write_text(json.dumps(result, indent=2))
     return result
+
+
+def first_train_press(events, log, origin):
+    '''Bracket the script's first R3 command, not the game's input read.'''
+    import re
+    first = min((e['elapsed_s'] for e in events if e.get('action') == 'input'
+                 and e.get('input') == 'r3'), default=None)
+    if first is None:
+        return None
+    target = (origin + first) * 1e6
+    poses = [(int(seq), int(ts), view) for seq, ts, view in re.findall(
+        r'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', log)]
+    pairs = [(a, b) for a, b in zip(poses, poses[1:]) if a[1] <= target < b[1]]
+    if len(pairs) != 1:
+        return None
+    a, b = pairs[0]
+    if b[0] != a[0]+1 or a[2] != b[2] or b[1]-a[1] > 100000:
+        return None
+    return dict(seq_before=a[0], seq_after=b[0], interval_ms=(b[1]-a[1])/1000)

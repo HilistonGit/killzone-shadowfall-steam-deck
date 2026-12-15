@@ -394,6 +394,39 @@ def setup_pad_ack(log, offset):
     return False
 
 
+def wait_camera_sequence(path, offset, process, target, timeout=15):
+    '''Use a fresh guest camera stream, never an old level's last pose.'''
+    if type(target) is not int or target < 1:
+        raise ValueError('Invalid camera sequence target')
+    deadline = time.monotonic() + timeout
+    last = None
+    with path.open('rb') as stream:
+        stream.seek(offset)
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError('Game exited before camera anchor')
+            pos = stream.tell()
+            line = stream.readline()
+            if not line.endswith(b'\n'):
+                stream.seek(pos)
+                time.sleep(.005)
+                continue
+            match = re.match(rb'LatencyGuestCamera seq=(\d+) ts_us=(\d+) view=(\w+)', line)
+            if not match:
+                continue
+            seq = int(match[1])
+            if last is None and seq != 0 or last is not None and seq != last + 1:
+                raise RuntimeError('Missing or discontinuous guest camera anchor')
+            last = seq
+            if seq < target:
+                continue
+            age = time.monotonic() - int(match[2]) / 1e6
+            if not 0 <= age < .06:
+                raise RuntimeError('Missed camera anchor')
+            return dict(seq=seq, age_ms=age*1000, view=match[3].decode())
+    raise RuntimeError('No camera anchor before timeout')
+
+
 class RouteReplay:
     """Keep input deadlines independent of blocking hwmon reads and screenshots."""
     def __init__(self, path, events, started, duration, process):
@@ -774,7 +807,7 @@ def run(args):
         expected_section = scenario.get('expected_start_section')
         if expected_section:
             section_log = log.parent / 'errors.log'
-            section_offset = section_log.stat().st_size if section_log.exists() else 0
+            section_offset = camera_offset = section_log.stat().st_size if section_log.exists() else 0
         for index, step in enumerate(scenario.get('setup', [])):
             if process.poll() is not None:
                 raise RuntimeError('Game exited during scenario setup')
@@ -946,6 +979,12 @@ def run(args):
 
         control.connect('\0kzsf-bench-' + str(pid))
         manifest['mangohud_control'] = control.recv(4096).decode(errors='replace')
+        if 'capture_camera_seq' in scenario:
+            if interactive or not expected_section or scenario.get('gamescope_capture'):
+                raise ValueError('Camera anchor requires a section-verified automated run')
+            manifest['capture_camera_anchor'] = wait_camera_sequence(
+                section_log, camera_offset, process, scenario['capture_camera_seq'])
+            require_game_focus(env, pid)
         offsets = {p.name: p.stat().st_size for p in log.parent.glob('*.log')}
         if scenario.get('gamescope_capture'):
             from deck_gamescope import GamescopeCapture

@@ -52,3 +52,14 @@ class Survey(unittest.TestCase):
             (folder / 'route-000.png').touch()
             with self.assertRaises(ValueError):
                 remaining(bench, name, name+'-1')
+
+    def test_long_intro(self):
+        from deck_grounded_campaign import intro_preload
+        for chapter in (4, 5):
+            sa, a = intro_preload('same', 'build', 'seed', chapter)
+            sb, b = intro_preload('same', 'build', 'seed', chapter, extended=True)
+            self.assertEqual(sa, sb)
+            self.assertEqual(a['env'].pop('GOW3_TEXTURE_PRELOAD_TTL_SECONDS'), '30')
+            self.assertEqual(b['env'].pop('GOW3_TEXTURE_PRELOAD_TTL_SECONDS'), '90')
+            self.assertEqual(a, b)
+            self.assertNotIn('GOW3_STAGING_RESERVE_LAYOUT', a['env'])

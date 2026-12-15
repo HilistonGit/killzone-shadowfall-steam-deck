@@ -22,7 +22,7 @@ def grounded(name, build, chapter, checkpoint, catalog, seed=None):
         route = [(0, 'ly=0', 4), (4, 'lx=15 ly=60', 3), (7, 'ly=0 rx=160', 1),
                  (8, 'ly=0', 4), (12, 'ly=255', 2), (14, 'lx=255 ly=75', 4),
                  (18, 'ly=0 rx=95', 1), (19, 'ly=0', 5)]
-        seconds = {(1, 2): 210, (9, 4): 180}.get((chapter, checkpoint), 100)
+        seconds = {(1, 2): 210, (2, 1): 270, (9, 4): 180}.get((chapter, checkpoint), 100)
         events = [dict(at_s=base + t, input=pad, seconds=length)
                   for base in range(4, seconds - 23, 24) for t, pad, length in route]
         if (chapter, checkpoint) == (4, 2):
@@ -172,3 +172,19 @@ def priority_plan(prefix, build, seed, directory):
         runs.append(run)
     return routes, dict(runs=runs, remove_generated_out=True, remove_private_caches=True,
                         archive_extra_recipes=True)
+
+
+def intro_preload(name, build, seed, chapter, *, extended=False):
+    """Same AppImage and memory caps. Change snapshot lifetime for this test only."""
+    if chapter == 4:
+        scene, run = packaged(name, build, 4, 1, seed)
+    elif chapter == 5:
+        scene, run = wall_walk(name, build, seed)
+    else:
+        raise ValueError('Unverified long intro')
+    env = run['env']
+    for key in ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'):
+        env.pop(key, None)
+    env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TEXTURE_PRELOAD='1',
+               GOW3_TEXTURE_PRELOAD_TTL_SECONDS='90' if extended else '30')
+    return scene, run

@@ -351,6 +351,14 @@ class Follow(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     require_observed_section(d, 'Tower')
 
+    def test_forest_cliff_before_respawn(self):
+        poses = [dict(elapsed_since_hook_s=i / 4, xyz=[111, -188 + i / 4, 68 - i / 2])
+                 for i in range(20)]
+        log = ''.join(f"BenchAnchor elapsed={p['elapsed_since_hook_s']} xyz=" +
+                      ','.join(map(str, p['xyz'])) + chr(10) for p in poses)
+        with self.assertRaisesRegex(ValueError, 'lower path'):
+            check(log, poses, 'surface', (2, 2))
+
     def test_surface_respawn_is_not_movement_coverage(self):
         for card, drop, error in [((4, 2), 3, 'platform'), ((6, 2), 30, 'respawn')]:
             poses = [dict(elapsed_since_hook_s=i / 4, xyz=[i / 4, 0, 932 - (drop if i == 10 else 0)])

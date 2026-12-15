@@ -64,6 +64,17 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                  (28, 'ly=0', 2), (30.4, 'ry=0', 1.6), (32.2, 'ly=0', 5),
                  (38, 'ly=255', 2), (40.5, 'ry=255', 1.6), (43, 'ly=255', 3)]
         events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+    if card == (2, 2):
+        # The lower forest path runs from y=-188 to the cliff near -165.
+        # Reverse at the first bend (~-177), then follow the path again.
+        events = [e for e in events if e['at_s'] + e['seconds'] <= 37]
+        path = [(37, 'ly=244', 3), (41, 'ly=230', 2), (44, 'lx=194', .6),
+                (46, 'ly=36', 2.5), (50, 'ly=52', 1.5), (53, 'ly=245', 3),
+                (57, 'ly=230', 2), (61, 'ly=28', 3), (65, 'ly=235', 3),
+                (70, 'ly=32', 2), (74, 'ly=245', 3), (78, 'ly=220', 2),
+                (82, 'ly=26', 3), (86, 'ly=236', 3), (91, 'ly=34', 2)]
+        events.extend(dict(at_s=t, input=pad, seconds=length) for t, pad, length in path
+                      if t + length <= end)
     if card == (9, 5):
         # The Stahl corridor ends at y=-41.33. Preserve the approach until
         # y ~ -39, then retrace the corridor and approach the doorway again.
@@ -159,6 +170,8 @@ def check(log, poses, mode, card=None):
     # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
     if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):
         raise ValueError('Trains camera left the starting platform')
+    if card == (2, 2) and any(z < 60 for _, _, z in points):
+        raise ValueError('Forest camera fell below the lower path')
     if mode == 'surface' and any(math.dist(a, b) > 12 and 0 < t2 - t1 <= .5
                                  for (t1, a), (t2, b) in zip(anchors, anchors[1:])):
         raise ValueError('Discontinuous camera path, check for respawn')

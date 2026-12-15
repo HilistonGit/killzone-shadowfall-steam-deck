@@ -1281,3 +1281,9 @@ coverage-1215-232340-0101 observed prologue. Frames from the first 100 s show a 
 Confirmed prologue / Section_Childhood, profile 0/0/0. Movie 2–73.8 s median 60.03 FPS p99 16.86 ms max 40.95. First guest camera 73.857. Transition ends 74.426, native 526 ms, 501 ms submit overlap, 402.7 ms kernel accounting, 1527 MB uploads, 52.3 ms staging, no synchronous compiles. Keep this boundary separate until present visibility verified. Post-transition 74.43–76 s 17.50 FPS with 18 frames >50 ms. 76–94 s median 24.44 FPS p95/p99 46.29/50.06, 5 >50 ms, max 54.85. Only initial cinematic sample. No FPS inference about player control.
 
 Queued platform-1215-235910-0101-1a/2b/3b/4a, exact same scenario, build and seed. B sets GOW3_GUARDED_COPY_LEVEL and GOW3_DIRECT_COPY_LEVEL to Section_Childhood as previously tested on eab5c12e. Verify live flags and align each recording by guest camera start. Do not mix 60 Hz video with 30 Hz scene.
+
+### 2026-12-16 — Forest lower path and profile provenance
+
+coverage-1215-232340-1-0202 Section_01 flags 1/0/0. At 24–74 s median 30.00 FPS p95/p99 35.84/37.25 ms, two >50, max 82.24. At ~75 s the player fell off the cliff (Z 66.38 to 35.88), then respawned at Z 80.8. Reject full traversal. Added 02-02-only lower-path floor check, confirmed rejection on collected data. New backtracking route after 37 s needs Deck verification.
+
+Childhood legacy activation is build-specific in tools/deck_play.py for eab5c12e. The scripts/deck_profiles.py automatic copy list does not include Childhood. Explicit copy-list overrides bypass all automatic lists, so verify flags on each arm and test auto selection separately before rollout.

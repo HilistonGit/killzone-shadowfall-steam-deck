@@ -38,3 +38,18 @@ class RecipeAudit(unittest.TestCase):
                        self.fixture('three', '0x123.spv', b'junk')):
             with self.assertRaises(ValueError):
                 audit(self.root, [folder])
+
+    def test_candidate_delta_leaves_base_unchanged(self):
+        from deck_recipe_audit import candidate_delta
+        import hashlib
+        idx = b'KZSF_CATALOG 1 CUSA00190 5 8 0 partial-observed-recipes\n'
+        (self.root / 'catalog.index').write_bytes(idx)
+        manifest = self.root / 'catalog.json'
+        data = json.loads(manifest.read_text())
+        data.update(game_serial='CUSA00190', pipeline_count=0, coverage='partial-observed-recipes')
+        manifest.write_text(json.dumps(data))
+        candidate = self.root / 'candidate'
+        digest = candidate_delta(self.root, [self.fixture('one'), self.fixture('two')], candidate)
+        self.assertEqual((self.root / 'catalog.index').read_bytes(), idx)
+        self.assertEqual(digest, hashlib.sha256((candidate / 'catalog.index').read_bytes()).hexdigest())
+        self.assertEqual(json.loads((candidate / 'catalog.json').read_text())['pipeline_count'], 1)

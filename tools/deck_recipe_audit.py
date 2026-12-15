@@ -48,6 +48,52 @@ def audit(catalog, runs):
     return dict(new_keys=sum(n.endswith('.key') for n in seen), sha256=seen, captures=evidence)
 
 
+def candidate_delta(catalog, runs, output):
+    """Emit only new files plus the merged index. Test against the exact packaged base."""
+    import zlib
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from shader_catalog import native_index
+    runs = list(runs)
+    report = audit(catalog, runs)
+    if not report['new_keys']:
+        raise ValueError('No additional pipeline keys')
+    m = json.loads((catalog / 'catalog.json').read_text())
+    base = native_index(m).encode()
+    if (catalog / 'catalog.index').read_text() != base.decode():
+        raise ValueError('Base index mismatch')
+    additions = {}
+    for folder in runs:
+        for name in ('snapshot-new.zip', 'extra-shader-recipes.zip'):
+            if not (folder / name).is_file():
+                continue
+            with zipfile.ZipFile(folder / name) as archive:
+                for key in archive.namelist():
+                    if key not in report['sha256'] or key in additions:
+                        continue
+                    data = archive.read(key)
+                    if hashlib.sha256(data).hexdigest() != report['sha256'][key]:
+                        raise ValueError(f'Archive changed: {key}')
+                    additions[key] = data
+    if additions.keys() != report['sha256'].keys():
+        raise ValueError('Incomplete delta')
+    m['files'].extend(dict(name=n, bytes=len(b), crc32=zlib.crc32(b)) for n, b in additions.items())
+    m['files'].sort(key=lambda row: row['name'])
+    if sum(f['bytes'] for f in m['files']) > 512 * 1024**2:
+        raise ValueError('Import budget exceeded')
+    m['pipeline_count'] += report['new_keys']
+    m['survey_delta'] = dict(base_index_sha256=hashlib.sha256(base).hexdigest(),
+                             keys_added=report['new_keys'], runs=sorted({n for v in
+                             report['captures'].values() for n in v}))
+    index = native_index(m).encode()
+    output.mkdir(parents=True, exist_ok=False)
+    for name, blob in additions.items():
+        (output / name).write_bytes(blob)
+    (output / 'catalog.json').write_bytes((json.dumps(m, indent=2) + '\n').encode())
+    (output / 'catalog.index').write_bytes(index)
+    return hashlib.sha256(index).hexdigest()
+
+
 if __name__ == '__main__':
     import sys
     print(json.dumps(audit(Path(sys.argv[1]), [Path(p) for p in sys.argv[2:]]), indent=2))

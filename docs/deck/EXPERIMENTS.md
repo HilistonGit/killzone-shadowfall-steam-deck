@@ -1578,3 +1578,10 @@ priority-1216-073135-1-0601 native camera 278.7 s Z -207.86; 281.4 -226.11; 284�
 ### Priority survey 073135, 16 Dec 08:52 MSK
 Deck priority-1216-073135 with -1 focus retry and -1-1 final start-temperature retry. All 19 captured b3abd21e 8841, peak 75 C. ../logs/deck-bench/priority-1216-073135-native.json via tools/deck_native_survey.py. Exclude 06-01 for discontinuous path. Remaining 18 reviewed slices median >=28, only four p99 <=40. Seven worst five-second medians below 28: 01-02 27.52, 04-01 27.80, 04-02 23.14, 04-03 27.27, 06-02 25.89, 07-01 22.32, 07-03 25.06 FPS. 237 >50 ms (36 overlap screenshot requests, correlation only); 11 >100 ms across 03-05, 04-02, 05-01, 07-03, 09-02 and 09-05. Excludes unsampled windows, not campaign clearance.
 09-02 first visible screenshot request 10.022–10.484 s. 10–49 s has five >100 ms, including 10.518–10.647, 10.647–10.793 and 10.793–10.936 after capture. From 10.00 to 11.11 process major faults +365; system full PSI +339 ms, pgscan_direct +19142. Prior 032014 full PSI flat at 10.66–11.94. 14–49 s 30.09 FPS, peak 56.6. Inspect memory pressure before changing section flags. Do not rank 5.595 s startup. 09-05 178 ms at 66.485 includes 142.7 ms driver a765f4ed761a406a already addressed in 8674; check next survey.
+
+### 2026-12-16 — 04-01 Patriot, 115–129 s, main thread before camera update
+
+Two independent diagnostic runs, not a performance A/B. Reproduce with python -B tools/deck_host_wait.py RUN 115 129 (add --gpu for second run).
+- coverage-1216-070120-0401-rwlock: 256 normal vs 21 slow (>50 ms) frames. Median pre-camera 5.503 vs 26.710 ms. No covered wait in the slow group. The 21.249 ms at 0x42ebff belongs to the separate late group.
+- coverage-1216-070120-1-0401-gpuwait: 226 normal vs 31 slow. Median pre-camera 5.333 vs 25.982 ms. Covered GPU library waits 0.125 vs 0.126 ms median, site 0x4a4f36 (WaitGpuIdle). No evidence to tune the GPU queue here. This probe cannot rule out waits in dependencies or uninstrumented calls.
+- Next: identify the calling stack during the long main-thread futex wait. Keep diagnostic overhead out of release profiles.

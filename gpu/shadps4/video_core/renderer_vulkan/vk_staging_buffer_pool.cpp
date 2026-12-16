@@ -511,7 +511,8 @@ void StagingBufferPool::TickFrame() {
                             (unsigned long long)frame, rings[i].blocks.size());
         } else if (compact || (device && KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed))) {
             TrimRing(rings[i], std::max<u64>(8, keep_device_blocks), device_ring_idle_frames);
-            TrimRing(rings[i], keep_device_blocks, std::max<u64>(compact ? 1300 : 1600, device_ring_idle_frames));
+            const u64 age = compact ? KzsfLevelProfile::compact_idle_ticks.load(std::memory_order_relaxed) : 1600;
+            TrimRing(rings[i], keep_device_blocks, std::max<u64>(age, device_ring_idle_frames));
         } else {
             TrimRing(rings[i], device ? keep_device_blocks : keep,
                      device ? device_ring_idle_frames : idle);
@@ -568,17 +569,19 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
     const bool compact = train || KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
     if (&cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
         (compact || KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed))) {
+        const u64 age = train ? 480 : compact ?
+            KzsfLevelProfile::compact_idle_ticks.load(std::memory_order_relaxed) : 1600;
         for (const auto& entry : cache) {
-            if (entry.reserved || entry.held || entry.quick_retire || entry.first_use_deadline ||
-                frame - entry.last_used_frame >= (train ? 480u : compact ? 1300u : 1600u)) continue;
+            if (entry.reserved || entry.held || entry.quick_retire ||
+                entry.first_use_deadline || frame - entry.last_used_frame >= age) continue;
             const auto bytes = entry.buffer->SizeBytes();
             if (bytes == 32 * 1_MB && !descent32) descent32 = entry.buffer.get();
             if (!compact && bytes == 64 * 1_MB && !descent64) descent64 = entry.buffer.get();
         }
         if (TraceStagingMisses() && frame % 300 == 0)
-            std::printf("Staging descent: frame=%llu size32=%d size64=%d ring=%zu\n",
+            std::printf("Staging descent: frame=%llu size32=%d size64=%d ring=%zu age=%llu\n",
                         (unsigned long long)frame, int(descent32 != nullptr), int(descent64 != nullptr),
-                        rings[u32(MemoryType::DeviceLocal)].blocks.size());
+                        rings[u32(MemoryType::DeviceLocal)].blocks.size(), (unsigned long long)age);
     }
     // Rooftops_2 repeats three 22,374,400-byte uploads ~580 ticks after entry.
     // Extend only their existing rounded device blocks; leave allocation and reuse gates alone.

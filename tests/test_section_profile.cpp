@@ -4,6 +4,22 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    unsetenv("GOW3_RETAIN_COMPACT_LEVEL");
+    setenv("GOW3_WALL_REUSE_LEVEL", "Section_Wall,Section_Growth_Chamber", 1);
+    Enter("Section_Wall");
+    assert(compact_idle_ticks.load() == 1300);
+    setenv("GOW3_RETAIN_COMPACT_LEVEL", "Section_Wall,Section_Growth_Chamber", 1);
+    Enter("Section_Wall");
+    assert(retain_compact_section.load() && compact_idle_ticks.load() == 2900);
+    Enter("Section_Growth_Chamber");
+    assert(retain_compact_section.load() && compact_idle_ticks.load() == 1300);
+    Enter("Section_Wall", true);
+    assert(!retain_compact_section.load() && compact_idle_ticks.load() == 1300);
+    Enter("Section_Wall");
+    Enter(nullptr);
+    assert(!retain_compact_section.load() && compact_idle_ticks.load() == 1300);
+    unsetenv("GOW3_WALL_REUSE_LEVEL");
+    unsetenv("GOW3_RETAIN_COMPACT_LEVEL");
     unsetenv("GOW3_RETAIN_EXCHANGE_RING");
     Enter("Section_Exchange");
     assert(!retain_exchange_ring.load());

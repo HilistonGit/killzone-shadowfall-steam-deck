@@ -38,6 +38,9 @@ struct PlatformRetention {
 inline std::atomic<bool> retain_triplet_section{false};
 inline std::atomic<bool> retain_episode_ring{false};
 inline std::atomic<bool> retain_compact_section{false};
+// Wall reuses existing device buffers near tick 8350 after the entry burst at ~5600.
+// This experiment only extends lifetime. It never raises the retained block count.
+inline std::atomic<std::uint64_t> compact_idle_ticks{1300};
 inline std::atomic<bool> retain_descent_section{false};
 inline std::atomic<bool> retain_device64_section{false};
 inline std::atomic<bool> retry_ring_section{false};
@@ -86,6 +89,10 @@ inline void Enter(const char* section, bool epilogue = false) {
         MatchesSection(std::getenv("GOW3_RETAIN_TRIPLET_LEVEL"), section),
         std::memory_order_relaxed);
     // Explicit benchmark selector only. Section_01 is shared with the epilogue.
+    const bool wall_reuse = !epilogue && section && !std::strcmp(section, "Section_Wall") &&
+        MatchesSection(std::getenv("GOW3_RETAIN_COMPACT_LEVEL"), section) &&
+        MatchesSection(std::getenv("GOW3_WALL_REUSE_LEVEL"), section);
+    compact_idle_ticks.store(wall_reuse ? 2900 : 1300, std::memory_order_relaxed);
     retain_compact_section.store(
         !epilogue && MatchesSection("Section_01,Section_Growth_Chamber,Section_Wall", section) &&
         MatchesSection(std::getenv("GOW3_RETAIN_COMPACT_LEVEL"), section),

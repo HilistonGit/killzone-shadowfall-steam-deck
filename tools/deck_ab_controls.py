@@ -95,6 +95,9 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
     if card == 'copy-0603' and not catalog:
         return 'Section_Rooftops_2', ('GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
+    if card in ('timerpage-0401','timerpage-0701') and not catalog:
+        return ('Courtyard' if card.endswith('0401') else 'Section_SpaceWeld',
+                ('KZSF_ISOLATE_TIMER_PAGE',), '111')
     if card == 'escape-0602' and not catalog:
         return 'Section_Rooftops_1', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'ridge-0602' and not catalog:
@@ -124,10 +127,10 @@ def case(card, catalog):
 
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
-    value = '1' if card == 'ring-1001' else section
+    value = '1' if card in ('ring-1001','timerpage-0401','timerpage-0701') else section
     if card in RETENTION or card == 'wallage-0501':
         card = card[-4:]
-    card = card.removeprefix('escape-').removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('timerpage-').removeprefix('escape-').removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -213,6 +216,30 @@ def validate(folder, card, candidate, *, embedded=None):
                 or any(k in config[0] for k in ('GOW3_DISJOINT_TIMER_LABEL_WRITE',
                     'GOW3_COPY_DISJOINT_SOURCE','KZSF_TIMER_LABEL_LEVEL','GOW3_CONSTANT_LABEL_WRITER_ONLY'))):
             raise ValueError('Wrong Rooftops copy controls')
+    if card in ('timerpage-0401','timerpage-0701'):
+        from deck_timer_page import pages
+        check_embedded(m, (folder/'catalog-startup.log').read_text(), 'baca58a19da78899ab696fe4ff977b1bba4e3bd59fb8ecf11c33a67a28eb6431', 8683)
+        pages((folder/'timer-page.log').read_text(),candidate)
+        env = config[0]
+        courtyard = card.endswith('0401')
+        asset, seconds = ('terrorist_attack',197) if courtyard else ('the_spire',178)
+        if (m['level_asset_identity'] != [asset] or m['duration_s'] != seconds
+                or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or env.get('GOW3_SPLIT_FRAME_LABELS') != '1'
+                or env.get('KZSF_TRACE_TIMER_PAGE') != '1'
+                or any(env.get(k) != (None if courtyard else section) for k in
+                       ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'))
+                or flags != {'111'} or (courtyard and not m.get('flight_verified'))):
+            raise ValueError('Timer page test conditions changed')
+        signature = ('79b91f3c98d712a5a9a5087b63af1a76f7683dbf96ad77f3b97936441377f3ba'
+                     if courtyard else '02c06ced74d69ffb89c0552d012d5b96eecddab80dcff15b8ffee639ab7aa8ac')
+        if hashlib.sha256(json.dumps(m['route'],sort_keys=True).encode()).hexdigest()!=signature:
+            raise ValueError('Changed timer page route')
+        series = json.loads((folder/'native-pacing-series.json').read_bytes())
+        samples = [v['state'] for v in series if 110 <= v['elapsed_s'] <= 174]
+        if len(samples) < 11 or any(t.get('profile_lock') != 1 or t.get('engine_target_fps') != 30
+                                    for t in samples):
+            raise ValueError('Missing timer page pacing')
     if card == 'escape-0602':
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
                        '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
@@ -299,7 +326,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card in ('stream-0402','courtyard-0401','wallage-0501') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
+    baseline = expected if catalog or card in ('stream-0402','courtyard-0401','wallage-0501','timerpage-0401','timerpage-0701') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

@@ -8,6 +8,23 @@ from deck_campaign_scenario import LEVELS
 
 
 class Grounded(unittest.TestCase):
+    def test_platform_cold_menu(self):
+        from deck_grounded_campaign import platform_comparison
+        scenes = []
+        for candidate in (False, True):
+            scene, run = platform_comparison('test', 'build', None, candidate=candidate)
+            self.assertEqual(run['cache'], 'cold')
+            steps = scene['setup']
+            self.assertEqual(steps[3]['seconds'], 5)
+            self.assertEqual([(s['input'], s['seconds'], steps[i+1]['seconds'])
+                              for i, s in enumerate(steps) if i >= 4 and s.get('input') in ('down', 'right')],
+                             [('down', .085, 1.1)] * 3 + [('right', .085, 1.1)])
+            scenes.append(scene)
+        self.assertEqual(*scenes)
+        warm, _ = platform_comparison('test', 'build', 'seed', candidate=False)
+        self.assertEqual(warm['setup'][4]['seconds'], .15)
+        self.assertEqual(warm['capture'], scenes[0]['capture'])
+
     def test_forest_separates_loading_and_movement(self):
         scene, _ = grounded('forest', 'build', 2, 3, 'catalog')
         route = scene['capture']

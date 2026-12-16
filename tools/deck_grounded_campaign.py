@@ -523,6 +523,17 @@ def platform_comparison(name, build, seed, *, candidate):
     from deck_follow import configure
     scene, run = packaged(name, build, 4, 2, seed)
     configure(scene, run, (4, 2))
+    if run.get('cache') == 'cold':
+        # With an empty driver cache, three 150 ms presses reached chapter six.
+        # Allow the picker to settle, then release each direction before repeat.
+        steps = scene['setup']
+        if steps[3].get('screenshot') is not True:
+            raise ValueError('Missing chapter picker anchor')
+        steps[3]['seconds'] = 5
+        for i in range(4, len(steps)):
+            if steps[i].get('input') in ('down', 'right'):
+                steps[i]['seconds'] = .085
+                steps[i+1]['seconds'] = 1.1
     scene['expected_observed_section'] = 'Trains'
     env = run['env']
     env.update(KZSF_COURTYARD_PROFILE='auto', GOW3_TRACE_STAGING_MISSES='1',

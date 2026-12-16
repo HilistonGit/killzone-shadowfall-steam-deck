@@ -136,6 +136,15 @@ class Follow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checkpoint respawn'):
             check(log, poses, 'surface', (8, 4))
 
+    def test_sewers_timing_window(self):
+        routes, suite = priority_plan('test', 'build', 'seed', '/bench')
+        scene = routes[suite['runs'][PRIORITY.index('02-01')]['scenario']]
+        shots = scene['screenshots_s']
+        self.assertIn(139, shots)
+        self.assertIn(155, shots)
+        self.assertFalse(any(140 <= t <= 151 for t in shots))
+        self.assertEqual(scene['capture'][0]['at_s'], 140)
+
     def test_arena_staging_window(self):
         from deck_grounded_campaign import coverage_plan
         routes, suite = coverage_plan("extra", "build", "seed", "/bench")

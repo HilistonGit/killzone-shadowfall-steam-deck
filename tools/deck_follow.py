@@ -220,6 +220,10 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                        dict(at_s=47, input='ly=220', seconds=1.1)])
     scene['capture'] = events
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
+    if card == (2, 1):
+        # The 140.414 and 150.173 s uploads overlapped Gamescope capture.
+        # Keep the pre-movement anchor and the exit view around this interval.
+        scene['screenshots_s'] = [t for t in scene['screenshots_s'] if not 140 <= t <= 151]
     if card == (8, 5):
         # No screenshot operation at the 14 s staging burst.
         scene['screenshots_s'] = [2, 10, 19, 24, 28, 33, 39, 45, 50, 56, 61]

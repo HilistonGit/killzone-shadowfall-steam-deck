@@ -1659,3 +1659,8 @@ At tick 2693 in platform-1216-112021-0704-triplet-2b both fitting device blocks 
 ### 2026-12-16 — Maintenance residual GPL, candidate 8683
 
 platform-1216-112021(-1) 0704-triplet 1a/2b/3b/4a. All four prior Maintenance keys compiled before first flip in all runs. At 21.25–21.65 s e09299ebb26ebb19 driver GPL cost 4.703/4.520/4.342/4.600 ms. All four ZIP key bytes match SHA256 5ea661bef3ea4bf4d5c8a2ee60ad399bc067900a4ae188bbce783c4bf21ffbad. Transplanted this one key over 8682 with existing stages. git archive HEAD verified 23300 entries and canonical index 83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567. Pending Deck startup and gameplay verification on 8683. Queued reuse test stays pinned to 8678. Separately priority-1216-114320-0102 70–100 s had 55 and 53 ms at 73.506/92.587 s, no driver GPL or new staging allocation in either gap. First had 145.1 MB uploads.
+
+### 2026-12-16 — Controlled 8682/8683 test staged
+
+Both external indexes and all file sizes/CRCs verified on device. platform-1216-134502 ends with 0704-residual ABBA, build 7551f4c1 in all arms, separate from reuse trial. Compare residual-0704 and inspect full_session for e09299ebb26ebb19. Do not infer warmup from a missing runtime mark. 199 tests passed.
+Priority 114320 01-02 engine_target_fps sampled at 60 from ~6 s and 30 by ~66 s. Whole-run 38.85 FPS mixes these phases. 02-01 126–184 s 1733 frames median 30.06, p95 35.93 p99 38.63, worst five seconds 29.0 actual flips/s, 3 >50, 0 >100. Screenshot overlap at 130.45 but not 128.46/136.20. No staging allocation on those two frames.

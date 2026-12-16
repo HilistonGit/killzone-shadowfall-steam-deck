@@ -48,3 +48,29 @@ class Profiles(unittest.TestCase):
                     check_scope(rows, '\n'.join(bad), epi)
             with self.assertRaises(ValueError):
                 check_scope(rows, log, not epi)
+
+    def test_packaged_scope_rejects_forced_copy(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from deck_auto_profiles import audit_scope
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            env = dict(KZSF_COURTYARD_PROFILE='auto', KZSF_BENCH_SECTION_TRACE='1')
+            m = dict(overrides=env, status='captured', flight_verified=True, build_sha256='build',
+                     level_asset_identity=['epilogue'], route=dict(requested_chapter=10, requested_checkpoint=1))
+            rows = history(('', '000'), ('Section_01', '111'))
+            for hit in rows[:2]:
+                hit['phase'] = 'setup'
+            (d/'section-events.json').write_text(json.dumps(rows))
+            (d/'capture-errors.log').write_text('\n'.join([
+                'EpisodeScope: name=Section_01 evidence=3 active=1', *[r['event'] for r in rows[2:]]]))
+            for value in (None, '0', '1'):
+                if value is not None:
+                    env['GOW3_EPILOGUE_COPY'] = value
+                (d/'manifest.json').write_text(json.dumps(m))
+                for packaged in (True, False):
+                    if (value is None if packaged else value == '1'):
+                        self.assertEqual(audit_scope(d, 'build', True, packaged=packaged), 'epilogue')
+                    else:
+                        with self.assertRaises(ValueError):
+                            audit_scope(d, 'build', True, packaged=packaged)

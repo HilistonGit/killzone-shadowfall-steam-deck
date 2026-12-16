@@ -67,7 +67,7 @@ def check_scope(events, log, epilogue):
         raise ValueError('Missing or ambiguous episode evidence')
 
 
-def audit_scope(folder, build, epilogue):
+def audit_scope(folder, build, epilogue, *, packaged=False):
     m = json.loads((folder/'manifest.json').read_bytes())
     env = m['overrides']
     route = m['route']
@@ -75,7 +75,7 @@ def audit_scope(folder, build, epilogue):
             or m['level_asset_identity'] != (['epilogue'] if epilogue else ['behind_enemy_lines'])
             or (route['requested_chapter'], route['requested_checkpoint']) != ((10,1) if epilogue else (2,3))
             or env.get('KZSF_COURTYARD_PROFILE') != 'auto' or env.get('KZSF_BENCH_SECTION_TRACE') != '1'
-            or env.get('GOW3_EPILOGUE_COPY') != '1'
+            or ('GOW3_EPILOGUE_COPY' in env if packaged else env.get('GOW3_EPILOGUE_COPY') != '1')
             or any(k in env for k in ('GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL',
                                       'KZSF_TIMER_LABEL_LEVEL','GOW3_DISJOINT_TIMER_LABEL_WRITE'))):
         raise ValueError('Unexpected automatic episode controls')

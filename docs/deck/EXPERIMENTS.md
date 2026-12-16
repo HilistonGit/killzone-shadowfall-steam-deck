@@ -1759,3 +1759,9 @@ A1/B2/B3/A4, latter two under retry -1 after Gamescope focus rejection before ca
 coverage-1216-124501-1-0501-wall-1a/2b/3b/4a. All ~46 m, matched crowd views on four sheets, no obvious defect. Intro 3–60 s ~60 flips/s p99 17.3 ms all runs (not counted as gameplay FPS). Crowd 84–178 s median 29.96/29.90/29.91/29.97, p99 48.1/46.1/47.6/49.6, >50 counts 23/17/17/26, peaks 188.0/74.6/123.9/104.3. Peak GTT 4941/4975/4938/4866 MiB, VmSwap 27/0/146/160 MiB. No settled guest pairs, camera→submit medians 4.65/4.73/4.66/4.66 ms. Keep experimental.
 
 At 163 s A1 and A4 both 96 MiB new device buffers. B eliminates two 24 MiB allocations but still requests 2 and 4 ring blocks. B3 123.9 ms includes 63.4 ms allocating 64 MiB. Both B logs show 8 ring blocks and one 32 MiB at 6900, 6 and zero at 7200, then fresh 32 MiB at 8176/8200 and ring misses at 8330/8351. 9d4e698 isolates 2900 vs 1300 ticks in TrimRing and TrimLarge for Section_Wall, same count limits and retirement rules. Require age trace before and after tick 7000.
+
+### 16 декабря — синхронное чтение в 04-01 и 07-01
+
+platform-1216-134502-{0401,0701}-readback, 1514f4f1, deck_readback_timeline.py. Исключены пересечения со снимками. В 04-01 на 115–129 с из 384 кадров 27 длиннее 50 мс, 25 из них с чтением на основном потоке. На 116,791 с из 54,967 мс кадра 25,411 мс в Finish, очередь 0,017 мс, пробуждение 0,025 мс. RVA 298ace обращается к 21ae01210 до камеры. В 07-01 на 110–178 с 1896 кадров, 45 длиннее 50 мс, 39 с чтением на основном потоке. На 298ace, 298b78, 298a4f суммарно 298,596 / 165,961 / 130,318 мс в Finish соответственно. События короче 2 мс не записаны. Пересечение не доказывает, что удаление ожидания целиком ускорит кадр.
+
+Размер 64 означает один округлённый диапазон от 1 до 64 байт. До 32f2bca8 лог не различает точный размер и адрес источника. Проверить соседство с таймером до любых изменений синхронизации. 32f2bca8 только для диагностики, штатный профиль не менялся.

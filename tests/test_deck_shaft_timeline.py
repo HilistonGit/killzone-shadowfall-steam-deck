@@ -26,3 +26,13 @@ class ShaftTimeline(unittest.TestCase):
             with self.assertRaises(ValueError):
                 filtered_timelines('run', lines)
 
+
+    def test_maintenance_keys_are_separate(self):
+        from deck_ab_report import MAINTENANCE_KEYS
+        run = 'coverage-1216-070120-0704-warm-2b'
+        stage = f'[compile-stage] kind=pipeline key={MAINTENANCE_KEYS[0]} stage=driver_gpl ms=9.0 end_us=3000000'
+        data = filtered_timelines(run, self.base + [stage])
+        self.assertEqual(set(data), set(MAINTENANCE_KEYS))
+        self.assertEqual(data[MAINTENANCE_KEYS[0]]['source'][-1], stage)
+        with self.assertRaises(ValueError):
+            filtered_timelines(run, self.base + [stage.replace(MAINTENANCE_KEYS[0], SHAFT_KEYS[0])])

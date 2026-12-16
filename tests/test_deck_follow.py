@@ -242,9 +242,12 @@ class Follow(unittest.TestCase):
                 self.assertEqual(start, 252)
                 self.assertIn(240, scene['screenshots_s'])
                 self.assertIn(250, scene['screenshots_s'])
-                self.assertGreaterEqual(length, 60)
-                self.assertEqual(max(e['at_s'] + e['seconds'] for e in scene['capture']), 280)
-                self.assertTrue({282, 287, 297, 307} <= set(scene['screenshots_s']))
+                self.assertEqual(length, 40)
+                tail = [e for e in scene['capture'] if e['at_s'] >= 277]
+                self.assertEqual(tail[0]['input'], 'ly=210')
+                self.assertTrue(all('ly=' not in e['input'] for e in tail[1:]))
+                self.assertTrue(all(e['at_s'] + e['seconds'] < start + length for e in tail))
+                self.assertTrue({277, 282, 287} <= set(scene['screenshots_s']))
                 self.assertTrue(all(e['at_s'] >= start for e in scene['capture']))
             if card == '02-01':
                 self.assertGreaterEqual(scene['capture'][0]['at_s'], start)

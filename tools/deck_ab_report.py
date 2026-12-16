@@ -24,6 +24,10 @@ WINDOWS = {
 }
 
 
+WINDOWS['ring-1001'] = [(14,40),(35,40),(43,59)]
+WINDOWS['compact-0202'] = WINDOWS['0202']
+WINDOWS['combined-0402'] = WINDOWS['timer-0402']
+WINDOWS['warm-0704'] = WINDOWS['catalog-0704']
 WINDOWS['warm-0703'] = WINDOWS['shaft-0703']
 SHAFT_KEYS = ('6d7d2e5fe8a5f8f7', 'b0ba63dea58ee76b', '9fec5e99a1289934', 'ae79755368508ec6')
 WINDOWS['copy-0402'] = WINDOWS['timer-0402']

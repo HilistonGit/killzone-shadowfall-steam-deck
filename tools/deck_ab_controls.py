@@ -34,6 +34,8 @@ CATALOGS = (
 
 def check_catalog(env, log, candidate, card=None):
     digest, count = CATALOGS[int(candidate)]
+    if card == 'warm-0704':
+        digest, count = ('8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb', 8847) if candidate else CATALOGS[1]
     if card == 'warm-0703' and candidate:
         digest, count = '85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c', 8845
     if card == '0905' and candidate:
@@ -61,7 +63,11 @@ def check_embedded(m, log, build, count):
 
 
 def case(card, catalog):
-    if card == 'copy-0402' and not catalog:
+    if card == 'compact-0202' and not catalog:
+        return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
+    if card == 'ring-1001' and not catalog:
+        return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card in ('copy-0402', 'combined-0402') and not catalog:
         return 'Trains', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'timer-0402' and not catalog:
         return 'Trains', ('KZSF_TIMER_LABEL_LEVEL',), '100'
@@ -72,6 +78,8 @@ def case(card, catalog):
 
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
+    value = '1' if card == 'ring-1001' else section
+    card = card.removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -89,7 +97,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
             env.pop('KZSF_SHADER_CATALOG_DIR')
         candidate = False
     for key in switches:
-        if env.pop(key, None) != (section if candidate else None):
+        if env.pop(key, None) != (value if candidate else None):
             raise ValueError(f'Unexpected {key}')
     return env, {key: m[key] for key in (
         'build_sha256', 'runtime_probe_sha256', 'runtime_gpu_sha256', 'snapshot_sha256',
@@ -122,19 +130,33 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    baseline = expected if catalog else ('100' if card in ('0202', '1001') else '000')
+    baseline = expected if catalog or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.
     if card == '1001' and (m['level_asset_identity'] != ['epilogue'] or not m.get('flight_verified')):
         raise ValueError('Missing epilogue flight evidence')
-    if card == '0202':
+    if card in ('ring-1001','compact-0202','combined-0402'):
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       'c124df1c63824a8cb1a4616a4eeaca254530cd4ff2482da29a10b21fb25a9404', 8670)
+        if 'GOW3_EPILOGUE_COPY' in m['overrides'] or m['overrides'].get('KZSF_COURTYARD_PROFILE') != 'auto':
+            raise ValueError('Expected packaged default episode detection')
+    if card == 'ring-1001':
+        from deck_auto_profiles import check_scope
+        check_scope(events, (folder/'capture-errors.log').read_text(errors='replace'), True)
+        if (m['level_asset_identity'] != ['epilogue'] or
+                ('Staging epilogue:' in (folder/'capture-game.log').read_text(errors='replace')) != candidate):
+            raise ValueError('Unexpected epilogue retention evidence')
+    if card in ('0202','compact-0202'):
         if not m.get('flight_verified') or m['level_asset_identity'] != ['behind_enemy_lines']:
             raise ValueError('Missing Forest flight or asset evidence')
         log = (folder/'capture-game.log').read_text(errors='replace')
         if bool(re.search(r'Staging descent: frame=\d+ size32=1', log)) != candidate:
             raise ValueError('Unexpected Forest retention evidence')
-    if card in ('0402', 'timer-0402', 'copy-0402'):
+        if card == 'compact-0202' and ('GOW3_RETAIN_DESCENT_LEVEL' in m['overrides'] or
+                'size64=1' in log or 'Staging epilogue:' in log):
+            raise ValueError('Unexpected full retention in compact control')
+    if card in ('0402', 'timer-0402', 'copy-0402','combined-0402'):
         if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
             raise ValueError('Missing Trains flight or asset evidence')
         log = (folder/'capture-game.log').read_text(errors='replace')
@@ -145,7 +167,9 @@ def validate(folder, card, candidate, *, embedded=None):
         if card == 'copy-0402' and any(k in m['overrides'] for k in (
                 'GOW3_PREPARE_PAIR_LEVEL','GOW3_RETAIN_PLATFORM_LEVEL','GOW3_DISJOINT_TIMER_LABEL_WRITE')):
             raise ValueError('Copy test includes unrelated overrides')
-        if candidate and card == '0402':
+        if card == 'combined-0402' and m['overrides'].get('GOW3_PREPARE_PAIR_LEVEL') != 'Trains':
+            raise ValueError('Missing fixed Trains preparation')
+        if (candidate and card == '0402') or card == 'combined-0402':
             claims = re.findall(r'Trains pair: claim type=([01]) frame=(\d+) size=67108864 remaining=0\b', log)
             if (len(claims) != 2 or {t for t, _ in claims} != {'0', '1'} or
                     claims[0][1] != claims[1][1] or log.count('Trains pair: claim') != 2):
@@ -187,10 +211,10 @@ def validate(folder, card, candidate, *, embedded=None):
 def compare(card, folders):
     if len(folders) != 4:
         raise ValueError('Expected four captures in ABBA order')
-    if card == 'warm-0703':
+    if card in ('warm-0703', 'warm-0704'):
         configs = []
         for folder, arm in zip(folders, 'abba'):
-            env, identity = validate(folder, 'shaft-0703', True)
+            env, identity = validate(folder, 'shaft-0703', True) if card == 'warm-0703' else validate(folder, '0704', False)
             check_catalog(env, (folder/'catalog-startup.log').read_text(), arm == 'b', card)
             env.pop('KZSF_SHADER_CATALOG_DIR')
             configs.append((env, identity))

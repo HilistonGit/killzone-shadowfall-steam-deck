@@ -32,9 +32,12 @@ class MatchedControls(unittest.TestCase):
         self.assertEqual(set(switches), {'KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'})
 
     def test_only_declared_switches_may_differ(self):
-        for card, (section, switches, _) in CASES.items():
+        from deck_ab_controls import case
+        for card in (*CASES, 'combined-0402', 'compact-0202', 'ring-1001'):
+            section, switches, _ = case(card, False)
+            point = card[-4:]
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')
-            route = dict(requested_chapter=int(card[:2]), requested_checkpoint=int(card[2:]),
+            route = dict(requested_chapter=int(point[:2]), requested_checkpoint=int(point[2:]),
                          settings=dict(lod_distance='50'), expected_asset_levels=['test'])
             keys = ('build_sha256 runtime_probe_sha256 runtime_gpu_sha256 snapshot_sha256 cache_seed '
                     'profile renderdoc_layer hz warmup_s duration_s gpu_clock_policy capture_tool_sha256')
@@ -45,7 +48,7 @@ class MatchedControls(unittest.TestCase):
             a = controls(m, card, False)
             with self.assertRaises(ValueError):
                 controls(m, card, True)
-            env.update(dict.fromkeys(switches, section))
+            env.update(dict.fromkeys(switches, '1' if card == 'ring-1001' else section))
             self.assertEqual(a, controls(m, card, True))
             env['GOW3_FPS_LIMIT'] = '30'
             self.assertNotEqual(a, controls(m, card, True))

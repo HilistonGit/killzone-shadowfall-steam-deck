@@ -18,8 +18,28 @@ CASES = {
 }
 
 
-def controls(m, card, candidate):
-    section, switches, _ = CASES[card]
+CATALOG_CASES = {
+    '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '111'),
+    '0704': CASES['0704'],
+}
+CATALOGS = (
+    ('bc35bdec4d39b36542a2f4a091836fae9a68322c8e8c55824b745b32d3b21443', 8841),
+    ('3a89ac47bbb7500bdfc7a65b28453eeee0bfbfa98d6930f1023ac39fa46dba9a', 8843),
+)
+
+
+def check_catalog(env, log, candidate):
+    digest, count = CATALOGS[int(candidate)]
+    location = env.get('KZSF_SHADER_CATALOG_DIR', '')
+    prepared = re.findall(r'^Shader catalog: preparing (\d+) supplied recipes ', log, re.M)
+    accepted = re.findall(r'^Shader catalog: accepted (\d+) pipeline recipes, imported \d+ blobs;', log, re.M)
+    if (location.split('/')[-2:] != ['shader-catalogs', digest] or
+            prepared != [str(count)] or accepted != prepared):
+        raise ValueError('Wrong catalog path or incomplete startup import')
+
+
+def controls(m, card, candidate, catalog=False):
+    section, switches, _ = (CATALOG_CASES if catalog else CASES)[card]
     env = m['overrides'].copy()
     route = m['route']
     if (m['status'] != 'captured' or m['interactive'] or m['frame_generation']
@@ -31,6 +51,9 @@ def controls(m, card, candidate):
             or (route['requested_chapter'], route['requested_checkpoint']) !=
                (int(card[:2]), int(card[2:]))):
         raise ValueError('Invalid conditions')
+    if catalog:
+        env.pop('KZSF_SHADER_CATALOG_DIR')
+        candidate = False
     for key in switches:
         if env.pop(key, None) != (section if candidate else None):
             raise ValueError(f'Unexpected {key}')
@@ -41,9 +64,15 @@ def controls(m, card, candidate):
 
 
 def validate(folder, card, candidate):
-    section, _, expected = CASES[card]
+    catalog = card.startswith('catalog-')
+    card = card.removeprefix('catalog-')
+    section, _, expected = (CATALOG_CASES if catalog else CASES)[card]
     m = json.loads((folder/'manifest.json').read_bytes())
-    config = controls(m, card, candidate)
+    if catalog:
+        check_catalog(m['overrides'], (folder/'catalog-startup.log').read_text(), candidate)
+        if not m.get('flight_verified'):
+            raise ValueError('Missing catalog flight evidence')
+    config = controls(m, card, candidate, catalog)
     if hashlib.sha256((folder/'frames.csv').read_bytes()).hexdigest() != m['frames_sha256']:
         raise ValueError('MangoHud digest mismatch')
     temps = [json.loads(s)['max_sensor_c'] for s in (folder/'thermal.jsonl').read_text().splitlines() if s]
@@ -53,7 +82,7 @@ def validate(folder, card, candidate):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    baseline = '100' if card == '1001' else '000'
+    baseline = expected if catalog else ('100' if card == '1001' else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.
@@ -65,7 +94,7 @@ def validate(folder, card, candidate):
         if not m.get('flight_verified'):
             raise ValueError('Missing flight evidence')
         hits = (folder/'capture-game.log').read_text(errors='replace').count('Maintenance borrow:')
-        if bool(hits) != candidate:
+        if bool(hits) != (candidate and not catalog):
             raise ValueError(f'Borrow events {hits}, candidate={candidate}')
     return config
 

@@ -1585,3 +1585,8 @@ Two independent diagnostic runs, not a performance A/B. Reproduce with python -B
 - coverage-1216-070120-0401-rwlock: 256 normal vs 21 slow (>50 ms) frames. Median pre-camera 5.503 vs 26.710 ms. No covered wait in the slow group. The 21.249 ms at 0x42ebff belongs to the separate late group.
 - coverage-1216-070120-1-0401-gpuwait: 226 normal vs 31 slow. Median pre-camera 5.333 vs 25.982 ms. Covered GPU library waits 0.125 vs 0.126 ms median, site 0x4a4f36 (WaitGpuIdle). No evidence to tune the GPU queue here. This probe cannot rule out waits in dependencies or uninstrumented calls.
 - Next: identify the calling stack during the long main-thread futex wait. Keep diagnostic overhead out of release profiles.
+
+### 2026-12-16 — 07-03 noise, direct 128 px texture match negative
+
+coverage-1216-070120-1-0703-edges: six TileEdges records in raw errors.log. Compared 19 nonconstant binding channels including repeated bindings, 8 rotations/reflections each, using tools/deck_tile_edges.py scores (absolute correlation maximized over translations, median over 15 regions). No candidate separates the three noisy captures from the two clean controls. Best min(noisy) minus max(clean) = -0.0359, red channel at 100b2b7900 rotated 180 degrees, 0.1230/0.1236/0.1212 vs 0.1432/0.1571. No justification to disable those textures. This checks only direct edge correspondence, not mixed or procedurally generated effects.
+Noisy: priority-1215-224447-1-1-1-0701/route-022, coverage-1216-032014-1-0703-4a/route-017, priority-1216-073135-1-0701/route-025. Controls: priority-1216-073135-1-0701/route-022, coverage-1216-032014-1-0703-2b/route-017.

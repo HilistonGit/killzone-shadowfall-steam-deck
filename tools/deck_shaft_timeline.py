@@ -4,7 +4,7 @@ import json
 import re
 import shlex
 
-from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS, PROLOGUE_KEYS, CATALOG_TARGETS
+from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS, PROLOGUE_KEYS, CATALOG_TARGETS, STREET_KEYS
 
 
 SURVEY_TARGETS = ('0203', '0603', '0604', '0703', '0905')
@@ -20,6 +20,8 @@ def pipeline_keys(run):
         return ('ec277a7ee3ac9b15',)
     if '-0704-residual-' in run:
         return ('e09299ebb26ebb19',)
+    if '-0604-bundle-' in run:
+        return STREET_KEYS
     if '-0604-streets-' in run:
         return ('789a03c6d9282c6e',)
     if '-0603-roof-' in run:
@@ -51,7 +53,7 @@ def collect_shaft(client, sftp, bench, folder):
     name = folder.name
     survey_shaft = (re.fullmatch(r'priority-[0-9]+-[0-9]+(?:-1)*-[0-9]{4}', name)
                     and name.split('-')[-1] in SURVEY_TARGETS)
-    if not survey_shaft and not re.fullmatch(r'(coverage|platform)-[0-9-]+(0203-forest|0703-(shaft|warm)|0704-(warm|triplet|reuse|residual)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
+    if not survey_shaft and not re.fullmatch(r'(coverage|platform)-[0-9-]+(0203-forest|0703-(shaft|warm)|0704-(warm|triplet|reuse|residual)|0102-(prologue|exchange)|0603-roof|0604-(streets|bundle))-[1234][ab]', name):
         raise ValueError('Unexpected run name')
     root = bench.rstrip('/') + '/runs/' + name
     with sftp.open(root + '/manifest.json') as stream:

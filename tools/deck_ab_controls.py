@@ -108,6 +108,10 @@ def case(card, catalog):
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL','GOW3_BORROW32_LEVEL'), '000'
     if card == 'triplet-0704' and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL',), '000'
+    if card == 'spare-0102' and not catalog:
+        return 'Section_Exchange', ('GOW3_EXCHANGE_PAIR_LEVEL',), '000'
+    if card == 'bundle-0604' and not catalog:
+        return 'Section_Streets', (), '000'
     if card == 'exchange-0102' and not catalog:
         return 'Section_Exchange', ('GOW3_RETAIN_EXCHANGE_RING',), '000'
     if card == 'prologue-0102' and not catalog:
@@ -128,10 +132,10 @@ def case(card, catalog):
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
     value = '1' if card in ('ring-1001','timerpage-0401','timerpage-0701') else section
-    if card in RETENTION or card == 'wallage-0501':
-        card = card[-4:]
-    card = card.removeprefix('timerpage-').removeprefix('escape-').removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
-    card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
+    # case() already validated the full test name. Its final component is CCNN.
+    card = card.rsplit('-',1)[-1]
+    if not re.fullmatch(r'[0-9]{4}',card):
+        raise ValueError('Missing chapter/checkpoint suffix')
     env = m['overrides'].copy()
     route = m['route']
     if (m['status'] != 'captured' or m['interactive'] or m['frame_generation']
@@ -154,6 +158,25 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
         'build_sha256', 'runtime_probe_sha256', 'runtime_gpu_sha256', 'snapshot_sha256',
         'cache_seed', 'profile', 'renderdoc_layer', 'hz', 'route', 'warmup_s', 'duration_s',
         'gpu_clock_policy', 'capture_tool_sha256')}
+
+
+def exchange_spares(log, candidate):
+    starts = re.findall(r'^Exchange spare: start type=([01]) frame=(\d+)$',log,re.M)
+    claims = re.findall(r'^Exchange spare: claim type=([01]) frame=(\d+) size=(\d+) remaining=(\d+)$',log,re.M)
+    if log.count('Exchange spare:') != len(starts)+len(claims):
+        raise ValueError('Malformed spare trace')
+    if not candidate:
+        if starts or claims:
+            raise ValueError('Unexpected spare')
+        return
+    if len(starts)!=2 or [k for k,t in starts]!=['1','0'] or int(starts[1][1])-int(starts[0][1])!=30:
+        raise ValueError('Expected staggered host and device preparation')
+    by_type=dict(starts)
+    if len(claims)!=2 or {k for k,*_ in claims}!={'0','1'}:
+        raise ValueError('Missing paired claims')
+    for k,t,size,left in claims:
+        if int(t)<=int(by_type[k]) or size!='22374400' or left!='0':
+            raise ValueError('Unexpected or incomplete spare claim')
 
 
 def check_wall_age(env, log, candidate):
@@ -275,6 +298,27 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging retain24:' in log) != candidate or ('Maintenance borrow:' in log) != (candidate and card == 'reuse-0704'):
             raise ValueError('Wrong Maintenance staging activity')
+    if card == 'spare-0102':
+        check_embedded(m,(folder/'catalog-startup.log').read_text(),'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1',8683)
+        env = config[0]
+        if (m['duration_s'] != 210 or m['level_asset_identity'] != ['prologue']
+                or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+                or any(k.startswith('GOW3_RETAIN_') or 'CATALOG' in k for k in env)):
+            raise ValueError('Changed Exchange setup')
+        exchange_spares((folder/'capture-game.log').read_text(errors='replace'),candidate)
+    if card == 'bundle-0604':
+        env = config[0]
+        path = env.pop('KZSF_SHADER_CATALOG_DIR', None)
+        expected = '/home/deck/Games/Killzone/bench/shader-catalogs/76c0f542f33f5edb6d9440276ac8f85c22009f461aa3ec0e6f9b748c3976ea65'
+        if (m['build_sha256'] != 'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1' or not m.get('flight_verified') or
+                m['duration_s'] != 63 or m['level_asset_identity'] != ['escape'] or
+                'GOW3_SHADER_CATALOG_DIR' in env or path != (expected if candidate else None)):
+            raise ValueError('Wrong Streets bundle controls')
+        log = (folder/'catalog-startup.log').read_text()
+        if candidate:
+            check_import(log,8688)
+        else:
+            check_embedded(m,log,'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1',8683)
     if card == 'exchange-0102':
         env = config[0]
         if (m['build_sha256'] != '8a3b3375dcebdb40312e0d032ce18bb28a3d1d1eaf6e6b8380eb9c307c05df04'

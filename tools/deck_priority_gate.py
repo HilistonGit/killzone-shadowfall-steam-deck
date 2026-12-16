@@ -18,6 +18,11 @@ def survey_due(now, last_start, busy):
     return not busy and (last_start is None or now - last_start >= 4 * 3600)
 
 
+def recent_failure(status, now):
+    """The recovery window starts when the failed suite exits, not at its first launch."""
+    return status.is_file() and not status.is_symlink() and 0 <= now - status.stat().st_mtime <= 7200
+
+
 def remaining(bench, previous, name):
     """Retry initial focus loss or a verified pre-launch temperature race. Preserve completed runs."""
     plan = json.loads((bench / (previous + '.json')).read_text())
@@ -134,7 +139,7 @@ def dispatch(root, name, first_due, shortcut, after=None, coverage=None):
         if shutil.disk_usage(root).free < 8 * 1024**3:
             raise RuntimeError('Less than 8 GiB available for survey')
         if retry:
-            if now - last['start'] > 7200:
+            if not recent_failure(bench / (last['name'] + '.status'), now):
                 raise ValueError('Retry unavailable')
             data = remaining(bench, last['name'], name)
             if not plan.exists():

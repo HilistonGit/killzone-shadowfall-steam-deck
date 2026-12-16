@@ -17,6 +17,11 @@ def phases(game, errors, start_us, end_us):
     for stamps in (flips, releases):
         if len(stamps) < 2 or any(a >= b for a,b in zip(stamps,stamps[1:])):
             raise ValueError('Missing or unordered markers')
+    traces = [tuple(map(int, row)) for row in re.findall(
+        r'^BenchDeadline begin_us=(\d+) end_us=(\d+) target_us=(\d+)', errors, re.M)]
+    if any(b < a for a,b,_ in traces) or any(x[1] > y[0] for x,y in zip(traces,traces[1:])):
+        raise ValueError('Overlapping or reversed frame deadlines')
+    starts = [a for a,_,_ in traces]
     matched = {}
     for i, t in enumerate(releases):
         j = bisect_left(flips, t-5000)
@@ -41,6 +46,12 @@ def phases(game, errors, start_us, end_us):
         camera = cameras[k]
         rows.append(dict(frame=flips[j]-flips[j-1], before_camera=camera-prev,
                          to_submit=entry-camera, submit=submitted-entry, wait=release-submitted))
+        if traces:
+            left = max(0, bisect_left(starts,prev)-1)
+            right = bisect_left(starts,camera)
+            waits = [(a,b) for a,b,target in traces[left:right] if target > a and b > prev]
+            rows[-1]['deadline_wait'] = sum(min(b,camera)-max(a,prev) for a,b in waits)
+            rows[-1]['unattributed_before_camera'] = camera-prev-rows[-1]['deadline_wait']
     if not rows:
         raise ValueError('No unambiguous frames')
     def summarize(group):

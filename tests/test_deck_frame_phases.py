@@ -26,3 +26,16 @@ class FramePhases(unittest.TestCase):
     def test_late_camera(self):
         r = phases(self.game,self.errors.replace('160000','177000'),100000,193000)
         self.assertEqual(r['all_ms']['n'],1)
+
+    def test_deadline_overlap_clipped_to_phase(self):
+        note = 'BenchDeadline begin_us=133000 end_us=148000 target_us=147000'
+        r = phases(self.game,self.errors+'\n'+note,100000,193000)
+        self.assertEqual(r['slow_ms']['deadline_wait'],14)
+        self.assertEqual(r['slow_ms']['unattributed_before_camera'],12)
+        with self.assertRaises(ValueError):
+            phases(self.game,self.errors+'\n'+note+'\n'+note,100000,193000)
+
+    def test_missed_deadline_is_not_a_sleep(self):
+        note = 'BenchDeadline begin_us=134000 end_us=134500 target_us=120000'
+        r = phases(self.game,self.errors+'\n'+note,100000,193000)
+        self.assertEqual(r['slow_ms']['deadline_wait'],0)

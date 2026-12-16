@@ -1423,3 +1423,13 @@ Platform series completed through platform-1215-235910-1-1-1-1. Campaign follow-
 - retry-0905 64.742 s 163.8 ms native, 147.05 ms submit, explicit 132 ms compiler wait matched to a765f4ed761a406a (driver 132.022, fragment 126.135). Frame-level zero compile counter alone misses this. Separate catalog 8842 e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa verified on Deck, one key added. ABBA queued, validate catalog-0905 then inspect wait and frame timing. No production promotion.
 - Removed 2178723100 bytes from failed runs only after matching SHA256 of retained seed binaries, leaving diagnostics intact.
 
+
+
+### Dec 16 03:44 — live survey and memory accounting
+
+- priority-1216-032014 01-02 movie 5–60 s 60.02 FPS. 66.057 s transition 176.47 ms native, 183 images, 420 MB uploads, 128.6 ms kernel. Same amount as both prior runs. Pending 0102-transition diagnostic samples every tenth rendered frame from 62.5 s, exclude that diagnostic from timing and do not classify transition as visible until reviewed.
+- 02-01 observed Sewers 140–182 s 29.99 FPS p95 36.15 p99 41.34. 109.22 and 57.14 ms coincide with Gamescope screenshots. 52.54 ms at 146.389 s independent. dfec8584 moves shots outside 140–151 s in future surveys. 02-03 Forest 14–95 s native 30.15 FPS p95 37.70 p99 45.76, 4 over 50, zero over 100. Only 3.53 units longitudinal travel, no whole-level conclusion.
+- 08-04 recovery queued 0804-sprint after repeated falls. 08-05 retry measured 64.94 and 62.64 ms at 14.43 and 14.12 s without screenshot overlap (allocation 7.6 and 10 ms). Earlier >100 ms not reproduced.
+- deck_ab_report.py CARD A B B A requires validated controls. Separate native and aligned MangoHud intervals, process swap and system PSI. Prior coverage-1215-232340-1-1-1-1-1-1-1001 at 15–23 s full PSI 2430.433 ms over samples, process swap ~614 MiB. On 17.835 s flip (209 ms, no screenshot) 197 ms in submit. PSI is system-wide and cannot be summed with waits.
+- Staged bench/anchor-0502-1216.py SHA 18ca3d29 on Deck only. Original SHA d5f52b31 backed up on D: artifacts/deck-bench-0502-1216-original.py. Added only camera anchor changes from 4de71e5a preserving remote differences, synthetic fresh seq 114 accepted and skipped seq 20 rejected on Deck. Not activated, wait for exclusive suite gap.
+

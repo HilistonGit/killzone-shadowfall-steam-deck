@@ -6,6 +6,19 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_slow_protect_splits_lock_and_apply_at_frame_boundary(self):
+        from deck_visible_stalls import protect_evidence
+        old = 'Slow GPU protect: bytes=65536 write=0 calls=2 read_lock_us=5000 apply_unlock_us=7000'
+        rows = [dict(frame_gap=dict(end_s=t, gap_ms=10), clock_anchors=n)
+                for t,n in ((.1,5),(.11,5),(.11,0))]
+        protect_evidence(rows, old, 2)
+        self.assertNotIn('slow_protect_overlaps', rows[0]['frame_gap'])
+        protect_evidence(rows, old+' end_us=2106000 tid=129', 2)
+        a,b = [x['frame_gap']['slow_protect_overlaps'][0] for x in rows[:2]]
+        self.assertEqual((a['read_lock_ms'], a['apply_unlock_ms']), (5,1))
+        self.assertEqual((b['read_lock_ms'], b['apply_unlock_ms'], b['tid']), (0,6,129))
+        self.assertNotIn('slow_protect_overlaps', rows[2]['frame_gap'])
+
     def test_camera_split_requires_one_update_before_submit(self):
         from deck_visible_stalls import camera_split
         for times in ([], [1.01, 1.02], [1.04], [.99, 1.07]):

@@ -236,6 +236,34 @@ def clock_alignment(frames, log, origin):
 
 
 
+def protect_evidence(rows, errors, origin):
+    """Only monotonic timestamps establish frame overlap. Never infer one from log order."""
+    events = []
+    for size, write, calls, lock, apply, stamp, tid in re.findall(
+            r'^Slow GPU protect: bytes=(\d+) write=([01]) calls=(\d+) '
+            r'read_lock_us=(\d+) apply_unlock_us=(\d+) end_us=(\d+) tid=(\d+)$', errors, re.M):
+        end = int(stamp) / 1e6 - origin
+        mid = end - int(apply) / 1e6
+        events.append((mid-int(lock)/1e6, mid, end, int(size), int(write), int(calls), int(tid)))
+    if not events:
+        return
+    for row in rows:
+        gap = row.get('frame_gap')
+        if not gap or not row.get('clock_anchors'):
+            continue
+        hi = gap['end_s']
+        lo = hi - gap['gap_ms'] / 1000
+        def overlap(a, b):
+            return round(max(0, min(b, hi) - max(a, lo)) * 1000, 3)
+        hits = []
+        for start, mid, end, size, write, calls, tid in events:
+            if overlap(start, end):
+                hits.append(dict(tid=tid, bytes=size, write=write, calls=calls,
+                                 read_lock_ms=overlap(start, mid), apply_unlock_ms=overlap(mid, end),
+                                 end_s=round(end, 6)))
+        gap['slow_protect_overlaps'] = hits
+
+
 def compile_evidence(rows, errors, origin):
     '''Report CPU-side stage overlap, not exclusive time or proof of a wait.
 
@@ -328,6 +356,7 @@ def review(folder, phases=None):
             with path.open() as stream:
                 workers[key] = list(csv.DictReader(stream))
     error_log = errors.read_text(errors='replace') if errors.is_file() else ''
+    protect_evidence(rows, error_log, origin)
     compile_evidence(rows, error_log, origin)
     return guest_evidence(rows, error_log,
                           origin, tasks, gpu_tasks, recorder_tasks, workers)

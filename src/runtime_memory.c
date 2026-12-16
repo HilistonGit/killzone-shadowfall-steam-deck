@@ -979,8 +979,11 @@ void runtime_memory_gpu_protect(uintptr_t address, uint64_t size, int read, int 
         if (lock_ns + apply_ns >= 2000000) {
             ++reported;
             fprintf(stderr, "Slow GPU protect: bytes=%" PRIu64 " write=%d calls=%u "
-                    "read_lock_us=%" PRId64 " apply_unlock_us=%" PRId64 "\n",
-                    size, write, calls, lock_ns / 1000, apply_ns / 1000);
+                    "read_lock_us=%" PRId64 " apply_unlock_us=%" PRId64
+                    " end_us=%" PRId64 " tid=%ld\n",
+                    size, write, calls, lock_ns / 1000, apply_ns / 1000,
+                    (int64_t)finished.tv_sec * INT64_C(1000000) + finished.tv_nsec / 1000,
+                    (long)gettid());
         }
     }
 #endif

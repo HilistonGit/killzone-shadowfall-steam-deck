@@ -4,7 +4,7 @@
   "eboot_sha256": "434e9ac17a2b31fd2e62e7b1f8e2df03b56ee49ca95c5685b0b74431290b2e9f",
   "pipeline_key_version": 5,
   "shader_binary_version": 8,
-  "pipeline_count": 8681,
+  "pipeline_count": 8682,
   "coverage": "partial-observed-recipes",
   "files": [
     {
@@ -5386,6 +5386,11 @@
       "name": "0x0000000027253ea5_0.spv",
       "bytes": 22376,
       "crc32": 1602483653
+    },
+    {
+      "name": "0x00000000272810ba_0.spv",
+      "bytes": 22796,
+      "crc32": 1469710064
     },
     {
       "name": "0x000000002729c617_0.spv",
@@ -41901,6 +41906,11 @@
       "name": "0x00000272d3b12306.meta",
       "bytes": 8084,
       "crc32": 2539009099
+    },
+    {
+      "name": "0x00000273069d8a7e.meta",
+      "bytes": 8863,
+      "crc32": 3127596613
     },
     {
       "name": "0x000002731a22400d.meta",
@@ -95038,6 +95048,11 @@
       "crc32": 3139711106
     },
     {
+      "name": "g_0x7f7bb09dd2a47932.key",
+      "bytes": 1600,
+      "crc32": 1222862494
+    },
+    {
       "name": "g_0x7f7fa1bd6ab8c6a0.key",
       "bytes": 1600,
       "crc32": 2642445701
@@ -118530,11 +118545,9 @@
     "keys_added": 8
   },
   "selected_delta": {
-    "parent": "fc94550e08747ecc8e13a497b98f8df504db483777a17aa9119ddbd43b6043cf",
+    "parent": "35846a9928a1796f93aec5394f8a433de7b6190e5a22cce066940ab54c587d72",
     "sources": {
-      "g_0x7b8bcd3adcfa99a1.key": "945eae2868f7341bce6e7ceef73356e5a249b0c1713fda4258eb41c94e9940ce",
-      "g_0xaf32187b567e4b36.key": "945eae2868f7341bce6e7ceef73356e5a249b0c1713fda4258eb41c94e9940ce",
-      "g_0xb438efccaad6668f.key": "945eae2868f7341bce6e7ceef73356e5a249b0c1713fda4258eb41c94e9940ce"
+      "g_0x7f7bb09dd2a47932.key": "1b94de137aec1cc6f485f4e9be018d588cb121ad649e702dcc0315ba09c9a6fc"
     }
   }
 }

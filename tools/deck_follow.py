@@ -238,6 +238,9 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         # The 140.414 and 150.173 s uploads overlapped Gamescope capture.
         # Keep the pre-movement anchor and the exit view around this interval.
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if not 140 <= t <= 151]
+    if card == (6, 2) and not original_rooftop:
+        # Keep prompt and return evidence clear of slow spans 14-19 and 48-53.
+        scene['screenshots_s'] = [2, 10, 20, 24, 29, 33, 36, 40, 44, 54, 59, 64, 69]
     if card == (8, 4):
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t != 14]
     if card == (8, 5):

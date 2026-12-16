@@ -332,6 +332,9 @@ class Follow(unittest.TestCase):
         steps = routes[run['scenario']]['capture']
         self.assertIn(dict(at_s=34.3, input='l1', seconds=.4), steps)
         self.assertFalse(any(34 <= e['at_s'] < 37 and e['input'] != 'l1' for e in steps))
+        shots = routes[run['scenario']]['screenshots_s']
+        self.assertTrue({10, 20, 33, 36, 44, 54} <= set(shots))
+        self.assertFalse(any(13 <= t < 20 or 47 <= t < 54 for t in shots))
         self.assertEqual(run['seconds'], 73)
         scene, run = rooftop_wait_probe('probe', 'build', 'seed')
         self.assertEqual(run['seconds'], 100)

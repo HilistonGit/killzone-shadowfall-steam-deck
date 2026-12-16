@@ -77,7 +77,7 @@ inline void Enter(const char* section, bool epilogue = false) {
         std::memory_order_relaxed);
     // Explicit benchmark selector only. Section_01 is shared with the epilogue.
     retain_compact_section.store(
-        !epilogue && section && !std::strcmp(section, "Section_01") &&
+        !epilogue && MatchesSection("Section_01,Section_Growth_Chamber,Section_Wall", section) &&
         MatchesSection(std::getenv("GOW3_RETAIN_COMPACT_LEVEL"), section),
         std::memory_order_relaxed);
     retain_descent_section.store(

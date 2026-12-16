@@ -49,7 +49,18 @@ int main() {
     Enter("Section_01");
     Enter(nullptr);
     assert(!retain_compact_section.load());
+    Enter("Section_Growth_Chamber");
+    assert(!retain_compact_section.load());
+    setenv("GOW3_RETAIN_COMPACT_LEVEL", "Section_Growth_Chamber,Section_Wall", 1);
+    Enter("Section_Growth_Chamber");
+    assert(retain_compact_section.load());
+    Enter("Section_Wall");
+    assert(retain_compact_section.load());
+    Enter("Section_Wall_2");
+    assert(!retain_compact_section.load());
     unsetenv("GOW3_RETAIN_COMPACT_LEVEL");
+    Enter("Section_Wall");
+    assert(!retain_compact_section.load());
     setenv("GOW3_RETAIN_DESCENT_LEVEL", "Section_Industrial", 1);
     Enter("Section_Industrial");
     assert(retain_descent_section.load());

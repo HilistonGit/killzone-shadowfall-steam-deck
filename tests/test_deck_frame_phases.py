@@ -47,3 +47,13 @@ class FramePhases(unittest.TestCase):
         self.assertEqual(r['all_ms']['deadline_wait'],3)
         self.assertEqual(r['slow_ms']['deadline_samples'],0)
         self.assertNotIn('deadline_wait',r['slow_ms'])
+
+    def test_unmatched_peak_is_not_replaced_by_a_shorter_frame(self):
+        r = phases(self.game,self.errors.replace('160000','177000'),100000,193000)
+        self.assertEqual(r['peak'],dict(end_us=193000,frame_us=60000,phases_ms=None))
+
+    def test_peak_wait_in_milliseconds(self):
+        note = 'BenchDeadline begin_us=134000 end_us=148000 target_us=147000'
+        r = phases(self.game,self.errors+chr(10)+note,100000,193000)
+        self.assertEqual(r['peak']['phases_ms']['deadline_wait'],14)
+        self.assertEqual(r['peak']['phases_ms']['to_submit'],16)

@@ -28,11 +28,15 @@ def phases(game, errors, start_us, end_us):
         if j < len(flips) and flips[j] <= t+5000 and bisect_left(flips,t+5001) == j+1:
             matched.setdefault(j, []).append(i)
     total = 0
+    peak = None
     rows = []
     for j in range(1,len(flips)):
         if flips[j-1] < start_us or flips[j] > end_us:
             continue
         total += 1
+        duration = flips[j]-flips[j-1]
+        if peak is None or duration > peak['frame_us']:
+            peak = dict(end_us=flips[j], frame_us=duration, phases_ms=None)
         if len(matched.get(j-1,[])) != 1 or len(matched.get(j,[])) != 1:
             continue
         i = matched[j][0]
@@ -46,6 +50,8 @@ def phases(game, errors, start_us, end_us):
         camera = cameras[k]
         rows.append(dict(frame=flips[j]-flips[j-1], before_camera=camera-prev,
                          to_submit=entry-camera, submit=submitted-entry, wait=release-submitted))
+        if peak['end_us'] == flips[j]:
+            peak['phases_ms'] = rows[-1]
         if traces:
             left = max(0, bisect_left(starts,prev)-1)
             right = bisect_left(starts,camera)
@@ -69,7 +75,9 @@ def phases(game, errors, start_us, end_us):
                 for key in ('deadline_wait','unattributed_before_camera'):
                     result[key] = median(r[key] for r in covered)/1000
         return result
-    return dict(total=total, all_ms=summarize(rows),
+    if peak['phases_ms'] is not None:
+        peak['phases_ms'] = {k:v/1000 for k,v in peak['phases_ms'].items()}
+    return dict(total=total, peak=peak, all_ms=summarize(rows),
                 slow_ms=summarize([r for r in rows if r['frame'] > 50000]))
 
 

@@ -1713,3 +1713,9 @@ Full game.log VRAM sampling joined by preceding flip, vram-full-timeline.json on
 
 Four SHAFT_KEYS in 032014 and 073135 compile at 45.65–45.94 s. Full log timeline confirms all before first flip on 3512add6 coverage-1216-070120-1-0703-shaft-1a and priority-1216-114320-1-1-1-1-1-1-0703. 43–51 s max 208.8 and 154.9 ms respectively at stock retention. Latest 46.028 s 90.9 ms staging, 144 MiB new device, 214.5 MiB uploads, 131.811 ms submit overlap, zero driver GPL. Verify combined retention with embedded catalog in coverage-1216-124501 0703-shaft ABBA. No extrapolation to upper floor.
 Across 52 completed survey traces through 06-04 only 073135 09-02 and 114320 06-03 showed >500 MiB arena. Section_Base 211 MiB d1c4 backing and 782 MiB peak arena; separate signal from 06-03. 07-01 116–122 s full PSI 0/0.774/11.376 ms, 0/1/1 major faults. Median before-camera for matched >50 ms 27.32/27.25/27.83 ms. Added 113–126 s main wait sampling to upcoming 0701-deadline diagnostic.
+
+### 2026-12-16 — 09-05 Stahl Base and priority sweep 114320
+
+Three priority routes (032014, 073135, 114320), 720p, 50% LOD, stock 30, no load delays. Full session deck_shaft_timeline for a765f4ed761a406a shows first use at +66.21/+66.48 s with synchronous compile and 202.8/178.1 ms peak in 60–70 s. On 3512add6 (8674 recipes) prewarm occurred at -45.02 s, no runtime compile for this key, 64.447 ms peak, zero >100, 3 >50, p99 43.144, lowest 5 s flip rate 28.0. Keep recipe for replication. One new observation, no isolated speed claim.
+
+All 19 routes returned. Only 02-01, 06-04, 08-03, 09-02 have p99 <=40. 06-04 still dips to 27.8 over 5 s. 06-03 changed from 30.0/29.8 to 20.0 worst 5 s, p99 83.175 and 8 of 10 >100 outside screenshot intervals. Check 0603-copy controls for comparable paging before attributing to sparse buffer growth. 07-01 repeats 20.8/20.0/20.2. 04-01 p99 60.6/59.1/66.3 warrants main-thread wait stacks. Source report priority-1216-114320-native.json.

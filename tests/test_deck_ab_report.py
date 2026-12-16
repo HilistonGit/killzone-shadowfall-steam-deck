@@ -6,6 +6,18 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_shifted_pressure_burst_kept_separate_from_fixed_window(self):
+        from deck_ab_report import pressure_burst
+        samples = [dict(elapsed_s=t, VmSwap_mib=t, VmRSS_mib=100-t,
+                        gtt_used_mib=2*t, process_major_faults=t,
+                        memory_psi_total_us=dict(full=1000*max(t-25,0), some=1000*t))
+                   for t in range(31)]
+        row = pressure_burst(samples, [(i/10,100) for i in range(251,301)])
+        self.assertEqual((row['start_s'],row['psi']['full_ms']), (25,5))
+        self.assertEqual(row['delta']['VmSwap_mib'],5)
+        self.assertEqual(row['median_fps'],10)
+        self.assertIsNone(pressure_burst(samples, [])['median_fps'])
+
     def test_target_compile_crossing_window_and_late_repeat(self):
         from deck_ab_report import target_stages
         key = '2b585912fbcedbe6'

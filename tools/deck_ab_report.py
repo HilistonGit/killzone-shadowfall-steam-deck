@@ -85,6 +85,33 @@ def interval(frames, samples, start, end):
     return info
 
 
+def pressure_burst(samples, native, seconds=5):
+    """Scan all observed seconds, including intervals outside matched gameplay."""
+    if not samples or seconds < 1:
+        raise ValueError('Missing telemetry or invalid scan duration')
+    if memory_pressure(samples)['full_ms'] is None:
+        return None
+    best = None
+    for start in range(math.ceil(samples[0]['elapsed_s']),
+                       math.floor(samples[-1]['elapsed_s'] - seconds) + 1):
+        inside = [s for s in samples if start <= s['elapsed_s'] <= start + seconds]
+        if len(inside) < 2:
+            continue
+        psi = memory_pressure(inside)
+        if psi['sample_span_s'] < .85 * seconds:
+            continue
+        if best and psi['full_ms'] <= best['psi']['full_ms']:
+            continue
+        durations = [ms for t,ms in native if start <= t-ms/1000 and t <= start+seconds]
+        delta = {k: inside[-1][k]-inside[0][k] for k in
+                 ('VmSwap_mib', 'gtt_used_mib', 'VmRSS_mib', 'process_major_faults')}
+        best = dict(start_s=start, seconds=seconds, psi=psi, delta=delta,
+                    full_frames=len(durations), over100=sum(ms > 100 for ms in durations),
+                    median_fps=round(1000/median(durations), 2)
+                    if durations and sum(durations) >= 950*seconds else None)
+    return best
+
+
 def phases(windows):
     result = []
     for a,b in sorted(windows):
@@ -148,6 +175,7 @@ def report(folder, windows, card=None):
     evidence = target_stages((folder/'capture-errors.log').read_text(errors='replace'),
                              origin, target, windows) if target else None
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
+                full_capture_pressure=pressure_burst(samples, native) if card == '1001' else None,
                 windows={f'{a}-{b}': interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},
                 slow=None if not alignment else [dict(at_s=x['at_s'], ms=x['ms'], screenshot=x['screenshot_overlap'],

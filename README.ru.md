@@ -4,15 +4,17 @@
 
 ![Killzone Shadow Fall на Steam Deck OLED](docs/images/deck-cover.png)
 
-**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  v0.1.0**
+**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  v0.2.0**
 
-[Linux x64 v0.1.0](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.1.0) включает манифест RecompLauncher. Распакуйте tar.gz в пустую папку, откройте Developer tools → Add a build и выберите эту папку. Укажите распакованную CUSA00190 и при необходимости обновление 01.81. Профиль хранится отдельно в recompdata. Для настроек экрана используйте Gaming Mode. Автономный установщик ниже пока устанавливает Preview 1.
+[Linux x64 v0.2.0](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.2.0) включает манифест RecompLauncher. Распакуйте tar.gz в пустую папку, откройте Developer tools → Add a build и выберите эту папку. Укажите распакованную CUSA00190 и при необходимости обновление 01.81. Профиль хранится отдельно в recompdata. Для настроек экрана используйте Gaming Mode.
+
+**Новое в v0.2.0** · Автоматические профили для трёх сцен на Steam Deck OLED. На станции в главе 4 худшие пять секунд тестового маршрута улучшились с 23 до 29,2 FPS. В отдельных кат-сценах ещё бывают просадки.
 
 ## Векта на ладони
 
 От улиц Нью-Хелгана до перестрелок на крышах — берите кампанию Killzone Shadow Fall с собой. Управляйте дроном, не отпуская стики, и меняйте графику прямо во время игры.
 
-### [⬇️ Установить на Steam Deck](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Killzone.desktop)
+### [⬇️ Установить на Steam Deck](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/v0.2.0/Install-Killzone.desktop)
 
 > Понадобится собственная копия игры. Проверенная версия — **CUSA00190 · 01.81**. Игровые данные в комплект не входят.
 
@@ -29,7 +31,7 @@
 
 ## 📲 Установка без ПК
 
-1. В **Desktop Mode** скачайте [установщик](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Killzone.desktop) и откройте его из «Загрузок». Если Dolphin запросит разрешение, выберите «Выполнить». При необходимости включите «Свойства → Права доступа → Разрешить выполнение».
+1. В **Desktop Mode** скачайте [установщик](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/v0.2.0/Install-Killzone.desktop) и откройте его из «Загрузок». Если Dolphin запросит разрешение, выберите «Выполнить». При необходимости включите «Свойства → Права доступа → Разрешить выполнение».
 2. Сохраните прогресс в других играх и подтвердите перезапуск Steam. Установщик скачает и проверит AppImage, поищет игру и добавит ярлык. Если аккаунтов несколько, выберите нужный.
 3. Откройте **Gaming Mode → Библиотека → Сторонние игры → Killzone Shadow Fall**. Если появился лаунчер, укажите папку с `eboot.bin` и `sce_sys/param.sfo`, затем нажмите **Play**.
 
@@ -55,10 +57,12 @@
 
 **L4** ↑ вверх · **L5** ↓ вниз · **R4** ← влево · **R5** → вправо
 
-[AppImage](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/deck-preview-1) · [Код установщика](Install-Killzone.sh)
+[AppImage](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.2.0) · [Код установщика](Install-Killzone.sh)
 
 
 ## Авторы
+
+**Hiliston** — автор версии для Steam Deck. **OpenAI Codex** — разработка, профилирование и автоматические тесты.
 
 Неофициальная версия для Steam Deck на основе [ПК-порта lesca-191204](https://github.com/lesca-191204/killzone-shadowfall-pc) с графическими компонентами [shadPS4](https://github.com/shadps4-emu/shadPS4). Проект не связан с Sony Interactive Entertainment или Guerrilla Games.
 

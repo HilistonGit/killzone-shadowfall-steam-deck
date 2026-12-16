@@ -35,7 +35,7 @@
   "start": {
     "program": [
       "AppRun",
-      "KillzoneShadowFall-Deck-v0.1.0-Linux-x64.AppImage"
+      "KillzoneShadowFall-Deck-v0.2.0-Linux-x64.AppImage"
     ],
     "args": [
       "--play"

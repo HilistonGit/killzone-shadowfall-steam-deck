@@ -4,15 +4,17 @@
 
 ![Killzone Shadow Fall on Steam Deck OLED](docs/images/deck-cover.png)
 
-**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  v0.1.0**
+**🎮 SteamOS  ·  ⚡ 30 FPS  ·  🌈 HDR10  ·  🚀 FSR 3.1  ·  🦉 OWL  ·  v0.2.0**
 
-[Linux x64 v0.1.0](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.1.0) includes a RecompLauncher manifest. For local setup, extract the tar.gz into an empty folder and use Developer tools → Add a build. Select your extracted CUSA00190 folder. Use a matching 01.81 update if needed. RecompLauncher keeps a separate profile under recompdata. Display overrides require Gaming Mode. The standalone installer below still installs Preview 1.
+[Linux x64 v0.2.0](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.2.0) includes a RecompLauncher manifest. For local setup, extract the tar.gz into an empty folder and use Developer tools → Add a build. Select your extracted CUSA00190 folder. Use a matching 01.81 update if needed. RecompLauncher keeps a separate profile under recompdata. Display overrides require Gaming Mode.
+
+**New in v0.2.0** · Automatic profiles for three scenes on Steam Deck OLED. The slowest five seconds on our Chapter 4 station route improved from 23 to 29.2 FPS. Some cinematics still dip below 30.
 
 ## Take Vekta with you
 
 From the streets of New Helghan to rooftop firefights, play the campaign wherever you go. Direct the OWL without taking your thumbs off the sticks and tune the picture mid-mission.
 
-### [⬇️ Install on Steam Deck](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Killzone.desktop)
+### [⬇️ Install on Steam Deck](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/v0.2.0/Install-Killzone.desktop)
 
 > Bring your own game files. Tested with **CUSA00190 · 01.81**. The download contains the port only.
 
@@ -29,7 +31,7 @@ From the streets of New Helghan to rooftop firefights, play the campaign whereve
 
 ## 📲 Install without a PC
 
-1. In **Desktop Mode**, download the [installer](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/Install-Killzone.desktop) and open it from Downloads. Choose **Execute** if prompted. If required, enable **Properties → Permissions → Is executable** in Dolphin.
+1. In **Desktop Mode**, download the [installer](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/v0.2.0/Install-Killzone.desktop) and open it from Downloads. Choose **Execute** if prompted. If required, enable **Properties → Permissions → Is executable** in Dolphin.
 2. Save your progress in other games and allow Steam to restart. Setup downloads and verifies the AppImage, looks for your game and adds the Steam shortcut. Pick an account if you have several.
 3. Open **Gaming Mode → Library → Non-Steam → Killzone Shadow Fall**. If the launcher appears, select the folder containing `eboot.bin` and `sce_sys/param.sfo`, then press **Play**.
 
@@ -55,9 +57,11 @@ In Steam Input, enable the rear buttons. Assign **View** to each one and add the
 
 **L4** ↑ Up · **L5** ↓ Down · **R4** ← Left · **R5** → Right
 
-[AppImage](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/deck-preview-1) · [Installer source](Install-Killzone.sh)
+[AppImage](https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/tag/v0.2.0) · [Installer source](Install-Killzone.sh)
 
 ## Credits
+
+**Hiliston** maintains the Steam Deck edition. **OpenAI Codex** contributed code, profiling and automated tests.
 
 Unofficial Steam Deck fork of [lesca-191204’s PC port](https://github.com/lesca-191204/killzone-shadowfall-pc), using graphics components from [shadPS4](https://github.com/shadps4-emu/shadPS4). Unaffiliated with Sony Interactive Entertainment or Guerrilla Games.
 

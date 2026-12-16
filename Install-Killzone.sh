@@ -4,8 +4,8 @@ exec 9>"${XDG_RUNTIME_DIR:?}/killzone-setup.lock"
 flock -n 9 || exit 1
 dir="$HOME/Applications/Killzone"
 app="$dir/Killzone.AppImage"
-sha=3b1e2cb78fa7a8f2cbbf8270acf92f14eae11a50b37372283e8b0b8b6e0396a8
-url=https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/deck-preview-1/KillzoneShadowFall-Deck-hud-release.AppImage
+sha=7ddd16e6b0660bdc1f06a2b44a938c13f5b5cc009f60fe60a1aeecbb2442a012
+url=https://github.com/HilistonGit/killzone-shadowfall-steam-deck/releases/download/v0.2.0/KillzoneShadowFall-Deck-v0.2.0-Linux-x64.AppImage
 fail() {
   echo "$1" >&2
   if command -v kdialog >/dev/null; then kdialog --error "$1"; fi

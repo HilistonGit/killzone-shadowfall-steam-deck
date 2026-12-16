@@ -23,3 +23,19 @@ class Profiles(unittest.TestCase):
                     history(('', '000'), ('Tower','000'))):
             with self.assertRaises(ValueError):
                 audit_events(bad)
+
+    def test_episode_asset_proof_precedes_live_transition(self):
+        from deck_auto_profiles import check_scope
+        for epi in (False, True):
+            rows = history(('', '000'), ('Section_01','111' if epi else '100'))
+            for hit in rows[:2]:
+                hit['phase'] = 'setup'
+            scope = f'EpisodeScope: name=Section_01 evidence={3 if epi else 0} active={int(epi)}'
+            lines = [r['event'] for r in rows[2:]]
+            log = '\n'.join([scope, *lines])
+            check_scope(rows, log, epi)
+            for bad in (lines, [*lines,scope], [scope,scope,*lines]):
+                with self.assertRaises(ValueError):
+                    check_scope(rows, '\n'.join(bad), epi)
+            with self.assertRaises(ValueError):
+                check_scope(rows, log, not epi)

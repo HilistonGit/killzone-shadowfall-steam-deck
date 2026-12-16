@@ -256,11 +256,22 @@ def compile_evidence(rows, errors, origin):
         end = gap['end_s']
         start = end-gap['gap_ms']/1000
         hits = []
+        graphics = []
         for a, b, kind, key, stage, ms in stages:
             overlap = min(end, b) - max(start, a)
             if overlap > .000001:
                 hits.append(dict(kind=kind, key=key, stage=stage, duration_ms=ms,
                                  overlap_ms=round(1000*overlap, 3), end_s=round(b, 6)))
+                if kind == 'pipeline' and stage == 'driver_gpl':
+                    graphics.append((max(start, a), min(end, b), key))
+        # Wall-clock coverage only. Parallel jobs and nested library stages
+        # must not inflate a batch beyond the native flip interval.
+        cursor, total = start, 0.0
+        for a, b, _ in sorted(graphics):
+            total += max(0.0, b - max(cursor, a))
+            cursor = max(cursor, b)
+        gap['driver_gpl_union_ms'] = round(total * 1000, 3)
+        gap['driver_gpl_keys'] = sorted({key for _, _, key in graphics})
         gap['compile_stage_overlaps'] = hits
     return rows
 

@@ -31,6 +31,18 @@ class VisibleStalls(unittest.TestCase):
                          [('gpl_fragment', 100), ('driver_gpl', 100)])
         self.assertEqual(hits[0]['duration_ms'], 155)
 
+    def test_batch_is_clipped_and_parallel_jobs_count_once(self):
+        from deck_visible_stalls import compile_evidence
+        jobs = [(1, 'driver_gpl', 12, 118), (2, 'driver_gpl', 10, 106),
+                (1, 'driver_gpl', 8, 110), (3, 'gpl_fragment', 25, 125),
+                (4, 'driver_gpl', 12, 135)]
+        log = ''.join(f'[compile-stage] kind=pipeline key={k:016x} stage={stage} '
+                      f'ms={ms}.0 end_us={end*1000}\n' for k, stage, ms, end in jobs)
+        gap = dict(end_s=.130, gap_ms=30)
+        compile_evidence([dict(frame_gap=gap, clock_anchors=3)], log, 0)
+        self.assertEqual(gap['driver_gpl_union_ms'], 25)
+        self.assertEqual(gap['driver_gpl_keys'], [f'{k:016x}' for k in (1, 2, 4)])
+
     def test_wait_brackets_ignore_pre_capture_and_short_frames(self):
         from deck_visible_stalls import frame_gaps
         msg = 'Shaders: waited 159 ms for a compile: target 0xabc, 1280 px wide, drawn 3 frames in a row\n'

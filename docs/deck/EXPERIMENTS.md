@@ -1673,3 +1673,7 @@ D: artifacts/forest-ec27-8684 derived from priority-delta-2155. Both local 0203 
 ### 2026-12-16 — v7 shader metadata inactive slots
 
 Linux build /build/patriot.BMD53i Ninja compile flags. sizeof Bindings 12, RuntimeInfo 280, fetch attribute 9, specialization vector strides 12/12/24/8/1. InfoPersistent size 6368. Buffer/image/sampler/fmask storage offsets 0/1608/5712/6296, capacity 40/64/16/8 and stride 40/64/36/2. For ec277a7ee3ac9b15 metadata starts at 632 and 633. First unused buffer bytes 1072 and 753. Existing raw write included stale contents. New writer clears only unoccupied elements on a byte copy. Full TU syntax checked and isolated native byte test passed with empty, one, full occupancy of all four arrays and 0xae sentinel tails, 6368 bytes each. Changes future serialization only. Additional differences remain (20–33 bytes per capture including flattened user data, SRT and one sampler byte). Do not claim deterministic serialization, asset approval or FPS gains.
+
+### 2026-12-16 — Priority 114320 first six
+
+01-02 at 154.590 s 135 ms outside screenshots, submit wait 113.86, kernel 100.5, 175.4 MB uploads, 56 MiB new device buffers, 21.9 ms staging. At 154.455 s another 72 MiB new buffers and 21.1 ms staging. No driver GPL in either gap. Check exchange-0102 148–163 window. 03-06 69.646 s 242 ms coincides with screenshot, kernel 197.5 ms, only 0.2 MB uploads. Treat as contaminated until a shifted capture confirms. Remaining 02-01/02-03/03-02/03-05 visible slices peaked 71/61/79/51 ms respectively.

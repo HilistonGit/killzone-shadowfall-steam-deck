@@ -103,6 +103,7 @@ fi
 # $ORIGIN/gpu: packaged copies keep the library next to the binary without patching it.
 gpu=(-Lout/gpu -lgow3gpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/out/gpu" -rdynamic)
 runtime=(src/runtime*.c)
+if [[ ${KZSF_DEADLINE_TRACE:-0} == 1 ]]; then runtime+=(-DKZSF_DEADLINE_TRACE=1); fi
 if [[ ${KZSF_FUTEX_SAMPLE:-0} == 1 ]]; then runtime+=(-DKZSF_FUTEX_SAMPLE=1); fi
 if [[ ${KZSF_HOST_WAIT_PROBE:-0} == 1 ]]; then
     runtime+=(tools/host_wait_probe.c)

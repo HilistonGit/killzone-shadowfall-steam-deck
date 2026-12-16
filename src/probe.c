@@ -987,18 +987,28 @@ static ABI void native_frame_end(uintptr_t device, unsigned mode) {
     const uint64_t frame_ns = 33333334;
     clock_gettime(CLOCK_MONOTONIC, &now);
     const uint64_t finished = (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+#ifdef KZSF_DEADLINE_TRACE
+    const uint64_t target = next_frame_ns;
+#endif
     if (!next_frame_ns || finished >= next_frame_ns + frame_ns) {
         next_frame_ns = finished + frame_ns;
-        return;
+    } else {
+        if (finished < next_frame_ns) {
+            const struct timespec deadline = {
+                .tv_sec = next_frame_ns / 1000000000,
+                .tv_nsec = next_frame_ns % 1000000000,
+            };
+            while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline, NULL) == EINTR) {}
+        }
+        next_frame_ns += frame_ns;
     }
-    if (finished < next_frame_ns) {
-        const struct timespec deadline = {
-            .tv_sec = next_frame_ns / 1000000000,
-            .tv_nsec = next_frame_ns % 1000000000,
-        };
-        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline, NULL) == EINTR) {}
-    }
-    next_frame_ns += frame_ns;
+#ifdef KZSF_DEADLINE_TRACE
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const uint64_t end = (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+    fprintf(stderr, "BenchDeadline begin_us=%llu end_us=%llu target_us=%llu\n",
+            (unsigned long long)(finished/1000), (unsigned long long)(end/1000),
+            (unsigned long long)(target/1000));
+#endif
 }
 
 static void install_native_frame_pacing(Segment *segments, uint64_t count) {

@@ -36,3 +36,11 @@ class ShaftTimeline(unittest.TestCase):
         self.assertEqual(data[MAINTENANCE_KEYS[0]]['source'][-1], stage)
         with self.assertRaises(ValueError):
             filtered_timelines(run, self.base + [stage.replace(MAINTENANCE_KEYS[0], SHAFT_KEYS[0])])
+
+    def test_prologue_uses_three_distinct_keys(self):
+        from deck_ab_report import PROLOGUE_KEYS
+        run = 'coverage-1216-070120-0102-prologue-3b'
+        data = filtered_timelines(run, self.base)
+        self.assertEqual(len(data), 3)
+        self.assertEqual(set(data), set(PROLOGUE_KEYS))
+        self.assertTrue(all(v['source'] == self.base for v in data.values()))

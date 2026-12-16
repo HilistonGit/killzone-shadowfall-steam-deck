@@ -4,11 +4,17 @@ import json
 import re
 import shlex
 
-from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS
+from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS, PROLOGUE_KEYS
+
+
+def pipeline_keys(run):
+    if "-0102-prologue-" in run:
+        return PROLOGUE_KEYS
+    return MAINTENANCE_KEYS if "-0704-warm-" in run else SHAFT_KEYS
 
 
 def filtered_timelines(run, lines):
-    keys = MAINTENANCE_KEYS if "-0704-warm-" in run else SHAFT_KEYS
+    keys = pipeline_keys(run)
     flips = [int(m[1]) for line in lines if (m := re.match(r'^LatencyFrame ts_us=(\d+) ', line))]
     if len(flips) != 1 or 'Pipeline startup: precompiling the cached pipelines before the game' not in lines:
         raise ValueError('Missing startup markers')
@@ -27,7 +33,7 @@ def filtered_timelines(run, lines):
 def collect_shaft(client, sftp, bench, folder):
     folder = Path(folder)
     name = folder.name
-    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-warm)-[1234][ab]', name):
+    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-warm|0102-prologue)-[1234][ab]', name):
         raise ValueError('Unexpected run name')
     root = bench.rstrip('/') + '/runs/' + name
     with sftp.open(root + '/manifest.json') as stream:
@@ -36,7 +42,7 @@ def collect_shaft(client, sftp, bench, folder):
         raise ValueError('Unmatched capture')
     path = root + '/user/logs/'
     log, = sftp.listdir(path)
-    pattern = '^\\[compile-stage\\] kind=pipeline key=(' + '|'.join(MAINTENANCE_KEYS if "-0704-warm-" in name else SHAFT_KEYS) + ') '
+    pattern = '^\\[compile-stage\\] kind=pipeline key=(' + '|'.join(pipeline_keys(name)) + ') '
     cmd = ('cd ' + shlex.quote(path + log) +
            " && grep -m1 '^LatencyFrame ts_us=' game.log && grep -m1 '^Pipeline startup:' game.log"
            " && { grep -E " + shlex.quote(pattern) + ' errors.log || test $? = 1; }')

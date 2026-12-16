@@ -29,16 +29,29 @@ def regions(path):
     return [edge[y:y+128,x:x+128] for y in range(0,720,240) for x in range(0,1280,256)]
 
 
+def channels(text):
+    for line in text.splitlines():
+        if line.startswith(('TileEdges ', 'TileBC1Green ')):
+            label, raw = line.split(' signs=')
+            green = label.startswith('TileBC1Green ')
+            if len(raw) != (256 if green else 1024) or not re.fullmatch('[a-f0-9]+', raw):
+                raise ValueError('Incomplete trace')
+            for i in range(len(raw)//256):
+                yield label, 1 if green else i, raw[i*256:(i+1)*256]
+
+
+def orientations(signs):
+    bits = np.unpackbits(np.frombuffer(bytes.fromhex(signs), dtype=np.uint8)).reshape(32,32)
+    for reflected in (False, True):
+        for turns in range(4):
+            block = np.rot90(bits[:,::-1] if reflected else bits, turns)
+            yield reflected, turns, np.packbits(block).tobytes().hex()
+
+
 if __name__ == '__main__':
     from pathlib import Path
     frames = [regions(p) for p in sys.argv[2:]]
-    for line in Path(sys.argv[1]).read_text(errors='replace').splitlines():
-        if line.startswith('TileEdges '):
-            label, raw = line.split(' signs=')
-            if len(raw) != 1024:
-                raise ValueError('Incomplete trace')
-            for channel in range(4):
-                values = [scores(raw[channel*256:(channel+1)*256], f) for f in frames]
-                if values and values[0] is not None:
-                    print(label, channel, [round(float(np.median(v)), 3) for v in values])
-
+    for label, channel, signs in channels(Path(sys.argv[1]).read_text(errors='replace')):
+        values = [scores(signs, f) for f in frames]
+        if values and values[0] is not None:
+            print(label, channel, [round(float(np.median(v)), 3) for v in values])

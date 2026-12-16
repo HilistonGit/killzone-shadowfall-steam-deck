@@ -1935,3 +1935,6 @@ deck_staging_events.device_bursts(window(folder,162.5,164)) — четыре п�
 
 ### 2026-12-16 Wall ABBA coverage-1216-171005 / -1, 21976a9d, 8683
 05-01 Section_Wall, matched checks passed. Both arms retain triplet + compact. A 1300 ticks, B 2900. At 162–165 s peaks 121.1/50.8/55.3/71.5 ms, fresh ring capacity 32/0/0/16 MiB. Over 84–178 s p99 45.8/44.9/44.6/46.6, GTT peaks 5058/4921/4970/4940 MiB, >50 ms 14/10/18/21. No claim of increased FPS. Sheets A1/B3 match visually, no valid physical response pulses in A1/B2. Enabled B only for Wall under Galileo auto in 3ac1c05. Not in prior AppImages.
+
+### Maintenance 0704-clean ABBA platform-1216-173500-1, 315882ac, 8683
+17–45 s free of screenshots. P99 ms 55.3/49.6/47.6/46.5, >50 ms 10/7/4/5. Target 20–23 peaks 110/78/53/107 ms with 48/24/0/48 MiB fresh dedicated device allocations. Repeated direction of earlier reuse test. Similar sheets, 8/7/6/8 valid pulses, median observed completion 51.8/50.7/50.9/82.8 ms, not physical latency. Enable triplet and borrow32 only in Maintenance. No new gfx timeout, not proof fixed. 2B still 110 ms at 44.23 s with 63.8 ms staging allocation. No sustained FPS claim.

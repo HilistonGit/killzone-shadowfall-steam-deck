@@ -7,7 +7,7 @@ from statistics import median
 import sys
 
 
-def phases(game, errors, start_us, end_us):
+def phases(game, errors, start_us, end_us, *, windows=None):
     flips = [int(x) for x in re.findall(r'^LatencyFrame ts_us=(\d+)', game, re.M)]
     cameras = sorted(map(int, re.findall(r'LatencyGuestCamera seq=\d+ ts_us=(\d+)', errors)))
     pattern = (r'^LatencySubmitDone ts_us=(\d+) release_us=(\d+) wait_at_end=1 '
@@ -59,6 +59,8 @@ def phases(game, errors, start_us, end_us):
         if bisect_left(cameras,release) != k+1 or not cameras[k] <= entry <= submitted <= release:
             continue
         camera = cameras[k]
+        if windows is not None:
+            windows.append((camera,entry,duration))
         rows.append(dict(frame=flips[j]-flips[j-1], before_camera=camera-prev,
                          to_submit=entry-camera, submit=submitted-entry, wait=release-submitted))
         if peak['end_us'] == flips[j]:

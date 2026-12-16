@@ -1451,3 +1451,9 @@ priority-1216-032014 b3abd21e 720p. Run tools/deck_auto_profiles.py BUILD_SHA RU
 - 05-01 crowd 84–178 s 29.77 p99 48.76 peak 83.774 includes 44.5 staging. Exclude ambiguous near-black transition at 69.936 from confirmed gameplay.
 - 06-01 252–278 s 29.40 peak 52.07. Abrupt descent then black screen, route unresolved. Native time 281.138239 s gap 215.62 includes 140.663 ms driver GPL union. All 17 keys absent from 8841. Verified extra-shader-recipes.zip by SHA against Deck. Rebuilt child from parent survey sources and capture, validated all parent records and dependencies via deck_recipe_select. Isolated 8858 candidate ../artifacts/escape-1216-061/merged index f797281154d8b4bb40966ec0db77373d4ba633b0daaea8c8953d61630c4cce52 (41 added files). No rollout or FPS credit before matched A/B and trajectory validation.
 - 06-02 14–68 s 29.04 p99 47.878 peak 78.859, worst 5 s 25.11 FPS at 14 s.
+
+### 2026-12-16 — priority-1216-032014-1-0703 on unmodified 8841 catalog
+
+- 89–97 s peak 37.973 ms, no logged pipeline stages for 2b585912fbcedbe6. The previous 231.229 ms at 93.114 included 190.422 ms fragment inside 196.467 ms driver. Its absence on A means a clean B alone cannot justify promotion. Use 24c612e2 target_pipeline field to inspect repeats outside the window. Verify material visibility.
+- 14–97 s native 30.01 FPS p99 50.337, worst 45–50 s 26.16 FPS. At 45.724 and 45.864 s consecutive 141.645/140 ms gaps without screenshot overlap. Submit waits 116.734/113.593 ms, staging 53.4/14.8 ms for 128/32 MiB new device, 183.1/147.2 MB uploads, GPL 9.645/36.882 ms. Do not sum overlapping stages. Retain 43–51 s recorder and investigate staging separately.
+- 07-01 route-022 at 220.029 correlation -0.045 vs prior 0.963 at 220.079. Single negative sample insufficient to clear transient noise.

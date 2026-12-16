@@ -4,6 +4,18 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    unsetenv("GOW3_RETAIN_EXCHANGE_RING");
+    Enter("Section_Exchange");
+    assert(!retain_exchange_ring.load());
+    setenv("GOW3_RETAIN_EXCHANGE_RING", "Section_Exchange,Trains", 1);
+    Enter("Section_Exchange");
+    assert(retain_exchange_ring.load() && !retain_triplet_section.load());
+    Enter("Trains");
+    assert(!retain_exchange_ring.load());
+    Enter("Section_Exchange");
+    Enter(nullptr);
+    assert(!retain_exchange_ring.load());
+    unsetenv("GOW3_RETAIN_EXCHANGE_RING");
     unsetenv("GOW3_RETAIN_TRAIN_STREAM");
     Enter("Trains");
     assert(!retain_train_stream.load());

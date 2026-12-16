@@ -487,7 +487,14 @@ void StagingBufferPool::TickFrame() {
         // Industrial traverses a shaft ~1250 frames after the initial burst.
         // Trim excess at the normal age, then keep at most eight existing blocks longer.
         const bool compact = device && KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
-        if (device && KzsfLevelProfile::retain_train_stream.load(std::memory_order_relaxed)) {
+        if (device && KzsfLevelProfile::retain_exchange_ring.load(std::memory_order_relaxed)) {
+            // Exchange: four additional blocks recur 2623-2631 ticks after the cinematic burst.
+            TrimRing(rings[i], std::max<u64>(8, keep_device_blocks), device_ring_idle_frames);
+            TrimRing(rings[i], keep_device_blocks, std::max<u64>(2800, device_ring_idle_frames));
+            if (TraceStagingMisses() && frame % 150 == 0)
+                std::printf("Staging exchange: frame=%llu ring=%zu\n",
+                            (unsigned long long)frame, rings[i].blocks.size());
+        } else if (device && KzsfLevelProfile::retain_train_stream.load(std::memory_order_relaxed)) {
             // Trains reuses 4-6 ring blocks about 600 ticks after the initial burst.
             TrimRing(rings[i], std::max<u64>(6, keep_device_blocks), device_ring_idle_frames);
             TrimRing(rings[i], keep_device_blocks, std::max<u64>(720, device_ring_idle_frames));

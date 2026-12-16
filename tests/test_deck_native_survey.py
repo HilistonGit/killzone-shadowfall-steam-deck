@@ -22,6 +22,14 @@ class SurveyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             native(flips[:30], origin, [],0,6)
 
+    def test_late_courtyard_transition(self):
+        from deck_native_survey import courtyard_windows
+        flips = [n*40000 for n in range(5001) if n not in (3254,3255)]
+        windows = courtyard_windows(flips,0,[])
+        self.assertEqual(native(flips,0,[],115,129)['peak'],40)
+        self.assertEqual(windows['cinematic']['stats']['peak'],120)
+        self.assertEqual(windows['controlled']['stats']['peak'],40)
+
     def test_inventory(self):
         self.assertEqual(set(SLICES),set(PRIORITY))
         self.assertTrue(all(b-a >= 5 for a,b in SLICES.values()))

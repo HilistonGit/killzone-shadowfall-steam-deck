@@ -40,6 +40,12 @@ def native(flips, origin_us, events, start, end):
     return stats
 
 
+def courtyard_windows(flips, origin_us, events):
+    # The expensive transition drifted beyond 129 s on successive runs.
+    return {name: dict(interval=[a,b], stats=native(flips, origin_us, events, a, b))
+            for name,a,b in [('cinematic',105,150), ('controlled',175,195)]}
+
+
 def survey(root, prefix):
     results = {}
     builds = set()
@@ -89,6 +95,8 @@ def survey(root, prefix):
         results[card] = dict(run=d.name, interval=[a,b], stats=stats, max_temp_c=max(temps),
                             rejection=evidence.get('rejected_flight'), anchor=evidence.get('anchor'),
                             noise=evidence.get('noise'))
+        if card == '04-01':
+            results[card]['phases'] = courtyard_windows(flips,median(clocks),read('events.json'))
     return dict(build=next(iter(builds),None), results=results,
                 missing=[k for k in PRIORITY if k not in results])
 

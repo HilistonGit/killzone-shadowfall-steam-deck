@@ -38,6 +38,10 @@ def compare(root, before, after):
             result = {k:[v[k] for v in values] for k in keys}
             result['worst_5s'] = [v['lowest_flip_rate_5s'] for v in values]
             result['runs'] = [r['run'] for r in rows]
+            if card == '04-01':
+                result['phases'] = {
+                    phase: {k:[row['phases'][phase]['stats'][k] for row in rows] for k in keys}
+                    for phase in ('cinematic','controlled')}
             output['pairs'][card] = result
         except ValueError as exc:
             output['excluded'][card] = str(exc)

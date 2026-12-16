@@ -6,6 +6,16 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_target_compile_crossing_window_and_late_repeat(self):
+        from deck_ab_report import target_stages
+        key = '2b585912fbcedbe6'
+        line = f'[compile-stage] kind=pipeline key={key} stage=driver_gpl ms=190.000 end_us='
+        log = '\n'.join([line+'107100000', line+'109000000', line.replace(key, 'a'*16)+'107000000'])
+        result = target_stages(log, 10, key, [(89,97)])
+        self.assertEqual(result['logged_pipeline_stages'], 3)
+        self.assertEqual([x['overlaps'] for x in result['events']], [['89-97'], []])
+        self.assertEqual(target_stages('', 10, key, [])['logged_pipeline_stages'], 0)
+
     def test_pressure_counters_use_observed_span(self):
         from deck_ab_report import memory_pressure
         samples = [dict(elapsed_s=t, memory_psi_total_us=dict(full=i*4500, some=i*9000))

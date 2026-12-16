@@ -95,7 +95,35 @@ def phases(windows):
     return result
 
 
-def report(folder, windows):
+CATALOG_TARGETS = {
+    'catalog-0703': '2b585912fbcedbe6',
+    'catalog-0704': 'e20ca4f979f28b3a',
+    'catalog-0905': 'a765f4ed761a406a',
+}
+
+
+def target_stages(errors, origin, key, windows):
+    """Report all matching stages independently of overlay alignment.
+
+    Nested fragment and driver timings are inclusive. No logged hit alone
+    cannot prove prewarming or even that the camera saw the same materials.
+    """
+    events = []
+    pattern = (r'\[compile-stage\] kind=pipeline key=([0-9a-f]{16}) stage=(\w+) '
+               r'ms=(\d+\.\d+) end_us=(\d+)\b')
+    records = re.findall(pattern, errors)
+    for found, stage, duration, stamp in records:
+        if found != key:
+            continue
+        end = int(stamp) / 1e6 - origin
+        ms = float(duration)
+        start = end - ms / 1000
+        events.append(dict(stage=stage, ms=ms, end_s=round(end, 6),
+                           overlaps=[f'{a}-{b}' for a,b in windows if start < b and end > a]))
+    return dict(key=key, logged_pipeline_stages=len(records), events=events)
+
+
+def report(folder, windows, card=None):
     def read(name):
         return json.loads((folder / name).read_bytes())
     samples = read('telemetry.json')
@@ -114,7 +142,10 @@ def report(folder, windows):
     frames = dict(native=native, mango=[(t+alignment[0], ms) for t, ms in mango] if alignment else None)
     latency = read('input-camera-latency-review.json')
     stalls = review(folder, phases(windows)) if alignment else []
-    return dict(run=folder.name, alignment=alignment,
+    target = CATALOG_TARGETS.get(card)
+    evidence = target_stages((folder/'capture-errors.log').read_text(errors='replace'),
+                             origin, target, windows) if target else None
+    return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
                 windows={f'{a}-{b}': interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},
                 slow=None if not alignment else [dict(at_s=x['at_s'], ms=x['ms'], screenshot=x['screenshot_overlap'],
@@ -126,4 +157,4 @@ if __name__ == '__main__':
     card = sys.argv[1]
     folders = list(map(Path, sys.argv[2:]))
     compare(card, folders)
-    print(json.dumps([report(f, WINDOWS[card]) for f in folders], indent=2, allow_nan=False))
+    print(json.dumps([report(f, WINDOWS[card], card) for f in folders], indent=2, allow_nan=False))

@@ -6,6 +6,24 @@ from deck_ab_controls import CASES, RETENTION, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_stream_controls(self):
+        from deck_ab_controls import check_train_stream
+        env = dict(KZSF_TIMER_LABEL_LEVEL='Trains', GOW3_GUARDED_COPY_LEVEL='Trains',
+                   GOW3_DIRECT_COPY_LEVEL='Trains', GOW3_PREPARE_PAIR_LEVEL='Trains',
+                   GOW3_TRACE_STAGING_MISSES='1', KZSF_COURTYARD_PROFILE='auto')
+        log = 'Staging train stream: frame=2100 ring=5'
+        check_train_stream(env, log, True)
+        check_train_stream(env, '', False)
+        for key in env:
+            with self.assertRaises(ValueError):
+                check_train_stream({**env, key:'off'}, log, True)
+        with self.assertRaises(ValueError):
+            check_train_stream(env, '', True)
+        with self.assertRaises(ValueError):
+            check_train_stream(env, log, False)
+        with self.assertRaises(ValueError):
+            check_train_stream(dict(env,GOW3_RETAIN_PLATFORM_LEVEL='Trains'),log,True)
+
     def test_industrial_auto_profile_is_independent_of_staging(self):
         from deck_ab_controls import case
         for card in ('shaft-0703', 'upper-0703'):
@@ -33,7 +51,7 @@ class MatchedControls(unittest.TestCase):
 
     def test_only_declared_switches_may_differ(self):
         from deck_ab_controls import case
-        for card in (*CASES, *RETENTION, 'space-0701', 'combined-0402', 'compact-0202', 'ring-1001'):
+        for card in (*CASES, *RETENTION, 'space-0701', 'combined-0402', 'stream-0402', 'compact-0202', 'ring-1001'):
             section, switches, _ = case(card, False)
             point = card[-4:]
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')

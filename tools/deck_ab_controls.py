@@ -81,6 +81,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'stream-0402' and not catalog:
+        return 'Trains', ('GOW3_RETAIN_TRAIN_STREAM',), '111'
     if card == 'space-0701' and not catalog:
         return 'Section_SpaceWeld', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card in ('copy-0402', 'combined-0402') and not catalog:
@@ -97,7 +99,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -121,6 +123,19 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
         'build_sha256', 'runtime_probe_sha256', 'runtime_gpu_sha256', 'snapshot_sha256',
         'cache_seed', 'profile', 'renderdoc_layer', 'hz', 'route', 'warmup_s', 'duration_s',
         'gpu_clock_policy', 'capture_tool_sha256')}
+
+
+def check_train_stream(env, log, candidate):
+    fixed = ('KZSF_TIMER_LABEL_LEVEL', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL',
+             'GOW3_PREPARE_PAIR_LEVEL')
+    if (any(env.get(key) != 'Trains' for key in fixed)
+            or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+            or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
+            or any(key.startswith('GOW3_RETAIN_') for key in env)
+            or 'GOW3_DISJOINT_TIMER_LABEL_WRITE' in env):
+        raise ValueError('Unexpected Trains stream controls')
+    if ('Staging train stream:' in log) != candidate:
+        raise ValueError('Missing or unexpected Trains retention trace')
 
 
 def validate(folder, card, candidate, *, embedded=None):
@@ -174,7 +189,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
+    baseline = expected if catalog or card == 'stream-0402' or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.
@@ -200,7 +215,7 @@ def validate(folder, card, candidate, *, embedded=None):
         if card == 'compact-0202' and ('GOW3_RETAIN_DESCENT_LEVEL' in m['overrides'] or
                 'size64=1' in log or 'Staging epilogue:' in log):
             raise ValueError('Unexpected full retention in compact control')
-    if card in ('0402', 'timer-0402', 'copy-0402','combined-0402'):
+    if card in ('0402', 'timer-0402', 'copy-0402','combined-0402','stream-0402'):
         if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
             raise ValueError('Missing Trains flight or asset evidence')
         log = (folder/'capture-game.log').read_text(errors='replace')
@@ -213,7 +228,11 @@ def validate(folder, card, candidate, *, embedded=None):
             raise ValueError('Copy test includes unrelated overrides')
         if card == 'combined-0402' and m['overrides'].get('GOW3_PREPARE_PAIR_LEVEL') != 'Trains':
             raise ValueError('Missing fixed Trains preparation')
-        if (candidate and card == '0402') or card == 'combined-0402':
+        if card == 'stream-0402':
+            check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                           'fb8bb9ceda8cf681c9423f5e904d74d8873a3a87e24b3a4cfba609e856760e48', 8674)
+            check_train_stream(config[0], log, candidate)
+        if (candidate and card == '0402') or card in ('combined-0402','stream-0402'):
             claims = re.findall(r'Trains pair: claim type=([01]) frame=(\d+) size=67108864 remaining=0\b', log)
             if (len(claims) != 2 or {t for t, _ in claims} != {'0', '1'} or
                     claims[0][1] != claims[1][1] or log.count('Trains pair: claim') != 2):

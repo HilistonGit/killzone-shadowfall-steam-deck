@@ -1,0 +1,28 @@
+from pathlib import Path
+import sys
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from deck_frame_phases import phases
+
+
+class FramePhases(unittest.TestCase):
+    game = ''.join(f'LatencyFrame ts_us={t}\nLatencySubmitDone ts_us={t-17000} release_us={t+1000} wait_at_end=1 previous_done_us={t-17000} submitted_us={t-16000}\n'
+                   for t in (100000,133000,193000))
+    errors = 'LatencyGuestCamera seq=1 ts_us=106000\nLatencyGuestCamera seq=2 ts_us=160000'
+
+    def test_slow_phase(self):
+        r = phases(self.game,self.errors,100000,193000)
+        self.assertEqual(r['all_ms']['n'],2)
+        self.assertEqual(r['slow_ms'],dict(n=1,frame=60,before_camera=26,to_submit=16,submit=1,wait=17))
+
+    def test_ambiguous_camera(self):
+        r = phases(self.game,self.errors+'\nLatencyGuestCamera seq=3 ts_us=165000',100000,193000)
+        self.assertEqual((r['total'],r['all_ms']['n'],r['slow_ms']['n']),(2,1,0))
+
+    def test_bad_release(self):
+        with self.assertRaises(ValueError):
+            phases(self.game.replace('release_us=134000','release_us=148000'),self.errors,100000,193000)
+
+    def test_late_camera(self):
+        r = phases(self.game,self.errors.replace('160000','177000'),100000,193000)
+        self.assertEqual(r['all_ms']['n'],1)

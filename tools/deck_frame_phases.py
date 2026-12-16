@@ -1,0 +1,59 @@
+"""Matched guest camera / submission / release phases. Neither GPU time nor display latency."""
+from bisect import bisect_left
+import json
+from pathlib import Path
+import re
+from statistics import median
+import sys
+
+
+def phases(game, errors, start_us, end_us):
+    flips = [int(x) for x in re.findall(r'^LatencyFrame ts_us=(\d+)', game, re.M)]
+    cameras = sorted(map(int, re.findall(r'LatencyGuestCamera seq=\d+ ts_us=(\d+)', errors)))
+    pattern = (r'^LatencySubmitDone ts_us=(\d+) release_us=(\d+) wait_at_end=1 '
+               r'previous_done_us=\d+ submitted_us=(\d+)')
+    submits = [tuple(map(int, row)) for row in re.findall(pattern, game, re.M)]
+    releases = [row[1] for row in submits]
+    for stamps in (flips, releases):
+        if len(stamps) < 2 or any(a >= b for a,b in zip(stamps,stamps[1:])):
+            raise ValueError('Missing or unordered markers')
+    matched = {}
+    for i, t in enumerate(releases):
+        j = bisect_left(flips, t-5000)
+        if j < len(flips) and flips[j] <= t+5000 and bisect_left(flips,t+5001) == j+1:
+            matched.setdefault(j, []).append(i)
+    total = 0
+    rows = []
+    for j in range(1,len(flips)):
+        if flips[j-1] < start_us or flips[j] > end_us:
+            continue
+        total += 1
+        if len(matched.get(j-1,[])) != 1 or len(matched.get(j,[])) != 1:
+            continue
+        i = matched[j][0]
+        if i != matched[j-1][0]+1:
+            continue
+        prev = releases[i-1]
+        entry,release,submitted = submits[i]
+        k = bisect_left(cameras,prev)
+        if bisect_left(cameras,release) != k+1 or not cameras[k] <= entry <= submitted <= release:
+            continue
+        camera = cameras[k]
+        rows.append(dict(frame=flips[j]-flips[j-1], before_camera=camera-prev,
+                         to_submit=entry-camera, submit=submitted-entry, wait=release-submitted))
+    if not rows:
+        raise ValueError('No unambiguous frames')
+    def summarize(group):
+        if not group:
+            return dict(n=0)
+        return dict(n=len(group), **{key:median(r[key] for r in group)/1000 for key in group[0]})
+    return dict(total=total, all_ms=summarize(rows),
+                slow_ms=summarize([r for r in rows if r['frame'] > 50000]))
+
+
+if __name__ == '__main__':
+    d = Path(sys.argv[1])
+    origin = median(t['monotonic_ns']/1000-t['elapsed_s']*1e6 for t in json.loads((d/'telemetry.json').read_bytes()))
+    print(json.dumps(phases((d/'capture-game.log').read_text(errors='replace'),
+                            (d/'capture-errors.log').read_text(errors='replace'),
+                            origin+1e6*float(sys.argv[2]), origin+1e6*float(sys.argv[3]))))

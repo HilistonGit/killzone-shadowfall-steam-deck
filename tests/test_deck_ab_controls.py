@@ -6,6 +6,14 @@ from deck_ab_controls import CASES, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_industrial_auto_profile_is_independent_of_staging(self):
+        from deck_ab_controls import case
+        for card in ('shaft-0703', 'upper-0703'):
+            section, switches, flags = case(card, False)
+            self.assertEqual((section, flags), ('Section_Industrial', '000'))
+            self.assertEqual(set(switches), {'GOW3_RETAIN_DESCENT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'})
+        self.assertEqual(case('0703', True)[2], '000')
+
     def test_only_declared_switches_may_differ(self):
         for card, (section, switches, _) in CASES.items():
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')

@@ -10,6 +10,7 @@ from deck_grounded_report import require_observed_section
 from deck_train_phase import review_train_phase
 
 CASES = {
+    '0703': ('Section_Industrial', ('GOW3_RETAIN_DESCENT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'), '000'),
     '0202': ('Section_01', ('GOW3_RETAIN_DESCENT_LEVEL',), '100'),
     '0402': ('Trains', ('GOW3_PREPARE_PAIR_LEVEL',), '000'),
     '1001': ('Section_01', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL',
@@ -21,7 +22,7 @@ CASES = {
 
 
 CATALOG_CASES = {
-    '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '111'),
+    '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '000'),
     '0704': CASES['0704'],
     '0905': ('Section_Stahl_Base', (), '000'),
 }
@@ -46,12 +47,14 @@ def check_catalog(env, log, candidate, card=None):
 def case(card, catalog):
     if card == 'timer-0402' and not catalog:
         return 'Trains', ('KZSF_TIMER_LABEL_LEVEL',), '100'
+    if card in ('shaft-0703', 'upper-0703') and not catalog:
+        return CASES['0703']
     return (CATALOG_CASES if catalog else CASES)[card]
 
 
 def controls(m, card, candidate, catalog=False):
     section, switches, _ = case(card, catalog)
-    card = card.removeprefix('timer-')
+    card = card.removeprefix('timer-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
     if (m['status'] != 'captured' or m['interactive'] or m['frame_generation']
@@ -121,6 +124,27 @@ def validate(folder, card, candidate):
                 raise ValueError('Expected paired fully prepared 64 MiB claims in one frame')
         elif 'Trains pair:' in log:
             raise ValueError('Unexpected Trains preparation')
+    if card in ('shaft-0703', 'upper-0703'):
+        shaft = card == 'shaft-0703'
+        if (not m.get('flight_verified') or m['level_asset_identity'] != ['the_spire']
+                or m['duration_s'] != (85 if shaft else 51)
+                or m['overrides'].get('GOW3_TRACE_STAGING_MISSES') != '1'):
+            raise ValueError('Missing Industrial flight or staging evidence')
+        poses = json.loads((folder/'flight-proof.json').read_bytes())['poses']
+        z = [p['xyz'][2] for p in poses]
+        if not z or not all(math.isfinite(h) for h in z) or not 161 <= z[0] <= 166:
+            raise ValueError('Industrial start mismatch')
+        if shaft:
+            crossing = next((p['elapsed_since_hook_s'] for p in poses if p['xyz'][2] < 155), None)
+            if crossing is None or not 43 <= crossing <= 50 or not 144 <= z[-1] <= 149:
+                raise ValueError('Shaft descent did not match')
+        elif min(z) < 160:
+            raise ValueError('Unexpected upper floor descent')
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if candidate and 'Staging descent:' not in log:
+            raise ValueError('Missing Industrial retention trace')
+        if not candidate and 'Staging descent:' in log:
+            raise ValueError('Unexpected retention in control')
     if card == '0502' and not (review_train_phase(folder) or {}).get('phase_matched'):
         raise ValueError('Carriage scene did not match reference')
     if card == '0704':

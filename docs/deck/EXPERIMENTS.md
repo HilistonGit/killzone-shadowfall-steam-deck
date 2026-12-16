@@ -1932,3 +1932,6 @@ deck_staging_events.device_bursts(window(folder,162.5,164)) — четыре п�
 
 ### 2026-12-16 17:29 MSK — priority-1216-154324 control, 3512add6
 19/19 accepted native windows, max 75 C. Median 28.67–30.14 fps. Worst five-second rates below 28: 07-01 21, 04-02 23, 06-02 24.4, 04-03 24.6, 07-03 25.6, 04-01 26.8, 01-02 27.2, 05-01 and 06-04 27.4. Six >100 ms outside screenshot intervals (03-02 x2, 04-03 x3, 05-01 x1). Also 108 ms in extended 04-01 cinematic outside the narrow sample. 06-03 went from eight such frames to zero without a runtime fix, so do not claim a win. 03-06 peak 242 -> 60 ms after moving screenshot. No evidence of an engine speedup there. Keep investigating 07-04 kernel timeouts independently. See priority-1216-154324-native.json on D:.
+
+### 2026-12-16 Wall ABBA coverage-1216-171005 / -1, 21976a9d, 8683
+05-01 Section_Wall, matched checks passed. Both arms retain triplet + compact. A 1300 ticks, B 2900. At 162–165 s peaks 121.1/50.8/55.3/71.5 ms, fresh ring capacity 32/0/0/16 MiB. Over 84–178 s p99 45.8/44.9/44.6/46.6, GTT peaks 5058/4921/4970/4940 MiB, >50 ms 14/10/18/21. No claim of increased FPS. Sheets A1/B3 match visually, no valid physical response pulses in A1/B2. Enabled B only for Wall under Galileo auto in 3ac1c05. Not in prior AppImages.

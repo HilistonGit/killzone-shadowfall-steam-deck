@@ -23,11 +23,12 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
         return False
     # Mode 1 keeps historical Courtyard-only diagnostic plans reproducible.
     # Enter() also enables timer labels for a guarded copy section.
-    sections = 'Courtyard,Tower' if mode == 'auto' else 'Courtyard'
+    sections = 'Courtyard,Tower,Trains' if mode == 'auto' else 'Courtyard'
     copies = sections + ',Section_Growth_Chamber,Section_Wall,Section_Landing,Section_Childhood' if mode == 'auto' else sections
     # Timer labels can be useful independently of either resource copy path.
     timers = sections + ',Section_Base,Section_01,Section_Rooftops_2' if mode == 'auto' else sections
     if mode == 'auto':
+        env.setdefault('GOW3_PREPARE_PAIR_LEVEL', 'Trains')
         # Keep the Wall ring through the 163 s streaming burst. Runtime
         # checks both the exact section and compact retention before extending it.
         env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2,Section_Wall,Section_Maintenance')

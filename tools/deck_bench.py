@@ -515,6 +515,19 @@ def check_start_space(root):
         raise ValueError('Need at least 2 GiB free before starting a run')
 
 
+def start_temperature(limit, *, cooldown=False):
+    """Repeat the final check under the suite lock if launch overhead reheated the APU."""
+    deadline = time.monotonic() + 300
+    while True:
+        value = temperature()
+        if value is not None and 0 < value <= limit:
+            return value
+        if not cooldown or value is None or not limit < value < 80 or time.monotonic() >= deadline:
+            raise ValueError(f'Deck not ready: {value} C; start requires <= {limit} C')
+        print(f'Cooling before launch with game closed: {value:.1f} C', flush=True)
+        time.sleep(5)
+
+
 def run(args):
     import fcntl
     root = Path(args.root).resolve()
@@ -566,11 +579,9 @@ def run(args):
         args.warmup = scenario.get('warmup_s', 30)
     if not 0 <= args.warmup <= 300:
         raise ValueError('Scenario warmup must be 0..300 seconds')
-    current_temp = temperature()
-    if current_temp is None or current_temp > args.start_temp:
-        raise ValueError(f'Deck not ready: {current_temp} C; start requires <= {args.start_temp} C')
     lock = (bench / 'runner.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    current_temp = start_temperature(args.start_temp, cooldown=True)
     dest = bench / 'runs' / args.name
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.name):
         raise ValueError('Run name must contain only letters, numbers, _ or -')

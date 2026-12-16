@@ -19,12 +19,27 @@ def survey_due(now, last_start, busy):
 
 
 def remaining(bench, previous, name):
-    """Retry only an initial Gamescope focus failure. Preserve completed runs."""
+    """Retry initial focus loss or a verified pre-launch temperature race. Preserve completed runs."""
     plan = json.loads((bench / (previous + '.json')).read_text())
     if not json.loads((bench / (previous + '.status')).read_text())['exit_code']:
         raise ValueError('Previous series succeeded')
     for index, run in enumerate(plan['runs']):
         folder = bench / 'runs' / run['name']
+        if not folder.exists() and not folder.is_symlink():
+            import re
+            log = (bench / (previous + '.log')).read_text(errors='replace')
+            limits = re.findall(r'^ValueError: Deck not ready: ([0-9.]+) C; start requires <= ([0-9.]+) C$', log, re.M)
+            if (len(limits) != 1 or not 40 <= float(limits[0][1]) == run.get('start_temp',60) <= 65
+                    or not float(limits[0][1]) < float(limits[0][0]) < run['max_temp'] <= 80
+                    or "deck_bench.py', '" + run['name'] + "', '--root'" not in log
+                    or (index == 0 and plan.get('resumed_after_cooling'))):
+                raise ValueError('Unverified pre-launch failure')
+            plan['resumed_after_cooling'] = True
+            plan['resumed_after_focus'] = False
+            plan['runs'] = plan['runs'][index:]
+            for item in plan['runs']:
+                item['name'] = name + item['name'][len(previous):]
+            return plan
         manifest = json.loads((folder / 'manifest.json').read_text())
         if manifest['status'] == 'captured':
             continue

@@ -1941,3 +1941,6 @@ deck_staging_events.device_bursts(window(folder,162.5,164)) — четыре п�
 
 ### 04-02 Trains platform-1216-173500-1 final ABBA, 315882ac
 Auto baseline 000 vs 111 and pair. Exact route/scene/build/claims verified. 20–25 s median FPS 23.00/29.04/30.07/23.52, worst five-second rates 22.8/27.4/29.2/22.8, >50 ms 11/6/3/13. Camera→release medians 37.35/27.22/26.56/37.32 ms. 32–40 FPS 26.65/30.25/30.24/26.17. 55–95 camera→release medians 13.68/15.20/14.24/13.34 ms, p95 34.7/25.2/24.3/31.2. Observed completion pulse medians 51.4/53.2/50.6/50.5 ms, not photon latency. Shots match location, damage effects vary. 3 s initial load excluded. Trains only, not chapter 5.
+
+### Stream backing verdict — platform-1216-173500 A/B/B/A
+Courtyard 105–150 s >50 ms 29/28/44/34, worst five seconds 25.4/26.2/25.4/26.4 fps. 175–195 s stays at 30. SpaceWeld 117–122 s under 111 forced both sides: 22/23.2/22.6/21.8 actual flips/s, 85623/85800/87372/82263 recorder minor faults over sampled boundaries. This did not remove the fault burst. Do not enable either backing selector. Fixed validator to distinguish the pinned 07-01 cinematic without camera injection from 04-01 flight. 254 tests. Final-698166cd-8683.AppImage SHA 7ddd16e6b0660bdc1f06a2b44a938c13f5b5cc009f60fe60a1aeecbb2442a012 verified on D and staged on Deck. Integrated profiles Trains, Maintenance, Wall.

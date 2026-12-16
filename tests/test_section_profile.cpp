@@ -26,6 +26,17 @@ int main() {
     unsetenv("GOW3_DISJOINT_TIMER_LABEL_WRITE");
     unsetenv("KZSF_TIMER_LABEL_LEVEL");
     unsetenv("GOW3_SMALL_UPLOAD_BATCH_LEVEL");
+    setenv("GOW3_RETAIN_COMPACT_LEVEL", "Section_01,Trains", 1);
+    Enter("Section_01");
+    assert(retain_compact_section.load());
+    Enter("Section_01", true);
+    assert(!retain_compact_section.load());
+    Enter("Trains");
+    assert(!retain_compact_section.load());
+    Enter("Section_01");
+    Enter(nullptr);
+    assert(!retain_compact_section.load());
+    unsetenv("GOW3_RETAIN_COMPACT_LEVEL");
     setenv("GOW3_RETAIN_DESCENT_LEVEL", "Section_Industrial", 1);
     Enter("Section_Industrial");
     assert(retain_descent_section.load());

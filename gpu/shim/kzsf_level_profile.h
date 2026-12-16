@@ -34,6 +34,7 @@ struct PlatformRetention {
 };
 
 inline std::atomic<bool> retain_triplet_section{false};
+inline std::atomic<bool> retain_compact_section{false};
 inline std::atomic<bool> retain_descent_section{false};
 inline std::atomic<bool> retain_device64_section{false};
 inline std::atomic<bool> retry_ring_section{false};
@@ -72,6 +73,11 @@ inline void Enter(const char* section, bool epilogue = false) {
         std::memory_order_relaxed);
     retain_triplet_section.store(
         MatchesSection(std::getenv("GOW3_RETAIN_TRIPLET_LEVEL"), section),
+        std::memory_order_relaxed);
+    // Explicit benchmark selector only. Section_01 is shared with the epilogue.
+    retain_compact_section.store(
+        !epilogue && section && !std::strcmp(section, "Section_01") &&
+        MatchesSection(std::getenv("GOW3_RETAIN_COMPACT_LEVEL"), section),
         std::memory_order_relaxed);
     retain_descent_section.store(
         MatchesSection(std::getenv("GOW3_RETAIN_DESCENT_LEVEL"), section),

@@ -62,7 +62,16 @@ def check_embedded(m, log, build, count):
     check_import(log, count)
 
 
+RETENTION = {
+    'growth-0305': ('Section_Growth_Chamber', 'the_cassandra', 51),
+    'growth-0306': ('Section_Growth_Chamber', 'the_cassandra', 100),
+    'wall-0501': ('Section_Wall', 'across_the_wall', 181),
+}
+
+
 def case(card, catalog):
+    if card in RETENTION and not catalog:
+        return RETENTION[card][0], ('GOW3_RETAIN_COMPACT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'), '111'
     if card == 'compact-0202' and not catalog:
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
@@ -79,6 +88,8 @@ def case(card, catalog):
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
     value = '1' if card == 'ring-1001' else section
+    if card in RETENTION:
+        card = card[-4:]
     card = card.removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
@@ -130,7 +141,20 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    baseline = expected if catalog or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
+    if card in RETENTION:
+        _, asset, duration = RETENTION[card]
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
+        env = config[0]
+        if (m['level_asset_identity'] != [asset] or m['duration_s'] != duration
+                or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+                or any(k.startswith('GOW3_RETAIN_') for k in env)):
+            raise ValueError('Unexpected retention experiment')
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
+            raise ValueError('Unexpected retention activity')
+    baseline = expected if catalog or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

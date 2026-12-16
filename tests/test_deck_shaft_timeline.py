@@ -68,6 +68,14 @@ class ShaftTimeline(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_catalog(env, log.replace('8683','8682'), True, card)
 
+    def test_verified_survey_keys(self):
+        from deck_shaft_timeline import pipeline_keys
+        for card,key in [('0905','a765f4ed761a406a'),('0603','7f7bb09dd2a47932'),
+                         ('0604','789a03c6d9282c6e'),('0203','ec277a7ee3ac9b15')]:
+            self.assertEqual(pipeline_keys('priority-1216-114320-1-'+card),(key,))
+        with self.assertRaises(ValueError):
+            pipeline_keys('priority-1216-114320-0902')
+
     def test_isolated_roof_pipeline(self):
         from deck_ab_report import CATALOG_TARGETS
         from deck_ab_controls import check_catalog

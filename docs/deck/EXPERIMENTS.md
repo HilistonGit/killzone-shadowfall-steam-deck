@@ -1745,3 +1745,11 @@ Read-only REA eboot-analysis.elf disassembly (first section file offset 0x4000).
 ee78309 test-only build 7476b7bb, sample 512 B first Thin1D microtile, signs only. C++ test both interpolations and Morton indexing passed, 226 Python tests. Staged platform-1216-134502-0703-bc1 after two readback probes. Compare against three known damaged stills and two controls in eight orientations before attributing source. No changes to effect mask.
 
 Archived and verified ten failed 1215 run cache subdirectories against D: routeguard-1215-203152-0602-wait-failed-cache.tar SHA256 2bfb32b46456c867020e9b10df368b367753985c1cfe78d2e45ebf5a90a9ab98. Seed archive differs. Kept all manifests and captures, player caches untouched.
+
+### 2026-12-16 — Growth shared retention ABBA, coverage-1216-124501
+
+A1/B2/B3/A4, latter two under retry -1 after Gamescope focus rejection before capture. Both deck_ab_controls passed. Same Section_Growth_Chamber in 03-05 and 03-06. B enables compact and triplet. All eight sheets reviewed, no obvious image break. 03-05 A1/B3 and B2/A4 align visually, late views differ across these pairs. 03-06 A1 diverges after red area, do not credit B for later changes.
+
+03-05 8–49 s p99 41.7/43.5/41.1/42.9, >50 counts 3/4/2/6. 32–39 s peaks 68.4/51.5/48.3/58.1. Both A have device misses at ~27.8, 34.8 and 37.7, neither B does. GTT peak MiB 5308/5369/5403/5445. Two settled partial guest steering pairs only, B-A +0.463 and -0.009 ms. No present feedback on performance profile.
+
+03-06 14–70 s median 29.98/29.98/30.05/30.04, p99 47.4/47.7/48.1/47.7, >50 counts 12/11/9/11. 23–29 s peaks 57.4/58.5/59.3/57.7. GTT 4820/4936/4874/4861 MiB. No settled guest samples for any of four stick steps per run, e.g. A1 19 s already moved 2.97 degrees in four frames before input. Median camera→submit 3.727/3.689/3.721/3.707 ms is not end-to-end response. A4 92.2 ms peak at 67.61 has zero staging allocation, unrelated. Keep experiment only. No sustained FPS deficit, no >100 on either route. Do not spend another sweep on minor 03-06 variation before P0/P1.

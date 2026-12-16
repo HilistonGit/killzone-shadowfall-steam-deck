@@ -1929,3 +1929,6 @@ deck_staging_events.device_bursts(window(folder,162.5,164)) — четыре п�
 
 06-03 14–60 с 30,01 FPS p99 38,3 мс против 83,2 в 114320, максимальный кадр 62,582 мс в 27,815 с, driver_gpl 20,188 мс на 7f7bb09dd2a47932. Ключ уже перенесён в каталог кандидата 8683. Проверить его до первого flip, не приписывать разницу результатам смены версии между двумя запусками одной сборки.
 
+
+### 2026-12-16 17:29 MSK — priority-1216-154324 control, 3512add6
+19/19 accepted native windows, max 75 C. Median 28.67–30.14 fps. Worst five-second rates below 28: 07-01 21, 04-02 23, 06-02 24.4, 04-03 24.6, 07-03 25.6, 04-01 26.8, 01-02 27.2, 05-01 and 06-04 27.4. Six >100 ms outside screenshot intervals (03-02 x2, 04-03 x3, 05-01 x1). Also 108 ms in extended 04-01 cinematic outside the narrow sample. 06-03 went from eight such frames to zero without a runtime fix, so do not claim a win. 03-06 peak 242 -> 60 ms after moving screenshot. No evidence of an engine speedup there. Keep investigating 07-04 kernel timeouts independently. See priority-1216-154324-native.json on D:.

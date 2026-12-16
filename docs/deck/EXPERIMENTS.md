@@ -1503,3 +1503,9 @@ Coverage-1216-032014-1-1-0402-{1a,2b,3b} and coverage-1216-032014-1-1-1-0402-4a.
 ### 02-02 Forest | bounded retention ABBA, 2026-12-16
 
 coverage-1216-032014-1-1-1-0202-{1a,2b,3b,4a}, matched controls passed. Native 14–95 s median 30.00/30.05/30.02/30.01 FPS, p99 36.9/36.8/37.5/37.1 ms, peaks 70.6/53.0/52.5/96.0 ms, >50 ms 2/1/1/1. Peak GTT 5230/5375/5395/5287 MiB. Control spikes at 27.81 and 41.08 s included 23.3/42.6 ms staging allocation for 32/96 MiB of new device buffers. B peaks at 51.35/52.04 s with zero staging allocation. All four peaks outside screenshot captures. Spike reduction in both comparisons with no systematic p99 benefit and 88–165 MiB higher peak GTT. Limit further experiment to retaining the relevant blocks rather than enabling the entire Industrial retention policy across Forest.
+
+### 2026-12-16 | 07-03 Industrial shaft ABBA | device retention verified
+
+Matched coverage-1216-032014-1-1-1-0703-shaft-{1a,2b,3b,4a}. All crossed Z155 during 43–50 s. 43–51 s median FPS 29.06/28.92/28.92/28.90, p99 ms 71.0/66.7/72.5/77.0, peak ms 157.9/110.1/100.1/119.7, >50 ms 11/9/9/14. Native frames bracketing the 64 and 32 MiB requests were 157.892/135.546 in A1 and 119.671/115.896 in A4. B2/B3 had neither device nor ring misses in the interval. Over 14–64 s >50 ms counts 25/18/21/24. Retention helps the burst but both candidates still exceed 100 ms.
+
+B2/B3 worst frames include submit waits 87.414/82.322 ms, zero staging allocation and driver GPL unions 33.628/34.688 ms. Driver overlap is not exclusive blocking. Isolate four repeated GPL keys around 45–47 s using platform-1216-045000-0703-warm ABBA with the same retained buffers, comparing explicit 8841 vs 8845 catalogs. SHA256 index 85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c, four keys and ten dependencies validated. Require pre-first-flip evidence per key before promotion. Upper floor control pending.

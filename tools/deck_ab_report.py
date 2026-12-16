@@ -12,6 +12,7 @@ from deck_childhood import window
 from deck_visible_stalls import clock_alignment, review
 
 WINDOWS = {
+    'ridge-0602': [(14,68),(14,20),(25,31),(47,53)],
     'courtyard-0401': [(113,120),(115,129),(130,190)],
     'space-0701': [(110,120), (110,174), (125,155)],
     'catalog-0203': [(14,95),(24,30),(64,69)],

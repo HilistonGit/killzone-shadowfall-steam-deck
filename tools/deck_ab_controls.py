@@ -91,6 +91,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'ridge-0602' and not catalog:
+        return 'Section_Rooftops_1', ('GOW3_RETAIN_DESCENT_LEVEL',), '000'
     if card == 'courtyard-0401' and not catalog:
         return 'Courtyard', ('GOW3_RETAIN_DESCENT_LEVEL',), '111'
     if card == 'reuse-0704' and not catalog:
@@ -119,7 +121,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -183,18 +185,19 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    if card == 'courtyard-0401':
+    if card in ('courtyard-0401','ridge-0602'):
+        asset, duration = ('escape',73) if card == 'ridge-0602' else ('terrorist_attack',197)
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
                        '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
         env = config[0]
-        if (m['level_asset_identity'] != ['terrorist_attack'] or m['duration_s'] != 197
+        if (m['level_asset_identity'] != [asset] or m['duration_s'] != duration
                 or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
                 or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
                 or any(k.startswith('GOW3_RETAIN_') for k in env)):
-            raise ValueError('Wrong Courtyard controls')
+            raise ValueError('Wrong retention controls')
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate:
-            raise ValueError('Wrong Courtyard retention activity')
+            raise ValueError('Wrong staging retention activity')
     if card in ('triplet-0704','reuse-0704'):
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
                        '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62', 8678)

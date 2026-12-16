@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from deck_readback_timeline import analyze
+from deck_readback_timeline import analyze, summarize
 
 
 class Timings(unittest.TestCase):
@@ -25,3 +25,15 @@ class Timings(unittest.TestCase):
     def test_invalid(self):
         with self.assertRaises(ValueError):
             self.run_sample([11000,15000,16000,28000,27000,30000])
+
+    def test_summary_separates_worker_and_shots(self):
+        r = self.run_sample([11000,15000,16000,22000,27000,30000])
+        rows = [r,dict(r,frame_end_us=130000),dict(r,main=False,frame_end_us=190000),
+                self.run_sample([31000,33000,34000,35000,36000,37000])]
+        shots = [dict(action='screenshot',begin_monotonic_ns=71000000,end_monotonic_ns=73000000)]
+        report = summarize(rows,[10000,70000,130000,190000],shots,0,0,1)
+        self.assertEqual(report['over50'],2)
+        self.assertEqual(report['main_over50'],1)
+        self.assertEqual(report['worker_samples'],1)
+        self.assertEqual(report['sites'][0]['samples'],2)
+        self.assertEqual(report['sites'][0]['sum_ms']['queue_ms'],6)

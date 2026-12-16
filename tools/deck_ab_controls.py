@@ -85,6 +85,8 @@ RETENTION = {
 
 
 def case(card, catalog):
+    if card == 'wallage-0501' and not catalog:
+        return 'Section_Wall', ('GOW3_WALL_REUSE_LEVEL',), '111'
     if card in RETENTION and not catalog:
         return RETENTION[card][0], ('GOW3_RETAIN_COMPACT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'), '111'
     if card == 'compact-0202' and not catalog:
@@ -121,7 +123,7 @@ def case(card, catalog):
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
     value = '1' if card == 'ring-1001' else section
-    if card in RETENTION:
+    if card in RETENTION or card == 'wallage-0501':
         card = card[-4:]
     card = card.removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
@@ -147,6 +149,20 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
         'build_sha256', 'runtime_probe_sha256', 'runtime_gpu_sha256', 'snapshot_sha256',
         'cache_seed', 'profile', 'renderdoc_layer', 'hz', 'route', 'warmup_s', 'duration_s',
         'gpu_clock_policy', 'capture_tool_sha256')}
+
+
+def check_wall_age(env, log, candidate):
+    expected = '2900' if candidate else '1300'
+    fixed = {'GOW3_RETAIN_TRIPLET_LEVEL','GOW3_RETAIN_COMPACT_LEVEL'}
+    if ({k for k in env if k.startswith('GOW3_RETAIN_')} != fixed
+            or any(env[k] != 'Section_Wall' for k in fixed)
+            or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+            or env.get('KZSF_COURTYARD_PROFILE') != 'auto'):
+        raise ValueError('Wall baseline differs')
+    ages = re.findall(r'^Staging descent: frame=(\d+) size32=\d size64=\d ring=\d+ age=(\d+)$',log,re.M)
+    if any({age for tick,age in ages if lo <= int(tick) <= hi} != {expected}
+           for lo,hi in ((6000,6900),(7200,8100))):
+        raise ValueError('Missing or inconsistent Wall retention age')
 
 
 def check_train_stream(env, log, candidate):
@@ -252,6 +268,11 @@ def validate(folder, card, candidate, *, embedded=None):
         if len(samples) < 11 or any(t.get('profile_lock') != 1 or t.get('engine_target_fps') != 30
                                     for t in samples):
             raise ValueError('Missing SpaceWeld gameplay pacing')
+    if card == 'wallage-0501':
+        check_embedded(m, (folder/'catalog-startup.log').read_text(), '21976a9d96b80fc601bea9d79ed731c268bb0c31bbaa0aaa34c4be9c0abe27c2', 8683)
+        if m['level_asset_identity'] != ['across_the_wall'] or m['duration_s'] != 181:
+            raise ValueError('Wrong Wall scene')
+        check_wall_age(config[0], (folder/'capture-game.log').read_text(errors='replace'), candidate)
     if card in RETENTION:
         _, asset, duration = RETENTION[card]
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
@@ -265,7 +286,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card in ('stream-0402','courtyard-0401') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
+    baseline = expected if catalog or card in ('stream-0402','courtyard-0401','wallage-0501') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

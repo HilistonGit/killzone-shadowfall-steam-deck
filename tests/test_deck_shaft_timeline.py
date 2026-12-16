@@ -1,0 +1,28 @@
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from deck_shaft_timeline import SHAFT_KEYS, filtered_timelines
+
+
+class ShaftTimeline(unittest.TestCase):
+    def setUp(self):
+        self.base = ['LatencyFrame ts_us=2000000 address=1 tick=2',
+                     'Pipeline startup: precompiling the cached pipelines before the game']
+
+    def test_isolate_each_pipeline(self):
+        def stage(key):
+            return f'[compile-stage] kind=pipeline key={key} stage=driver_gpl ms=9.0 end_us=3000000'
+        data = filtered_timelines('run', self.base + [stage(k) for k in SHAFT_KEYS[:2]])
+        self.assertEqual(len(data), 4)
+        for k in SHAFT_KEYS[:2]:
+            self.assertEqual(data[k]['source'], self.base + [stage(k)])
+        self.assertEqual(data[SHAFT_KEYS[-1]]['source'], self.base)
+        with self.assertRaises(ValueError):
+            filtered_timelines('run', self.base + [stage('1'*16)])
+
+    def test_missing_or_duplicate_markers(self):
+        for lines in (self.base[1:], self.base[:1], self.base + self.base[:1]):
+            with self.assertRaises(ValueError):
+                filtered_timelines('run', lines)
+

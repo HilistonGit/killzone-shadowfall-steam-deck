@@ -26,3 +26,11 @@ HostWait op=lock site=0x333 end_us=1030000 duration_us=10000 tid=3 rc=0"""
         r = analyze(self.game, self.errors+'\nLatencyGuestCamera seq=3 ts_us=1039000', 1, 0, 1)
         self.assertNotIn('slow', r)
 
+
+    def test_module_separation(self):
+        both = self.errors + '\nGpuHostWait op=cpp site=0xabc end_us=1015000 duration_us=9000 tid=3 rc=0'
+        self.assertEqual(analyze(self.game, both, 1, 0, 1)['slow']['host_wait_ms'], 15)
+        result = analyze(self.game, both, 1, 0, 1, gpu=True)
+        self.assertEqual(result['slow']['site_us'], {'0xabb cpp rc=0': 9000})
+        with self.assertRaises(ValueError):
+            analyze(self.game, self.errors, 1, 0, 1, gpu=True)

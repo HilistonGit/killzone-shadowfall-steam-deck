@@ -201,6 +201,13 @@ set_source_files_properties(shim/gow3_overlay.cpp PROPERTIES
     OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/DejaVuSans.ttf;${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/NotoSans-Regular.ttf")
 target_include_directories(gow3gpu PRIVATE shim shadps4 ${SHADER_INCLUDE} third_party/gcn/include third_party/half/include)
 target_compile_definitions(gow3gpu PRIVATE BOOST_ASIO_STANDALONE NDEBUG)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND "$ENV{KZSF_GPU_WAIT_PROBE}" STREQUAL "1")
+    target_sources(gow3gpu PRIVATE ../tools/gpu_wait_probe.cpp)
+    foreach(sym pthread_mutex_lock pthread_cond_wait pthread_cond_clockwait
+                _ZNSt18condition_variable4waitERSt11unique_lockISt5mutexE)
+        target_link_options(gow3gpu PRIVATE "-Wl,--wrap=${sym}")
+    endforeach()
+endif()
 if("$ENV{KZSF_TILE_PROBE}" STREQUAL "1")
     target_compile_definitions(gow3gpu PRIVATE KZSF_TILE_PROBE=1)
 endif()

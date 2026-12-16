@@ -1,4 +1,4 @@
-"""Attribute pre-camera time to instrumented Linux executable calls only."""
+"""Attribute pre-camera time to a selected Linux module."""
 from bisect import bisect_left
 from collections import Counter
 import json
@@ -8,10 +8,11 @@ from statistics import median
 import sys
 
 
-def analyze(game, errors, origin, start, end):
+def analyze(game, errors, origin, start, end, *, gpu=False):
     flips = [int(x) for x in re.findall(r'^LatencyFrame ts_us=(\d+)', game, re.M)]
     cameras = sorted(int(x) for x in re.findall(r'LatencyGuestCamera seq=\d+ ts_us=(\d+)', errors))
-    events = re.findall(r'HostWait op=(wait|timed|lock|rdlock|wrlock|signal|broadcast) site=(0x[0-9a-f]+) '
+    prefix = 'GpuHostWait' if gpu else 'HostWait'
+    events = re.findall(r'(?m)^' + prefix + r' op=(wait|timed|clock|cpp|lock|rdlock|wrlock|signal|broadcast) site=(0x[0-9a-f]+) '
                         r'end_us=(\d+) duration_us=(\d+) tid=(\d+) rc=(-?\d+)', errors)
     if not events or not cameras or any(b <= a for a,b in zip(flips,flips[1:])):
         raise ValueError('Missing host probe or invalid frame clock')
@@ -68,5 +69,5 @@ if __name__ == '__main__':
     origin = median(t['monotonic_ns']/1e9-t['elapsed_s'] for t in telemetry)
     print(json.dumps(analyze((folder/'capture-game.log').read_text(errors='replace'),
                              (folder/'capture-errors.log').read_text(errors='replace'),
-                             origin, float(sys.argv[2]), float(sys.argv[3])), indent=2))
+                             origin, float(sys.argv[2]), float(sys.argv[3]), gpu='--gpu' in sys.argv[4:]), indent=2))
 

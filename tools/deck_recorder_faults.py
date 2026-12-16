@@ -23,10 +23,10 @@ def sample(root, prefix, build, card):
     timeout = time.monotonic()+5400
     while time.monotonic()<timeout:
         for folder in (root/'runs').glob(prefix+'*-'+card+'-readback'):
-            marker = folder/'perf-record.log'
+            marker = folder/'flight.start'
             if not names.fullmatch(folder.name) or not marker.is_file():
                 continue
-            age = time.time()-marker.stat().st_mtime
+            age = time.monotonic()-float(marker.read_text())
             if not 102 <= age <= 112 or (folder/'minor.data').exists():
                 continue
             manifest = json.loads((folder/'manifest.json').read_bytes())

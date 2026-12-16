@@ -6,6 +6,19 @@ from deck_ab_controls import CASES, RETENTION, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_cinematic_catalog_does_not_prove_flight(self):
+        from deck_ab_controls import check_packaged_catalog, check_embedded
+        manifest = dict(build_sha256='a'*64, overrides={})
+        log = ('Shader catalog: preparing 8683 supplied recipes before play\n'
+               'Shader catalog: accepted 8683 pipeline recipes, imported 238 blobs;')
+        args = manifest, log, 'a'*64, 8683
+        check_packaged_catalog(*args)
+        with self.assertRaises(ValueError):
+            check_embedded(*args)
+        manifest['overrides']['KZSF_SHADER_CATALOG_DIR'] = '/external'
+        with self.assertRaises(ValueError):
+            check_packaged_catalog(*args)
+
     def test_final_train_switches(self):
         from deck_ab_controls import case
         section, switches, flags = case('final-0402', False)

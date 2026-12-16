@@ -70,10 +70,16 @@ def check_import(log, count):
 
 
 def check_embedded(m, log, build, count):
+    if not m.get('flight_verified'):
+        raise ValueError('Missing verified flight')
+    check_packaged_catalog(m, log, build, count)
+
+
+def check_packaged_catalog(m, log, build, count):
     if (not re.fullmatch('[a-f0-9]{64}', build) or m['build_sha256'] != build
-            or not m.get('flight_verified') or type(count) is not int or count < 1
+            or type(count) is not int or count < 1
             or any(k in m['overrides'] for k in ('KZSF_SHADER_CATALOG_DIR','GOW3_SHADER_CATALOG_DIR'))):
-        raise ValueError('Expected verified flight on exact packaged catalog build')
+        raise ValueError('Expected exact packaged catalog build')
     check_import(log, count)
 
 
@@ -280,7 +286,11 @@ def validate(folder, card, candidate, *, embedded=None):
         backing = card.startswith('backing-')
         digest = ('315882ac8aa3a32d5318dac7871b3f79b047eb58d240ebe0a20eb54c472d55c8' if backing else
                   'baca58a19da78899ab696fe4ff977b1bba4e3bd59fb8ecf11c33a67a28eb6431')
-        check_embedded(m, (folder/'catalog-startup.log').read_text(), digest, 8683)
+        # SpaceWeld uses the original cinematic without a benchmark camera.
+        # Both routes are pinned by SHA below. Courtyard also requires flight proof.
+        if card.endswith('0701') and ('GOW3_BENCH_FLIGHT' in m['overrides'] or 'flight_verified' in m):
+            raise ValueError('Unexpected flight in SpaceWeld cinematic')
+        check_packaged_catalog(m, (folder/'catalog-startup.log').read_text(), digest, 8683)
         if backing:
             check_backing(config[0], (folder/'capture-game.log').read_text(errors='replace'), candidate)
         else:

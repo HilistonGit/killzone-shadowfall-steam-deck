@@ -1411,3 +1411,15 @@ At 64.518/64.539 s near movie transition native flip 108.46/117.03 ms vs MangoHu
 - 14–50 s (MangoHud aligned to native) cold A/B median 28.75/28.79, p95 44.56/44.78, p99 47.80/48.63, >50 ms 3/6. Process swap zero. Peak 100.97/72.46 at 20.60/20.54 s, allocation 36.0/11.3 ms. Warm A/B peak 95.09/106.33 at 20.59/20.60. All four have 64 MiB device demand without synchronous compiler waits or screenshot overlap. No consistent retention win. Keep GOW3_RETAIN_PLATFORM_LEVEL off.
 - Experimental 6df187b GOW3_PREPARE_PAIR_LEVEL=Trains, off by default. Section observed around 2.8–2.9 s. Allocate on two pool ticks, touch host 1 MiB/tick until claimed. Compare against same build seeded ABBA without retention. Verify 0–14 s, 14–50 s and late input, motion, memory including swap and images. Reject shifted spike. deck_ab_controls.py 0402 requires evidence both exact claims in same frame. Chapter seven catalog comparisons use catalog-0703 or catalog-0704 (c464b173).
 
+
+
+### Dec 16 03:32 — rejected dives, recovery and per-frame GPL batches
+
+Platform series completed through platform-1215-235910-1-1-1-1. Campaign follow-up priority-1216-032014 started after completion. Successful capture does not establish traversal.
+
+- Reject retry-0802 (descent short, stopped near Y=-2104 and Y=-1841) and retry-0804 (two falls, checkpoint reset, forward pulses insufficient). 0b5b525a tests previous opening arc with air brakes and right corrections, not verified on hardware yet. 0805 passed native movement screen.
+- retry-0202 behind_enemy_lines Section_01, 14.941 s 102.8 ms native, new device 32 MiB 64.5 ms allocation. Miss 1642 then 1946 against 300-frame trim. Seeded ABBA queued with retention of one 32/64 pair only in experimental runs. Section name shared with epilogue, never activate globally. Trains 6df187b staged in bench only SHA 1795e47ec525c2af650768657b98d6ae45ad8343cae72266d46516edd327a12b, same 8841 recipes. Both use deck_ab_controls.py 0202 / 0402.
+- 738e5fc4 now measures union of clipped driver_gpl intervals excluding nested stages. retry-0303 45.255 s 35.575 ms across six jobs, 62.654 s 22.796 across four. retry-0504 62.812 s 40.871 ms, 22.399 s 36.193 ms. This is overlap, not necessarily a blocking wait. Candidate campaign-batch-1216-v1/merged 8869 (28 keys, 60 extra files) not deployed.
+- retry-0905 64.742 s 163.8 ms native, 147.05 ms submit, explicit 132 ms compiler wait matched to a765f4ed761a406a (driver 132.022, fragment 126.135). Frame-level zero compile counter alone misses this. Separate catalog 8842 e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa verified on Deck, one key added. ABBA queued, validate catalog-0905 then inspect wait and frame timing. No production promotion.
+- Removed 2178723100 bytes from failed runs only after matching SHA256 of retained seed binaries, leaving diagnostics intact.
+

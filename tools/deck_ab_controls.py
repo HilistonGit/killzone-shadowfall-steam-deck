@@ -23,6 +23,7 @@ CASES = {
 CATALOG_CASES = {
     '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '111'),
     '0704': CASES['0704'],
+    '0905': ('Section_Stahl_Base', (), '000'),
 }
 CATALOGS = (
     ('bc35bdec4d39b36542a2f4a091836fae9a68322c8e8c55824b745b32d3b21443', 8841),
@@ -30,8 +31,10 @@ CATALOGS = (
 )
 
 
-def check_catalog(env, log, candidate):
+def check_catalog(env, log, candidate, card=None):
     digest, count = CATALOGS[int(candidate)]
+    if card == '0905' and candidate:
+        digest, count = 'e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa', 8842
     location = env.get('KZSF_SHADER_CATALOG_DIR', '')
     prepared = re.findall(r'^Shader catalog: preparing (\d+) supplied recipes ', log, re.M)
     accepted = re.findall(r'^Shader catalog: accepted (\d+) pipeline recipes, imported \d+ blobs;', log, re.M)
@@ -71,7 +74,7 @@ def validate(folder, card, candidate):
     section, _, expected = (CATALOG_CASES if catalog else CASES)[card]
     m = json.loads((folder/'manifest.json').read_bytes())
     if catalog:
-        check_catalog(m['overrides'], (folder/'catalog-startup.log').read_text(), candidate)
+        check_catalog(m['overrides'], (folder/'catalog-startup.log').read_text(), candidate, card)
         if not m.get('flight_verified'):
             raise ValueError('Missing catalog flight evidence')
     config = controls(m, card, candidate, catalog)

@@ -1601,3 +1601,8 @@ coverage-1216-070120-1-030{5,6}-growth-{1a,2b,3b,4a}, 3512add6. Compact was hard
 ### 2026-12-16 — 10-01 epilogue ring retention, do not enable
 
 coverage-1216-070120-1-1001-ring-{1a,2b,3b,4a}, c124df1c, 8670, ring-1001 controls passed including packaged epilogue scope and retention activity. Native 14–40 s ABBA median FPS 29.97/30.03/29.97/29.94, worst 5 s 29.87/29.87/29.78/29.78. p99 38.1/37.9/38.9/38.3 ms, peaks 61.1/59.1/57.4/58.7 ms, >50 ms counts 1/1/3/1. Even though 35–40 s p99 moves slightly lower in B, one B frame crosses 50 ms there and overall outlier counts double in B. 43–59 s peaks ≤36.5 ms in all four. Keep packaged epilogue detection, leave additional GOW3_EPILOGUE_RING off. No reproducible overall win.
+
+### 2026-12-16 — Native throughput alongside median frame rate
+
+Use lowest_flip_rate_5s (minimum count of native flips in a complete five-second window divided by five, one-second stride) alongside worst_5s (minimum window median). They can select different intervals. This measures application output, not physical scanout. A one-frame boundary difference is 0.2 FPS. A slow window still requires scene review before attribution.
+Recalculated priority-1216-073135 with deck_native_survey.py. Exclude rejected 06-01. 9/18 valid tracks below 28 by count vs 7 by median. Lowest rates by count and start second: 07-01 20.0@117, 04-02 22.6@20, 07-03 24.2@45, 06-02 24.8@48, 09-02 25.2@10, 04-03 25.4@69, 04-01 26.4@118, 01-02 26.8@73, 06-04 27.8@14. Additional flags 09-02 and 06-04. Do not mix loading screens into gameplay. 09-02 requires memory pressure attribution.

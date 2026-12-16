@@ -20,7 +20,7 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
     if card == (6, 1):
         # Two captures showed the unskipped film through 240s, then the
         # Prison Escape HUD at 250s. Keep 6s beyond the observed target change.
-        run['seconds'] = 295
+        run['seconds'] = 315
         scene['screenshots_s'] = [2, *range(10, 241, 10), 247, 250]
     if card == (2, 1):
         # The opening film lasts ~121 s. Preserve the spawn view and let the
@@ -218,6 +218,10 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
     if card == (9, 2):
         events.extend([dict(at_s=44, input='ly=24', seconds=2.4),
                        dict(at_s=47, input='ly=220', seconds=1.1)])
+    if card == (6, 1):
+        # Preserve the approach into the shaft. Release both sticks at 280 s
+        # and watch for recovery after the previous black samples at 287/296.
+        events = [e for e in events if e['at_s'] + e['seconds'] <= 280]
     scene['capture'] = events
     scene['screenshots_s'] = sorted(set(scene['screenshots_s'] + list(range(start, end, 5))))
     if card == (2, 1):

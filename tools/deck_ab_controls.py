@@ -107,7 +107,7 @@ def case(card, catalog):
         return 'Section_Rooftops_1', ('GOW3_RETAIN_DESCENT_LEVEL',), '000'
     if card == 'courtyard-0401' and not catalog:
         return 'Courtyard', ('GOW3_RETAIN_DESCENT_LEVEL',), '111'
-    if card == 'reuse-0704' and not catalog:
+    if card in ('reuse-0704','clean-0704') and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL','GOW3_BORROW32_LEVEL'), '000'
     if card == 'triplet-0704' and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL',), '000'
@@ -182,6 +182,18 @@ def exchange_spares(log, candidate):
     for k,t,size,left in claims:
         if int(t)<=int(by_type[k]) or size!='22374400' or left!='0':
             raise ValueError('Unexpected or incomplete spare claim')
+
+
+def check_clean_window(events):
+    shots = [x for x in events if x.get('action') == 'screenshot']
+    if [x['index'] for x in shots] != [0,1,2,3]:
+        raise ValueError('Missing Maintenance screenshot proof')
+    for shot, expected in zip(shots, (10,15,47,56)):
+        duration = (shot['end_monotonic_ns'] - shot['begin_monotonic_ns']) / 1e9
+        start = shot['elapsed_s']
+        if not (0 < duration and expected - 0.1 <= start <= expected + 1 and
+                (start + duration < 17 or start > 45)):
+            raise ValueError('Screenshot overlaps Maintenance comparison or arrived late')
 
 
 def check_backing(env, log, candidate):
@@ -308,16 +320,24 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate:
             raise ValueError('Wrong staging retention activity')
-    if card in ('triplet-0704','reuse-0704'):
-        check_embedded(m, (folder/'catalog-startup.log').read_text(),
-                       '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62', 8678)
+    if card in ('triplet-0704','reuse-0704','clean-0704'):
+        if card == 'clean-0704':
+            check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                           '315882ac8aa3a32d5318dac7871b3f79b047eb58d240ebe0a20eb54c472d55c8', 8683)
+            route_digest = hashlib.sha256(json.dumps(m['route'],sort_keys=True).encode()).hexdigest()
+            if route_digest != '24101b0734c9b41f3cd9762e39d95dbfdeb574bdff783aee7f80bb254e2c9a13':
+                raise ValueError('Maintenance flight or screenshot schedule changed')
+            check_clean_window(json.loads((folder/'events.json').read_bytes()))
+        else:
+            check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                           '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62', 8678)
         env = config[0]
         if (m['level_asset_identity'] != ['the_spire'] or m['duration_s'] != 58
                 or env.get('GOW3_TRACE_STAGING_MISSES') != '1' or 'GOW3_BORROW32_LEVEL' in env
                 or any(k.startswith('GOW3_RETAIN_') for k in env)):
             raise ValueError('Wrong Maintenance triplet controls')
         log = (folder/'capture-game.log').read_text(errors='replace')
-        if ('Staging retain24:' in log) != candidate or ('Maintenance borrow:' in log) != (candidate and card == 'reuse-0704'):
+        if ('Staging retain24:' in log) != candidate or ('Maintenance borrow:' in log) != (candidate and card in ('reuse-0704','clean-0704')):
             raise ValueError('Wrong Maintenance staging activity')
     if card == 'spare-0102':
         check_embedded(m,(folder/'catalog-startup.log').read_text(),'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1',8683)

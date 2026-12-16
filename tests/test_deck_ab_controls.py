@@ -6,6 +6,18 @@ from deck_ab_controls import CASES, RETENTION, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_maintenance_clean_interval(self):
+        from deck_ab_controls import check_clean_window, case
+        self.assertEqual(case('clean-0704', False),case('reuse-0704', False))
+        shots = [dict(action='screenshot',index=i,elapsed_s=t,begin_monotonic_ns=t*10**9,
+                      end_monotonic_ns=t*10**9+500000000) for i,t in enumerate((10,15,47,56))]
+        check_clean_window(shots)
+        with self.assertRaises(ValueError):
+            check_clean_window(shots[:-1])
+        shots[1]['end_monotonic_ns'] = 18*10**9
+        with self.assertRaises(ValueError):
+            check_clean_window(shots)
+
     def test_backing(self):
         from deck_ab_controls import check_backing, case
         self.assertEqual(case('backing-0701', False), ('Section_SpaceWeld', ('GOW3_STREAM_BACKING_LEVEL',), '111'))

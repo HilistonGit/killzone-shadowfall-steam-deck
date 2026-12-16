@@ -1403,3 +1403,11 @@ At 64.518/64.539 s near movie transition native flip 108.46/117.03 ms vs MangoHu
 
 07-03 prior 46.078/46.297 s 120/148 ms correspond to 64 and 32 MiB requests, different from 47.279 s repeat. Added separate 43–51 s DrawRec CPU sample to pending coverage-1216-032014 without screenshots in 42–52 s. No ABBA settings changed.
 
+
+
+### Trains cold repeat and opt-in pair experiment
+
+- Startup retry platform-1215-235910-1-1-1-0402-cold-b rejected. Menu screenshot 003 shows Chapter 1, screenshot 010 shows Chapter 6 after three 150 ms down pulses, resources escape. Recovered both cold arms under platform-1215-235910-1-1-1-1 with 5 s menu settle, 85 ms directions and 1.1 s gaps. Screenshot 013 confirms Hunt These People Down. Retain normal timings for seeded. See 9c020fc9.
+- 14–50 s (MangoHud aligned to native) cold A/B median 28.75/28.79, p95 44.56/44.78, p99 47.80/48.63, >50 ms 3/6. Process swap zero. Peak 100.97/72.46 at 20.60/20.54 s, allocation 36.0/11.3 ms. Warm A/B peak 95.09/106.33 at 20.59/20.60. All four have 64 MiB device demand without synchronous compiler waits or screenshot overlap. No consistent retention win. Keep GOW3_RETAIN_PLATFORM_LEVEL off.
+- Experimental 6df187b GOW3_PREPARE_PAIR_LEVEL=Trains, off by default. Section observed around 2.8–2.9 s. Allocate on two pool ticks, touch host 1 MiB/tick until claimed. Compare against same build seeded ABBA without retention. Verify 0–14 s, 14–50 s and late input, motion, memory including swap and images. Reject shifted spike. deck_ab_controls.py 0402 requires evidence both exact claims in same frame. Chapter seven catalog comparisons use catalog-0703 or catalog-0704 (c464b173).
+

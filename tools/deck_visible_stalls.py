@@ -249,7 +249,7 @@ def protect_evidence(rows, errors, origin):
         return
     for row in rows:
         gap = row.get('frame_gap')
-        if not gap or not row.get('clock_anchors'):
+        if not gap or not (row.get('clock_anchors') or row.get('source_clock') == 'native_monotonic'):
             continue
         hi = gap['end_s']
         lo = hi - gap['gap_ms'] / 1000
@@ -279,7 +279,7 @@ def compile_evidence(rows, errors, origin):
         stages.append((end-ms/1000, end, kind, key, stage, ms))
     for row in rows:
         gap = row.get('frame_gap')
-        if not gap or not row.get('clock_anchors'):
+        if not gap or not (row.get('clock_anchors') or row.get('source_clock') == 'native_monotonic'):
             continue
         end = gap['end_s']
         start = end-gap['gap_ms']/1000
@@ -302,6 +302,17 @@ def compile_evidence(rows, errors, origin):
         gap['driver_gpl_keys'] = sorted({key for _, _, key in graphics})
         gap['compile_stage_overlaps'] = hits
     return rows
+
+
+def native_stages(game, errors, origin):
+    """Inspect port flip gaps and worker timestamps on CLOCK_MONOTONIC, without MangoHud."""
+    stamps = [int(x) for x in re.findall(r'^LatencyFrame ts_us=(\d+)', game, re.M)]
+    if len(stamps) < 2 or any(a >= b for a,b in zip(stamps, stamps[1:])):
+        raise ValueError('Missing or unordered native flips')
+    rows = [dict(frame_gap=gap, source_clock='native_monotonic') for gap in frame_gaps(game, origin)]
+    compile_evidence(rows, errors, origin)
+    protect_evidence(rows, errors, origin)
+    return [r['frame_gap'] for r in rows]
 
 
 def review(folder, phases=None):

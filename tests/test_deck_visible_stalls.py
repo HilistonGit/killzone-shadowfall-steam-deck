@@ -6,6 +6,15 @@ from deck_visible_stalls import correlate, native_rows
 
 
 class VisibleStalls(unittest.TestCase):
+    def test_native_stage_clock_does_not_depend_on_mango(self):
+        from deck_visible_stalls import native_stages
+        game = 'LatencyFrame ts_us=1000000\nLatencyFrame ts_us=1090000\n'
+        errors = '[compile-stage] kind=pipeline key=0123456789abcdef stage=driver_gpl ms=63.0 end_us=1100000'
+        gap, = native_stages(game, errors, 1)
+        self.assertEqual(gap['driver_gpl_union_ms'], 53)
+        with self.assertRaises(ValueError):
+            native_stages(game+game, errors, 1)
+
     def test_slow_protect_splits_lock_and_apply_at_frame_boundary(self):
         from deck_visible_stalls import protect_evidence
         old = 'Slow GPU protect: bytes=65536 write=0 calls=2 read_lock_us=5000 apply_unlock_us=7000'

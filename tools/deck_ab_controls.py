@@ -34,6 +34,8 @@ CATALOGS = (
 
 def check_catalog(env, log, candidate, card=None):
     digest, count = CATALOGS[int(candidate)]
+    if card == 'warm-0703' and candidate:
+        digest, count = '85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c', 8845
     if card == '0905' and candidate:
         digest, count = 'e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa', 8842
     location = env.get('KZSF_SHADER_CATALOG_DIR', '')
@@ -185,7 +187,15 @@ def validate(folder, card, candidate, *, embedded=None):
 def compare(card, folders):
     if len(folders) != 4:
         raise ValueError('Expected four captures in ABBA order')
-    configs = [validate(folder, card, arm == 'b') for folder, arm in zip(folders, 'abba')]
+    if card == 'warm-0703':
+        configs = []
+        for folder, arm in zip(folders, 'abba'):
+            env, identity = validate(folder, 'shaft-0703', True)
+            check_catalog(env, (folder/'catalog-startup.log').read_text(), arm == 'b', card)
+            env.pop('KZSF_SHADER_CATALOG_DIR')
+            configs.append((env, identity))
+    else:
+        configs = [validate(folder, card, arm == 'b') for folder, arm in zip(folders, 'abba')]
     if any(c != configs[0] for c in configs[1:]):
         raise ValueError('Mismatched controls')
     if len({json.loads((f/'manifest.json').read_bytes())['frames_sha256'] for f in folders}) != 4:

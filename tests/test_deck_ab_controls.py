@@ -14,6 +14,17 @@ class MatchedControls(unittest.TestCase):
             self.assertEqual(set(switches), {'GOW3_RETAIN_DESCENT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'})
         self.assertEqual(case('0703', True)[2], '000')
 
+    def test_shaft_catalog_must_match_count_and_digest(self):
+        from deck_ab_controls import check_catalog
+        log = ('Shader catalog: preparing 8845 supplied recipes before play\n'
+               'Shader catalog: accepted 8845 pipeline recipes, imported 599 blobs;')
+        env = dict(KZSF_SHADER_CATALOG_DIR='shader-catalogs/85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c')
+        check_catalog(env, log, True, 'warm-0703')
+        with self.assertRaises(ValueError):
+            check_catalog(env, log, False, 'warm-0703')
+        with self.assertRaises(ValueError):
+            check_catalog(env, log.replace('8845','8841'), True, 'warm-0703')
+
     def test_combined_train_case(self):
         from deck_ab_controls import case
         section, switches, expected = case('copy-0402', False)

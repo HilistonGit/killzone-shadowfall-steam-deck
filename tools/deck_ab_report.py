@@ -24,6 +24,8 @@ WINDOWS = {
 }
 
 
+WINDOWS['warm-0703'] = WINDOWS['shaft-0703']
+SHAFT_KEYS = ('6d7d2e5fe8a5f8f7', 'b0ba63dea58ee76b', '9fec5e99a1289934', 'ae79755368508ec6')
 WINDOWS['copy-0402'] = WINDOWS['timer-0402']
 
 
@@ -254,7 +256,7 @@ def target_stages(errors, origin, key, windows):
 
 def first_flip_evidence(folder, key, origin):
     """Read optional filtered full-session logs, never infer warmup from a missing capture event."""
-    file = folder / 'pipeline-timeline.json'
+    file = folder / (f'pipeline-timeline-{key}.json' if key in SHAFT_KEYS else 'pipeline-timeline.json')
     if not file.exists():
         return None
     data = json.loads(file.read_bytes())
@@ -307,8 +309,12 @@ def report(folder, windows, card=None):
                              origin, target, windows) if target else None
     if evidence is not None:
         evidence['full_session'] = first_flip_evidence(folder, target, origin)
+    if card == 'warm-0703':
+        errors = (folder/'capture-errors.log').read_text(errors='replace')
+        evidence = [dict(target_stages(errors, origin, key, windows),
+                         full_session=first_flip_evidence(folder, key, origin)) for key in SHAFT_KEYS]
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
-                shaft=shaft_misses(game, origin) if card == 'shaft-0703' else None,
+                shaft=shaft_misses(game, origin) if card in ('shaft-0703', 'warm-0703') else None,
                 full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402') else None,
                 windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},

@@ -684,7 +684,7 @@ def run(args):
     elif args.cache_seed:
         raise ValueError('--cache-seed requires --cache seeded')
     if args.cache in ('cold', 'seeded'):
-        env.update(GOW3_GPU_USER_DIR=str(dest / 'cold-gpu-cache'), XDG_CACHE_HOME=str(dest / 'cold-cache'))
+        env.update(KZSF_BENCH_SEEDED_CACHE='1', GOW3_GPU_USER_DIR=str(dest / 'cold-gpu-cache'), XDG_CACHE_HOME=str(dest / 'cold-cache'))
         # Steam can export a Mesa cache path outside XDG_CACHE_HOME.
         # Override it too: each cold run must start with its own empty driver cache.
         env['MESA_SHADER_CACHE_DIR'] = str(dest / 'cold-cache/mesa')

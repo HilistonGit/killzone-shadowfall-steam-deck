@@ -18,6 +18,12 @@ def activate(catalog, game, env):
     if (catalog/'catalog.index').read_text()!=native_index(m):
         raise ValueError('Catalog index does not match manifest')
     # Native import verifies the actual GPU shader profile, every blob and index collisions.
+    # Numeric permutation IDs can collide across independently built catalogs.
+    # Scope only the GPU cache. Seeded benchmark runs own a disposable snapshot
+    # and must keep the original layout for recipe collection and matched A/B.
+    env.pop('KZSF_GPU_CACHE_GENERATION', None)
+    if not env.get('GOW3_PAD_FILE') and env.get('KZSF_BENCH_SEEDED_CACHE') != '1':
+        env['KZSF_GPU_CACHE_GENERATION'] = hashlib.sha256(native_index(m).encode()).hexdigest()
     env['GOW3_SHADER_CATALOG_DIR']=str(catalog.resolve())
     env['GOW3_PRECOMPILE']='1'
     env['GOW3_BACKGROUND_WARMUP']='0'

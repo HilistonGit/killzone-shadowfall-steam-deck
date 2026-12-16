@@ -120,11 +120,10 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         run['seconds'] = 63
         run['env']['GOW3_BENCH_FLIGHT'] = '14,46,0,0,0,0,0'
     if card == (8, 4):
-        # Keep the initial heading up the narrow slope. On the old path
-        # strafe input led to four falls and checkpoint resets.
+        # The 4 s forward pulse reached Z=38.9, then the player slid back
+        # through Z=33. Keep sprint and full forward together across the ramp.
         run['env']['GOW3_BENCH_LOOK'] = '0.14,12,0.07,8'
-        events = [dict(at_s=t, input='ly=36', seconds=length) for t, length in
-                  ((14, 4), (18.3, 3.5), (22, 3), (26, 3), (30, 2.5), (34, 3))]
+        events = [dict(at_s=14, input='ly=0 l3', seconds=22)]
         run['seconds'] = 42
         end = 39
         run['env']['GOW3_BENCH_FLIGHT'] = '14,25,0,0,0,0,0'
@@ -252,6 +251,10 @@ def check(log, poses, mode, card=None):
         for a, b in zip(points, points[1:]):
             if a[2] < 33.5 and math.dist(b, (56.731, -520.484, 35.1)) < .2:
                 raise ValueError('Ruins checkpoint respawn after falling from slope')
+        if min(z for _, _, z in points) < 33.5:
+            raise ValueError('Ruins fall before checkpoint reset')
+        if max(z for _, _, z in points) < 41:
+            raise ValueError('Ruins route did not pass previous slide point')
     # Native coordinates alone also track a fall and respawn. The Trains sample
     # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
     if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):

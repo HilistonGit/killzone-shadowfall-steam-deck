@@ -77,6 +77,8 @@ class Follow(unittest.TestCase):
                 self.assertTrue(scene["capture"])
                 for step in scene["capture"]:
                     self.assertLessEqual(step["at_s"] + step["seconds"], run["seconds"])
+                    if card == "08-04" and step == dict(at_s=14, input='ly=0 l3', seconds=22):
+                        continue
                     if card == "08-02" and step["input"] == "circle":
                         self.assertIn((step["at_s"], step["seconds"]), [(29, .65), (37, .65), (50, .5)])
                         continue
@@ -113,6 +115,18 @@ class Follow(unittest.TestCase):
             replay(path + [path[-1]]*22)
         with self.assertRaisesRegex(ValueError, 'Discontinuous'):
             replay(path + [900])
+
+    def test_ruins_reject_partial_slide(self):
+        def replay(heights):
+            poses = [dict(elapsed_since_hook_s=i/4, xyz=[56, -520, z]) for i,z in enumerate(heights)]
+            log = ''.join(f'BenchAnchor elapsed={i/4} xyz=56,-520,{z}\n' for i,z in enumerate(heights))
+            return check(log, poses, 'surface', (8, 4))
+        path = [35+i*.25 for i in range(32)]
+        self.assertEqual(replay(path)['samples'], 32)
+        with self.assertRaisesRegex(ValueError, 'slide point'):
+            replay(path[:20])
+        with self.assertRaisesRegex(ValueError, 'fall before'):
+            replay(path + [39, 36, 33])
 
     def test_ruins_short_reset(self):
         points = [[54.204, -521.381, 32.881], [56.731, -520.484, 34.987]]

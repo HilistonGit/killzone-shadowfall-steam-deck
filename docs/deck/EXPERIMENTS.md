@@ -1535,3 +1535,9 @@ platform-1216-045000-1-0704-embedded and 0905-embedded, AppImage 0104dae72186cda
 09-05 14–95 s median 29.98, p95 36.26 p99 42.70 peak 63.38 ms and no >100. 07-04 14–50 s median 29.77 p99 51.71 peak 207.12 ms. At 21.562 s submit wait 186.37 ms including 90.7 ms staging allocation with 48 MiB new device buffers. Two 22374400 requests at pool frame 2666. Only 4.52 ms driver GPL union in this frame, separate 29.69 ms union at 21.089 s. The 8843 vs 8847 comparison is queued independently of allocation changes.
 
 KZSF_HOST_WAIT_PROBE is a build-only setting in build.sh. Passing it to deck_bench.py aborts before launch. The preflight failure in platform-1216-045000-1 had no manifest or thermal log. Retried from 0401 with the same instrumented executable and the redundant environment variable removed.
+
+### 2026-12-16 | Courtyard wait and Industrial noise probes
+
+platform-1216-045000-1-1-0401-hostwait 115–129 s: 366 frames, 48 >50 ms. Median pre-camera 25.178 ms vs 4.530 in 204 normal frames. F4 (local label) futex_do_wait 158 slow pre-camera samples vs zero normal. Only 47 HostWait events in the full session, 21 during capture, last at 56.38 s. No wrapped executable mutex/condition waits observed in target window. This does not exclude internal shared library calls, rwlocks or other waits. New RWWait-bd7b08d0-8670 diagnostic built at /build/patriot.3TkQ84 and verified on D:, SHA256 3bf9f9b0073156184a7c3856ac4b797326d9685e1a644e25a759da18c75367fd. Keep build flag out of launch overrides.
+
+platform-1216-045000-1-1-0703-noise 30 native frames collected, peak distributed noise 0.23, no recurrence. 245 diagnostic binding records, 223 format 40 with 8 levels, only 8 single-level records across 5 addresses. Binding alone cannot identify the offending texture. Do not treat diagnostic burst timings as clean gameplay evidence.

@@ -149,6 +149,28 @@ def memory_pressure(samples):
     return result
 
 
+def worst_native_rate(rows, start, end, seconds=5):
+    """Count actual native flips in (offset, offset + seconds], not median frame rates."""
+    from bisect import bisect_right
+    if seconds < 1:
+        raise ValueError('Invalid duration')
+    if not rows:
+        return None
+    stamps = [t for t, _ in rows]
+    if any(abs(t - ms/1000 - prev) > 1e-6 for prev, (t, ms) in zip(stamps, rows[1:])):
+        raise ValueError('Discontinuous native frame intervals')
+    first = stamps[0] - rows[0][1]/1000
+    scores = []
+    for offset in range(math.ceil(max(start, first)), math.floor(min(end, stamps[-1])-seconds)+1):
+        count = bisect_right(stamps, offset+seconds) - bisect_right(stamps, offset)
+        scores.append((count, offset))
+    if not scores:
+        return None
+    count, at = min(scores)
+    return dict(start_s=at, seconds=seconds, fps=round(count/seconds, 2), frames=count,
+                valid_windows=len(scores))
+
+
 def worst_sustained(frames, start, end, seconds=5):
     """Minimum median FPS over complete windows with a one-second step."""
     if seconds < 1:
@@ -192,6 +214,8 @@ def frame_interval(frames, start, end, info):
         stats = window(rows, start, end)
         stats['peak_at_s'] = max((ms, t) for t, ms in rows if start <= t-ms/1000 and t <= end)[1]
         stats['worst_5s'] = worst_sustained(rows, start, end)
+        if name == 'native':
+            stats['lowest_flip_rate_5s'] = worst_native_rate(rows, start, end)
         info[name] = stats
     return info
 

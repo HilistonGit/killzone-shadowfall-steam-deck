@@ -20,6 +20,13 @@ class Samples(unittest.TestCase):
         for group in ('slow-before','normal-before','normal-after'):
             self.assertEqual(result['pc_and_guest_offset'][group],{'402000/42':1})
 
+    def test_repeated_wait_in_one_frame(self):
+        errors = self.trace().replace('sent=4', 'us_hex=00000000000f6950\n' + self.row + 'BenchFutexStack sent=5')
+        result = analyze(self.game,errors)
+        self.assertEqual(result['pc_and_guest_offset']['slow-before'], {'402000/42':2})
+        self.assertEqual(result['distinct_frames_by_chain']['slow-before'], {'402000/42':1})
+        self.assertEqual(result['unambiguous_frames_full_log'], {'slow':1, 'normal':1})
+
     def test_incomplete(self):
         for bad in (self.trace().replace('sent=4','sent=5'),self.trace().replace(self.row,'',1)):
             with self.assertRaises(ValueError):

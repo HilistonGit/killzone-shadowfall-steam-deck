@@ -1590,3 +1590,10 @@ Two independent diagnostic runs, not a performance A/B. Reproduce with python -B
 
 coverage-1216-070120-1-0703-edges: six TileEdges records in raw errors.log. Compared 19 nonconstant binding channels including repeated bindings, 8 rotations/reflections each, using tools/deck_tile_edges.py scores (absolute correlation maximized over translations, median over 15 regions). No candidate separates the three noisy captures from the two clean controls. Best min(noisy) minus max(clean) = -0.0359, red channel at 100b2b7900 rotated 180 degrees, 0.1230/0.1236/0.1212 vs 0.1432/0.1571. No justification to disable those textures. This checks only direct edge correspondence, not mixed or procedurally generated effects.
 Noisy: priority-1215-224447-1-1-1-0701/route-022, coverage-1216-032014-1-0703-4a/route-017, priority-1216-073135-1-0701/route-025. Controls: priority-1216-073135-1-0701/route-022, coverage-1216-032014-1-0703-2b/route-017.
+
+### 2026-12-16 — Growth Chamber, partial exposure, exclude from compact+triplet A/B
+
+coverage-1216-070120-1-030{5,6}-growth-{1a,2b,3b,4a}, 3512add6. Compact was hard gated to Section_01, so the two B overrides did not enable the intended pair. Staging retain24 appeared but Staging descent did not. Never pool these with the corrected build. Descriptive native telemetry only:
+- 03-05 8–49 s: >50 ms counts 5/3/1/4, peaks 75.6/73.3/50.3/73.9 ms. Dedicated device misses for 22,374,400-byte requests after 14 s: 2/0/1/2.
+- 03-06 14–70 s: >50 ms counts 13/8/8/9, peaks 66.9/76.9/59.1/60.0 ms. p99 47.2/47.8/47.3/46.5 ms. No consistent tail improvement across both checkpoints.
+- c082936 enables explicit compact selection only in additional Growth Chamber and Wall sections, default unchanged. C++ section transition test passed. 65d182c0 pins corrected c5eb647d for both arms. Repeat after survey priority-1216-114320, with no change to Steam player build.

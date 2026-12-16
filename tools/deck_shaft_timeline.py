@@ -8,6 +8,8 @@ from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS, PROLOGUE_KEYS
 
 
 def pipeline_keys(run):
+    if '-0203-forest-' in run:
+        return ('ec277a7ee3ac9b15',)
     if '-0704-residual-' in run:
         return ('e09299ebb26ebb19',)
     if '-0604-streets-' in run:
@@ -39,7 +41,7 @@ def filtered_timelines(run, lines):
 def collect_shaft(client, sftp, bench, folder):
     folder = Path(folder)
     name = folder.name
-    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-(warm|triplet|reuse|residual)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
+    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0203-forest|0703-(shaft|warm)|0704-(warm|triplet|reuse|residual)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
         raise ValueError('Unexpected run name')
     root = bench.rstrip('/') + '/runs/' + name
     with sftp.open(root + '/manifest.json') as stream:

@@ -22,6 +22,7 @@ CASES = {
 
 
 CATALOG_CASES = {
+    '0203': ('Section_01', (), '100'),
     '0603': ('Section_Rooftops_2', (), '100'),
     '0604': ('Section_Streets', (), '000'),
     '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '000'),
@@ -36,6 +37,8 @@ CATALOGS = (
 
 def check_catalog(env, log, candidate, card=None):
     digest, count = CATALOGS[int(candidate)]
+    if card == '0203':
+        digest, count = ('4aab3ce9fa0e665d4b403c80bb915230be8b78e93e7a23be639873b4383046d9', 8684) if candidate else ('83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567', 8683)
     if card == 'residual-0704':
         digest, count = ('83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567', 8683) if candidate else ('9a5bb589f0d910eb3abdf6f461ed9ab5dab91b061561a016385bc7876dc06858', 8682)
     if card == 'warm-0704':
@@ -308,6 +311,10 @@ def validate(folder, card, candidate, *, embedded=None):
             raise ValueError('Unexpected retention in control')
     if card == '0502' and not (review_train_phase(folder) or {}).get('phase_matched'):
         raise ValueError('Carriage scene did not match reference')
+    if card == '0203' and catalog:
+        if (m['build_sha256'] != '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2'
+                or m['duration_s'] != 100 or m['level_asset_identity'] != ['behind_enemy_lines']):
+            raise ValueError('Wrong Forest build or scene')
     if card == '0704':
         if not m.get('flight_verified'):
             raise ValueError('Missing flight evidence')

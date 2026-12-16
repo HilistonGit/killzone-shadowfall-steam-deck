@@ -37,11 +37,25 @@ def check_catalog(env, log, candidate, card=None):
     if card == '0905' and candidate:
         digest, count = 'e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa', 8842
     location = env.get('KZSF_SHADER_CATALOG_DIR', '')
+    if location.split('/')[-2:] != ['shader-catalogs', digest]:
+        raise ValueError('Wrong catalog path')
+    check_import(log, count)
+
+
+def check_import(log, count):
     prepared = re.findall(r'^Shader catalog: preparing (\d+) supplied recipes ', log, re.M)
     accepted = re.findall(r'^Shader catalog: accepted (\d+) pipeline recipes, imported \d+ blobs;', log, re.M)
-    if (location.split('/')[-2:] != ['shader-catalogs', digest] or
+    if ('Shader catalog: NOT prepared' in log or
             prepared != [str(count)] or accepted != prepared):
         raise ValueError('Wrong catalog path or incomplete startup import')
+
+
+def check_embedded(m, log, build, count):
+    if (not re.fullmatch('[a-f0-9]{64}', build) or m['build_sha256'] != build
+            or not m.get('flight_verified') or type(count) is not int or count < 1
+            or any(k in m['overrides'] for k in ('KZSF_SHADER_CATALOG_DIR','GOW3_SHADER_CATALOG_DIR'))):
+        raise ValueError('Expected verified flight on exact packaged catalog build')
+    check_import(log, count)
 
 
 def case(card, catalog):
@@ -54,7 +68,7 @@ def case(card, catalog):
     return (CATALOG_CASES if catalog else CASES)[card]
 
 
-def controls(m, card, candidate, catalog=False):
+def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
@@ -69,7 +83,8 @@ def controls(m, card, candidate, catalog=False):
                (int(card[:2]), int(card[2:]))):
         raise ValueError('Invalid conditions')
     if catalog:
-        env.pop('KZSF_SHADER_CATALOG_DIR')
+        if not embedded:
+            env.pop('KZSF_SHADER_CATALOG_DIR')
         candidate = False
     for key in switches:
         if env.pop(key, None) != (section if candidate else None):
@@ -80,16 +95,22 @@ def controls(m, card, candidate, catalog=False):
         'gpu_clock_policy', 'capture_tool_sha256')}
 
 
-def validate(folder, card, candidate):
+def validate(folder, card, candidate, *, embedded=None):
     catalog = card.startswith('catalog-')
     card = card.removeprefix('catalog-')
+    if embedded is not None and not catalog:
+        raise ValueError('Expected a catalog case')
     section, _, expected = case(card, catalog)
     m = json.loads((folder/'manifest.json').read_bytes())
     if catalog:
-        check_catalog(m['overrides'], (folder/'catalog-startup.log').read_text(), candidate, card)
+        log = (folder/'catalog-startup.log').read_text()
+        if embedded is None:
+            check_catalog(m['overrides'], log, candidate, card)
+        else:
+            check_embedded(m, log, *embedded)
         if not m.get('flight_verified'):
             raise ValueError('Missing catalog flight evidence')
-    config = controls(m, card, candidate, catalog)
+    config = controls(m, card, candidate, catalog, embedded=embedded is not None)
     if hashlib.sha256((folder/'frames.csv').read_bytes()).hexdigest() != m['frames_sha256']:
         raise ValueError('MangoHud digest mismatch')
     temps = [json.loads(s)['max_sensor_c'] for s in (folder/'thermal.jsonl').read_text().splitlines() if s]

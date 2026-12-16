@@ -1600,10 +1600,34 @@ void PipelineCache::Sync() {
 
 namespace Shader {
 
+// Preserve the v7 layout, including each static_vector's live count. Its
+// unused inline storage can contain stale bytes from unrelated compilations.
+static auto PersistentBytes(const InfoPersistent& value) {
+    std::array<u8, sizeof(InfoPersistent)> bytes;
+    std::memcpy(bytes.data(), &value, bytes.size());
+    const auto clear_unused = [&](const auto& items) {
+        const auto stride = sizeof(items[0]);
+        const auto offset = reinterpret_cast<std::uintptr_t>(items.data()) -
+                            reinterpret_cast<std::uintptr_t>(&value);
+        const auto capacity = items.capacity();
+        ASSERT(offset <= bytes.size() && capacity <= (bytes.size() - offset) / stride);
+        if (items.size() < capacity) {
+            std::memset(bytes.data() + offset + items.size() * stride, 0,
+                        (capacity - items.size()) * stride);
+        }
+    };
+    clear_unused(value.buffers);
+    clear_unused(value.images);
+    clear_unused(value.samplers);
+    clear_unused(value.fmasks);
+    return bytes;
+}
+
 void Info::Serialize(Serialization::Archive& ar) const {
     Serialization::Writer info{ar};
 
-    info.Write(this, sizeof(InfoPersistent));
+    const auto bytes = PersistentBytes(*this);
+    info.Write(bytes.data(), bytes.size());
     info.Write(flattened_ud_buf);
     srt_info.Serialize(ar);
 }

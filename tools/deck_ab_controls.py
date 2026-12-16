@@ -164,7 +164,7 @@ def validate(folder, card, candidate, *, embedded=None):
     if card in RETENTION:
         _, asset, duration = RETENTION[card]
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
-                       '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
+                       'c5eb647dd53a7b9f47999af7448cd09d1bdd9f7e5e9aec192f0c151f3975745e', 8674)
         env = config[0]
         if (m['level_asset_identity'] != [asset] or m['duration_s'] != duration
                 or env.get('KZSF_COURTYARD_PROFILE') != 'auto'

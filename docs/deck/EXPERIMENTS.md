@@ -1695,3 +1695,7 @@ Priority 032014/073135/114320, 04-03 Tower 111. Native 68–76 s peaks end 73.89
 ### 2026-12-16 — Prison Escape validation and priority scheduling
 
 06-01 historical 032014 reached eye Z -297.457 continuously before capture ended, 073135 reached -739.103 then reset. Both rejected on rescreen. 114320 150 anchors from 252 s, Z span 0.052 minimum -207.873, 66 moving samples, X/Y span 1.20/3.974. Two confined intervals, limited starting ledge only. 252–278 s worst 5 s actual rate 28.6 FPS, p99 41.654 ms. Do not extrapolate to later traversal. Guard 48281d57 rejects departure >2 from -207.85 for this surface route only. 210 tests passed. Next priority-1216-154324 requested after original dispatch+14400 and successful completion of platform-1216-134502 including retries. 03-06 shots 66/72, 04-01 108/132 to avoid contaminating peaks.
+
+### 2026-12-16 — Rooftops_1 pressure and collector recovery
+
+SSH sessions dropped during 06-02. Deck PID 206936 and capture remained active. Reattached controllers to existing requests and collected 209 poses, 129 moving, 17.27 m X span, no rejected flight. 114320 06-02 lowest 5 s 23.8 at 14 s. 209 ms at 49.455, 186.376 ms submit overlap, no screenshot or GPL. Missing unambiguous camera phase; do not claim allocation cost for that frame. Device 22374400-byte miss near 49 s followed by 3–4 ring misses at 49.25–49.27 repeated on 032014/073135/114320. Separate 27.692 s peak 95 ms with 50 ms allocation of 48 MiB.

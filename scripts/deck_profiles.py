@@ -30,7 +30,8 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
     if mode == 'auto':
         # Keep the Wall ring through the 163 s streaming burst. Runtime
         # checks both the exact section and compact retention before extending it.
-        env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2,Section_Wall')
+        env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2,Section_Wall,Section_Maintenance')
+        env.setdefault('GOW3_BORROW32_LEVEL', 'Section_Maintenance')
         env.setdefault('GOW3_RETAIN_COMPACT_LEVEL', 'Section_Wall')
         env.setdefault('GOW3_WALL_REUSE_LEVEL', 'Section_Wall')
         # Section_01 also exists in Forest. The runtime requires two fresh

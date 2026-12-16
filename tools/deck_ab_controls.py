@@ -84,7 +84,12 @@ RETENTION = {
 }
 
 
+ELEVATOR_LAYOUT = 'h:16:12,d:16:8,h:24:4,d:24:4'
+
+
 def case(card, catalog):
+    if card == 'pool-0302' and not catalog:
+        return 'section_new_elevator', ('GOW3_STAGING_RESERVE_LAYOUT',), '000'
     if card == 'wallage-0501' and not catalog:
         return 'Section_Wall', ('GOW3_WALL_REUSE_LEVEL',), '111'
     if card in RETENTION and not catalog:
@@ -140,6 +145,8 @@ def case(card, catalog):
 def controls(m, card, candidate, catalog=False, *, embedded=False):
     section, switches, _ = case(card, catalog)
     value = '1' if card in ('ring-1001','timerpage-0401','timerpage-0701') else section
+    if card == 'pool-0302':
+        value = ELEVATOR_LAYOUT
     # case() already validated the full test name. Its final component is CCNN.
     card = card.rsplit('-',1)[-1]
     if not re.fullmatch(r'[0-9]{4}',card):
@@ -418,6 +425,14 @@ def validate(folder, card, candidate, *, embedded=None):
         if len(samples) < 11 or any(t.get('profile_lock') != 1 or t.get('engine_target_fps') != 30
                                     for t in samples):
             raise ValueError('Missing SpaceWeld gameplay pacing')
+    if card == 'pool-0302':
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       '315882ac8aa3a32d5318dac7871b3f79b047eb58d240ebe0a20eb54c472d55c8', 8683)
+        if (m['level_asset_identity'] != ['the_cassandra'] or m['duration_s'] != 53
+                or m['route']['screenshots_s'] != [2,10,14,32,49]
+                or config[0].get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or config[0].get('GOW3_TRACE_STAGING_MISSES') != '1'):
+            raise ValueError('Wrong elevator reserve comparison')
     if card == 'wallage-0501':
         check_embedded(m, (folder/'catalog-startup.log').read_text(), '21976a9d96b80fc601bea9d79ed731c268bb0c31bbaa0aaa34c4be9c0abe27c2', 8683)
         if m['level_asset_identity'] != ['across_the_wall'] or m['duration_s'] != 181:

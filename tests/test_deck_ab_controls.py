@@ -82,7 +82,7 @@ class MatchedControls(unittest.TestCase):
 
     def test_only_declared_switches_may_differ(self):
         from deck_ab_controls import case
-        for card in (*CASES, *RETENTION, 'space-0701', 'combined-0402', 'stream-0402', 'triplet-0704', 'reuse-0704', 'courtyard-0401', 'ridge-0602', 'copy-0603', 'exchange-0102', 'compact-0202', 'ring-1001'):
+        for card in (*CASES, *RETENTION, "pool-0302", 'space-0701', 'combined-0402', 'stream-0402', 'triplet-0704', 'reuse-0704', 'courtyard-0401', 'ridge-0602', 'copy-0603', 'exchange-0102', 'compact-0202', 'ring-1001'):
             section, switches, _ = case(card, False)
             point = card[-4:]
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')
@@ -98,6 +98,10 @@ class MatchedControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 controls(m, card, True)
             env.update(dict.fromkeys(switches, '1' if card == 'ring-1001' else section))
+            if card == 'pool-0302':
+                with self.assertRaises(ValueError):
+                    controls(m, card, True)
+                env['GOW3_STAGING_RESERVE_LAYOUT'] = 'h:16:12,d:16:8,h:24:4,d:24:4'
             self.assertEqual(a, controls(m, card, True))
             env['GOW3_FPS_LIMIT'] = '30'
             self.assertNotEqual(a, controls(m, card, True))

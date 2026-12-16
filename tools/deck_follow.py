@@ -280,6 +280,10 @@ def check(log, poses, mode, card=None):
             raise ValueError('Ruins route did not pass previous slide point')
     # Native coordinates alone also track a fall and respawn. The Trains sample
     # is restricted to the starting deck, unlike the Industrial shaft or zero-g.
+    # Prison Escape's measured starting ledge is at eye Z -207.85. A fall
+    # can remain continuous all the way to capture end, before any respawn.
+    if card == (6, 1) and mode == 'surface' and any(abs(z + 207.85) > 2 for _, _, z in points):
+        raise ValueError('Prison Escape camera left the starting ledge')
     if card == (4, 2) and any(abs(z - 932.12) > 2 for _, _, z in points):
         raise ValueError('Trains camera left the starting platform')
     if card == (2, 2) and any(z < 60 for _, _, z in points):

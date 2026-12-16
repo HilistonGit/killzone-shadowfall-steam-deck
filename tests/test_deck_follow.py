@@ -7,6 +7,20 @@ from deck_grounded_campaign import priority_plan, PRIORITY
 
 
 class Follow(unittest.TestCase):
+    def test_prison_continuous_fall(self):
+        def route(drop):
+            log = ''
+            rows = []
+            for i in range(24):
+                t = 252 + i/4
+                xyz = [137, 178-i/5, -207.85-drop*i]
+                log += f'BenchAnchor elapsed={t} xyz=' + ','.join(map(str,xyz)) + chr(10)
+                rows.append(dict(elapsed_since_hook_s=t, xyz=xyz))
+            return check(log, rows, 'surface', (6,1))
+        self.assertEqual(route(0)['samples'],24)
+        with self.assertRaisesRegex(ValueError, 'starting ledge'):
+            route(.5)
+
     def test_stahl_return_leg(self):
         routes, plan = priority_plan('test', 'build', 'seed', '/bench')
         run = plan['runs'][PRIORITY.index('09-05')]

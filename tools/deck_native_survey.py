@@ -71,6 +71,13 @@ def survey(root, prefix):
         a,b = SLICES[card]
         stats = native(flips,median(clocks),read('events.json'),a,b)
         evidence = read('grounded-windows.json')
+        if card == '06-01' and not evidence.get('rejected_flight'):
+            from deck_follow import check
+            try:
+                check((d/'capture-errors.log').read_text(errors='replace'),
+                      read('flight-proof.json')['poses'], 'surface', (6,1))
+            except (ValueError, KeyError, FileNotFoundError) as error:
+                evidence['rejected_flight'] = str(error)
         results[card] = dict(run=d.name, interval=[a,b], stats=stats, max_temp_c=max(temps),
                             rejection=evidence.get('rejected_flight'), anchor=evidence.get('anchor'),
                             noise=evidence.get('noise'))

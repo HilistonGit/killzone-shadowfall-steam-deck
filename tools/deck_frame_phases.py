@@ -49,7 +49,10 @@ def phases(game, errors, start_us, end_us):
         if traces:
             left = max(0, bisect_left(starts,prev)-1)
             right = bisect_left(starts,camera)
-            waits = [(a,b) for a,b,target in traces[left:right] if target > a and b > prev]
+            events = [(a,b,target) for a,b,target in traces[left:right] if b > prev or a >= prev]
+            if not events:
+                continue
+            waits = [(a,b) for a,b,target in events if target > a]
             rows[-1]['deadline_wait'] = sum(min(b,camera)-max(a,prev) for a,b in waits)
             rows[-1]['unattributed_before_camera'] = camera-prev-rows[-1]['deadline_wait']
     if not rows:
@@ -57,7 +60,15 @@ def phases(game, errors, start_us, end_us):
     def summarize(group):
         if not group:
             return dict(n=0)
-        return dict(n=len(group), **{key:median(r[key] for r in group)/1000 for key in group[0]})
+        result = dict(n=len(group), **{key:median(r[key] for r in group)/1000
+                                       for key in ('frame','before_camera','to_submit','submit','wait')})
+        if traces:
+            covered = [r for r in group if 'deadline_wait' in r]
+            result['deadline_samples'] = len(covered)
+            if covered:
+                for key in ('deadline_wait','unattributed_before_camera'):
+                    result[key] = median(r[key] for r in covered)/1000
+        return result
     return dict(total=total, all_ms=summarize(rows),
                 slow_ms=summarize([r for r in rows if r['frame'] > 50000]))
 

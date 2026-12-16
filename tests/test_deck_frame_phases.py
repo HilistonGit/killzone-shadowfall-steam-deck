@@ -39,3 +39,11 @@ class FramePhases(unittest.TestCase):
         note = 'BenchDeadline begin_us=134000 end_us=134500 target_us=120000'
         r = phases(self.game,self.errors+'\n'+note,100000,193000)
         self.assertEqual(r['slow_ms']['deadline_wait'],0)
+
+    def test_partial_deadline_coverage(self):
+        note = 'BenchDeadline begin_us=101000 end_us=104000 target_us=104000'
+        r = phases(self.game,self.errors+'\n'+note,100000,193000)
+        self.assertEqual(r['all_ms']['deadline_samples'],1)
+        self.assertEqual(r['all_ms']['deadline_wait'],3)
+        self.assertEqual(r['slow_ms']['deadline_samples'],0)
+        self.assertNotIn('deadline_wait',r['slow_ms'])

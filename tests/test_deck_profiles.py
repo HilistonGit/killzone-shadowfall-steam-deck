@@ -21,7 +21,9 @@ class DeckProfiles(unittest.TestCase):
             self.assertTrue(configure(env, dmi))
             self.assertEqual(env, {'KZSF_TIMER_LABEL_LEVEL': 'Courtyard,Tower,Section_Base,Section_01,Section_Rooftops_2',
                                    'GOW3_EPILOGUE_COPY': '1',
-                                   'GOW3_RETAIN_TRIPLET_LEVEL': 'Section_Rooftops_2',
+                                   'GOW3_RETAIN_TRIPLET_LEVEL': 'Section_Rooftops_2,Section_Wall',
+                                   'GOW3_RETAIN_COMPACT_LEVEL': 'Section_Wall',
+                                   'GOW3_WALL_REUSE_LEVEL': 'Section_Wall',
                                    'GOW3_GUARDED_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing,Section_Childhood',
                                    'GOW3_DIRECT_COPY_LEVEL': 'Courtyard,Tower,Section_Growth_Chamber,Section_Wall,Section_Landing,Section_Childhood'})
             explicit = {'KZSF_COURTYARD_PROFILE': 'auto', 'GOW3_PAD_FILE': 'test'}
@@ -29,7 +31,7 @@ class DeckProfiles(unittest.TestCase):
             self.assertEqual({k:explicit[k] for k in env}, env)
             diagnostic = {'KZSF_COURTYARD_PROFILE': '1'}
             self.assertTrue(configure(diagnostic, dmi))
-            for key in ('GOW3_RETAIN_TRIPLET_LEVEL', 'GOW3_EPILOGUE_COPY'):
+            for key in ('GOW3_RETAIN_TRIPLET_LEVEL', 'GOW3_EPILOGUE_COPY', 'GOW3_WALL_REUSE_LEVEL', 'GOW3_RETAIN_COMPACT_LEVEL'):
                 self.assertNotIn(key, diagnostic)
                 custom = {key: '0'}
                 self.assertTrue(configure(custom, dmi))

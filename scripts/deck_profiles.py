@@ -28,7 +28,11 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
     # Timer labels can be useful independently of either resource copy path.
     timers = sections + ',Section_Base,Section_01,Section_Rooftops_2' if mode == 'auto' else sections
     if mode == 'auto':
-        env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2')
+        # Keep the Wall ring through the 163 s streaming burst. Runtime
+        # checks both the exact section and compact retention before extending it.
+        env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2,Section_Wall')
+        env.setdefault('GOW3_RETAIN_COMPACT_LEVEL', 'Section_Wall')
+        env.setdefault('GOW3_WALL_REUSE_LEVEL', 'Section_Wall')
         # Section_01 also exists in Forest. The runtime requires two fresh
         # epilogue asset opens before enabling copies on a new section object.
         env.setdefault('GOW3_EPILOGUE_COPY', '1')

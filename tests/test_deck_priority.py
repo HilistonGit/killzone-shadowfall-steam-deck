@@ -66,6 +66,16 @@ class Survey(unittest.TestCase):
             with self.assertRaises(ValueError):
                 coverage_ready(root, 'priority-1215-224448')
 
+    def test_screenshots_bracket_streaming(self):
+        routes, plan = priority_plan('trial', 'build', 'seed', '/bench')
+        for point, a, b in [('0306', 68, 71), ('0401', 114, 129)]:
+            run = next(r for r in plan['runs'] if r['name'].endswith('-'+point))
+            times = routes[run['scenario']]['screenshots_s']
+            self.assertEqual(times, sorted(set(times)))
+            self.assertFalse(any(a <= t <= b for t in times))
+            self.assertTrue(any(a-10 <= t < a for t in times))
+            self.assertTrue(any(b < t <= b+5 for t in times))
+
     def test_batch(self):
         routes, plan = priority_plan('suite', 'build', 'seed', '/bench')
         self.assertTrue(plan['archive_extra_recipes'])

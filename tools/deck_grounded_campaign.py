@@ -214,6 +214,13 @@ def _campaign_plan(prefix, build, seed, directory, cards, guard_trains):
         if card in ('01-01', '03-01', '08-01', '09-04'):
             # Video only until reviewed. No skip or steering during playback.
             scene['capture'] = []
+        # Keep the Growth 69.65 s and Courtyard 115-129 s spikes clear of capture work.
+        if card in ('03-06', '04-01'):
+            shift = {69: 66, 70: 72} if card == '03-06' else {120: 132}
+            shots = {shift.get(t, t) for t in scene['screenshots_s']}
+            if card == '04-01':
+                shots.add(108)
+            scene['screenshots_s'] = sorted(shots)
         if card == '04-02' and guard_trains:
             env['GOW3_BENCH_PLAYER_GUARD'] = '1'
         run['scenario'] = directory.rstrip('/') + '/' + name + '.route.json'

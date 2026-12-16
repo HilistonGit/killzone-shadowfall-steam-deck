@@ -34,6 +34,7 @@ struct PlatformRetention {
 };
 
 inline std::atomic<bool> retain_triplet_section{false};
+inline std::atomic<bool> retain_episode_ring{false};
 inline std::atomic<bool> retain_compact_section{false};
 inline std::atomic<bool> retain_descent_section{false};
 inline std::atomic<bool> retain_device64_section{false};
@@ -98,6 +99,9 @@ inline void Enter(const char* section, bool epilogue = false) {
     const char* selected = std::getenv("KZSF_TIMER_LABEL_LEVEL");
     const char* restrict_writer = std::getenv("GOW3_CONSTANT_LABEL_WRITER_ONLY");
     const bool scoped = epilogue && section && !std::strcmp(section, "Section_01");
+    const char* episode_ring = std::getenv("GOW3_EPILOGUE_RING");
+    retain_episode_ring.store(scoped && !forced && episode_ring && !std::strcmp(episode_ring, "1"),
+                              std::memory_order_relaxed);
     const bool guarded = !forced && (scoped || MatchesSection(std::getenv("GOW3_GUARDED_COPY_LEVEL"), section));
     guarded_copy_section.store(guarded, std::memory_order_relaxed);
     direct_copy_section.store(guarded && (scoped || MatchesSection(std::getenv("GOW3_DIRECT_COPY_LEVEL"), section)),

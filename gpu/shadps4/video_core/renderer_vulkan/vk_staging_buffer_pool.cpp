@@ -487,7 +487,15 @@ void StagingBufferPool::TickFrame() {
         // Industrial traverses a shaft ~1250 frames after the initial burst.
         // Trim excess at the normal age, then keep at most eight existing blocks longer.
         const bool compact = device && KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
-        if (compact || (device && KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed))) {
+        if (device && KzsfLevelProfile::retain_episode_ring.load(std::memory_order_relaxed)) {
+            // Epilogue reuses up to six additional blocks after 697-713 ticks.
+            // Retain existing blocks only, with no change to GPU retirement checks.
+            TrimRing(rings[i], std::max<u64>(10, keep_device_blocks), device_ring_idle_frames);
+            TrimRing(rings[i], keep_device_blocks, std::max<u64>(800, device_ring_idle_frames));
+            if (TraceStagingMisses() && frame % 150 == 0)
+                std::printf("Staging epilogue: frame=%llu ring=%zu\n",
+                            (unsigned long long)frame, rings[i].blocks.size());
+        } else if (compact || (device && KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed))) {
             TrimRing(rings[i], std::max<u64>(8, keep_device_blocks), device_ring_idle_frames);
             TrimRing(rings[i], keep_device_blocks, std::max<u64>(compact ? 1300 : 1600, device_ring_idle_frames));
         } else {

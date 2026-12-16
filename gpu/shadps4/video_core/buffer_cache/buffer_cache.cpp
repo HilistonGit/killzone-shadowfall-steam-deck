@@ -410,6 +410,9 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
         auto* sample = ReadbackSample::active;
         if (sample) {
             sample->padded = total_size_bytes;
+            sample->ranges = copies.size();
+            sample->first_address = arena_base + copies.front().srcOffset;
+            sample->first_bytes = copies.front().size;
             sample->finish_begin = ReadbackSample::Now();
         }
 #endif
@@ -432,7 +435,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
 }
 
 namespace {
-// gow3: GOW3_BUFFER_STATS=1 РІР‚вЂќ how buffer bindings reach the GPU, by guest region (256 MiB),
+// gow3: GOW3_BUFFER_STATS=1 Р Р†Р вЂљРІР‚Сњ how buffer bindings reach the GPU, by guest region (256 MiB),
 // printed every 5 s: small read-only copies into the stream buffer, arena bindings, and the
 // bytes those re-upload after CPU writes. Input for engine-level short paths.
 struct BufferStats {

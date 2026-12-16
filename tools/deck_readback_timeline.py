@@ -13,15 +13,21 @@ def analyze(game, errors, pid, origin, lo, hi):
         raise ValueError('Missing or unordered flips')
     cameras = sorted(map(int, re.findall(r'LatencyGuestCamera seq=\d+ ts_us=(\d+)', errors)))
     rows = []
-    pattern = r'^BenchReadbackHex((?: [0-9a-f]{16}){11})$'
+    pattern = r'^BenchReadbackHex((?: [0-9a-f]{16}){11}(?:(?: [0-9a-f]{16}){3})?)$'
     samples = re.findall(pattern, errors, re.M)
     if not samples or len(samples) != errors.count('BenchReadbackHex'):
         raise ValueError('Missing or truncated readback samples')
     for line in samples:
-        a,b,c,d,e,f,pc,addr,size,write,tid = (int(x,16) for x in line.split())
+        a,b,c,d,e,f,pc,addr,size,write,tid,*detail = (int(x,16) for x in line.split())
         if not (a <= b <= e <= f and f-a >= 2000 and write in (0,1) and
                 ((not size and not c and not d) or (size and b <= c <= d <= e))):
             raise ValueError('Invalid readback timeline')
+        ranges,first,length = detail or (None,None,None)
+        if detail and ((not size and any(detail)) or
+                       (size and (not ranges or not length or
+                                  ((length+63)//64+ranges-1)*64 > size or
+                                  (ranges == 1 and (length+63)//64*64 != size)))):
+            raise ValueError('Invalid source ranges')
         t = (a-origin)/1e6
         if not lo <= t < hi:
             continue
@@ -38,6 +44,8 @@ def analyze(game, errors, pid, origin, lo, hi):
                 phase = 'multi-frame'
         rows.append(dict(at_s=round(t,6), main=tid==pid, tid=tid, site=hex(pc),
                          address=hex(addr), write=bool(write), padded_bytes=size,
+                         ranges=ranges, first_address=hex(first) if ranges else None,
+                         first_bytes=length if ranges else None,
                          frame_ms=frame_ms, frame_end_us=flips[i] if frame_ms is not None else None,
                          phase=phase, total_ms=(f-a)/1000,
                          queue_ms=(b-a)/1000, finish_ms=(d-c)/1000,

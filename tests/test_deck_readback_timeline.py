@@ -6,11 +6,20 @@ from deck_readback_timeline import analyze, summarize
 
 
 class Timings(unittest.TestCase):
-    def run_sample(self, times, size=64):
+    def run_sample(self, times, size=64, detail=()):
         game = 'LatencyFrame ts_us=10000\nLatencyFrame ts_us=70000'
         errors = 'LatencyGuestCamera seq=1 ts_us=40000\nBenchReadbackHex'
-        errors += ''.join(f' {v:016x}' for v in (*times,123,456,size,1,7))
+        errors += ''.join(f' {v:016x}' for v in (*times,123,456,size,1,7,*detail))
         return analyze(game, errors, 7, 0, 0, 1)[0]
+
+    def test_source_range(self):
+        times = [11000,15000,16000,22000,27000,30000]
+        self.assertIsNone(self.run_sample(times)['ranges'])
+        r = self.run_sample(times,64,(1,0x1000,8))
+        self.assertEqual((r['ranges'],r['first_address'],r['first_bytes']), (1,'0x1000',8))
+        for bad in [(1,0,65),(2,0,8),(1,0,0),(1,0)]:
+            with self.assertRaises(ValueError):
+                self.run_sample(times,64,bad)
 
     def test_components(self):
         r = self.run_sample([11000,15000,16000,22000,27000,30000])

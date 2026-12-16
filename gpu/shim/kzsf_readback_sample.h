@@ -21,13 +21,15 @@ inline Word Now() {
 }
 struct Request {
     Word start = Now(), execute{}, finish_begin{}, finish_end{}, done{}, padded{};
+    Word ranges{}, first_address{}, first_bytes{};
     void Report(Word address, bool writing) const {
         const Word end = Now();
         if (end - start < 2000) return;
-        char line[256] = "BenchReadbackHex";
+        char line[320] = "BenchReadbackHex";
         auto* p = line + sizeof("BenchReadbackHex") - 1;
         const Word fields[] = {start, execute, finish_begin, finish_end, done, end,
-                               site, address, padded, Word(writing), Word(gettid())};
+                               site, address, padded, Word(writing), Word(gettid()),
+                               ranges, first_address, first_bytes};
         for (auto v : fields) {
             *p++ = ' ';
             for (int shift = 60; shift >= 0; shift -= 4)

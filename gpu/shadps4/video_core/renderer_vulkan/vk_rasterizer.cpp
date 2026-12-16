@@ -9,6 +9,7 @@
 #include "gow3_settings.h"
 #include "gow3_toggles.h"
 #include "kzsf_level_profile.h"
+#include "kzsf_grain_probe.h"
 #include "kzsf_tile_probe.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "video_core/renderer_vulkan/vk_lighting_test.h"
@@ -1525,6 +1526,16 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
         if (visibility_pool) cmdbuf.endQuery(visibility_pool, visibility_query);
     });
+#ifdef KZSF_GRAIN_PROBE
+    if (const auto* grain = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+        grain && (grain->pgm_hash == 0xb2442128 || grain->pgm_hash == 0xf6e9c7fe)) {
+        std::fprintf(stderr, "GrainDraw %llu %llx %llx %x %u %d\n", GrainProbe::Now(),
+                     (unsigned long long)grain->pgm_hash,
+                     (unsigned long long)regs.color_buffers[0].Address(),
+                     unsigned(regs.color_target_mask.raw & 15),
+                     unsigned(regs.blend_control[0].enable), gettid());
+    }
+#endif
     if (FrameCapture::Active()) {
         const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
         FrameCapture::Draw(vs_info.pgm_hash, ps ? ps->pgm_hash : 0, num_indices, num_instances);
@@ -2826,6 +2837,16 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
         prepared = &local_stage; // valid only until this BindTextures call returns
     }
     const u32 first_image_idx = image_infos.size();
+#ifdef KZSF_GRAIN_PROBE
+    if (stage.pgm_hash == 0xb2442128 && stage.images.size() == 2) {
+        const auto lut = prepared ? prepared->image_sharps[1] : stage.images[1].GetSharp(stage);
+        if (lut.width == 127 && lut.height == 0 &&
+            lut.GetDataFmt() == AmdGpu::DataFormat::Format8_8_8_8 && lut.Address()) {
+            GrainProbe::Prefix("bind", lut.Address(), reinterpret_cast<void*>(lut.Address()),
+                               u32(lut.tiling_index), u32(lut.pitch + 1));
+        }
+    }
+#endif
     TextureSet* set_slot = nullptr;
     if (!on_helper && BindTexturesFromSet(stage, prepared, first_image_idx, barrier, set_slot)) {
         // Descriptor writes: one per image (no mip arrays in a memoized set).

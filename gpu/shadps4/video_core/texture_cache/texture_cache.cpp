@@ -1,4 +1,5 @@
 #include <unordered_map>
+#include "kzsf_grain_probe.h"
 #include "gow3_streaming_diag.h"
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -1919,6 +1920,14 @@ void TextureCache::RefreshImage(Image& image, std::span<const u8> owned) {
     {
         Gow3Stats::Timer timer{Gow3Stats::t_upload_record};
         ZoneScopedN("TextureUploadRecord");
+#ifdef KZSF_GRAIN_PROBE
+        if (image.info.size.width == 128 && image.info.size.height == 1 &&
+            image.info.guest_size >= 512 && (owned.empty() || owned.size() >= 512)) {
+            const auto addr = image.info.guest_address;
+            GrainProbe::Prefix(owned.empty() ? "upload" : "owned", addr,
+                owned.empty() ? reinterpret_cast<const void*>(addr) : owned.data(), 0, 0);
+        }
+#endif
         runtime.UploadImage(&image, buffer, image_copies);
         // The batch budget tracks the full source range prepared for a recorded upload.
         Gow3Stats::image_upload_bytes.fetch_add(image.info.guest_size, std::memory_order_relaxed);

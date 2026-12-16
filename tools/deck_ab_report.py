@@ -337,6 +337,20 @@ def first_flip_evidence(folder, key, origin):
                 all(x['end_from_flip_ms'] < 0 for x in stages))
 
 
+def reclaimable_context(samples):
+    """Kernel reclaimable slab is a potential confounder, not a measure of game RAM."""
+    series = []
+    for sample in samples:
+        kib = (sample.get('system_memory_kib') or {}).get('SReclaimable')
+        if isinstance(kib, (int,float)) and kib >= 0:
+            series.append((sample['elapsed_s'], kib / 1024))
+    if not series:
+        return None
+    peak = max(series, key=lambda x:x[1])
+    return dict(samples=len(series), first_mib=series[0][1], last_mib=series[-1][1],
+                peak_mib=peak[1], peak_s=peak[0], rise_from_start_mib=peak[1]-series[0][1])
+
+
 def report(folder, windows, card=None):
     def read(name):
         return json.loads((folder / name).read_bytes())
@@ -368,6 +382,7 @@ def report(folder, windows, card=None):
         evidence = [dict(target_stages(errors, origin, key, windows),
                          full_session=first_flip_evidence(folder, key, origin)) for key in keys]
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
+                kernel_reclaimable=reclaimable_context(samples),
                 shaft=shaft_misses(game, origin) if card in ('shaft-0703', 'warm-0703') else None,
                 full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402','copy-0603') else None,
                 windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},

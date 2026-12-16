@@ -54,7 +54,10 @@ def audit(folder, build):
 
 def check_scope(events, log, epilogue):
     """Both shared-section tests currently enter Section_01 during capture."""
-    if audit_events(events, epilogue=epilogue) != ['', 'Section_01']:
+    # A new scene manager can appear before its section object is populated.
+    # Require only verified empty resets before the one nonempty entry.
+    history = audit_events(events, epilogue=epilogue)
+    if history[-1] != 'Section_01' or any(history[:-1]):
         raise ValueError('Expected a single fresh section entry')
     lines = [r['event'] for r in events if r['phase'] == 'capture']
     evidence = 3 if epilogue else 0

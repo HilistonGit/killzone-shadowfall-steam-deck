@@ -34,6 +34,15 @@ class Profiles(unittest.TestCase):
             lines = [r['event'] for r in rows[2:]]
             log = '\n'.join([scope, *lines])
             check_scope(rows, log, epi)
+            resets = history(('', '000'), ('', '000'), ('Section_01', '111' if epi else '100'))
+            for hit in resets[:4]:
+                hit['phase'] = 'setup'
+            check_scope(resets, log, epi)
+            other = history(('', '000'), ('Tower', '111'), ('Section_01', '111' if epi else '100'))
+            for hit in other[:4]:
+                hit['phase'] = 'setup'
+            with self.assertRaises(ValueError):
+                check_scope(other, log, epi)
             for bad in (lines, [*lines,scope], [scope,scope,*lines]):
                 with self.assertRaises(ValueError):
                     check_scope(rows, '\n'.join(bad), epi)

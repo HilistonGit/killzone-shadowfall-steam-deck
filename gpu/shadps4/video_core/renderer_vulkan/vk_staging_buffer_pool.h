@@ -72,6 +72,7 @@ private:
         u64 first_use_deadline = 0;
         bool quick_retire = false;
         bool train_pair = false;
+        bool exchange_spare = false;
     };
 
     static constexpr size_t NUM_TYPES = 3;
@@ -95,6 +96,7 @@ private:
     std::array<std::vector<LargeBuffer>, NUM_TYPES> large_caches;
     bool unified_reserve = false;
     unsigned train_pair_step = 0;
+    u64 exchange_start = 0;
     u64 frame = 0;
 };
 

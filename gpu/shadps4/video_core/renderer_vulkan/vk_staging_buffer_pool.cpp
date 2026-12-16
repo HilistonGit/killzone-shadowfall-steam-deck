@@ -344,6 +344,18 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
                     (unsigned long long)frame, unsigned(type));
     }
     // No further CPU writes once the first consumer claims the buffer.
+    if (best->exchange_spare) {
+        if (TraceStagingMisses())
+            std::printf("Exchange spare: claim type=%u frame=%llu size=%llu remaining=%llu\n",
+                        unsigned(type), (unsigned long long)frame, (unsigned long long)size,
+                        (unsigned long long)best->warm_remaining);
+        best->exchange_spare = false;
+        best->warm_remaining = 0;
+    }
+    if (!exchange_start && frame && !unified_reserve && type == MemoryType::DeviceLocal &&
+        size == 22374400 && KzsfLevelProfile::prepare_exchange_pair.load(std::memory_order_relaxed)) {
+        exchange_start = frame;
+    }
     if (best->train_pair) {
         std::printf("Trains pair: claim type=%u frame=%llu size=%llu remaining=%llu\n",
                     unsigned(type), (unsigned long long)frame, (unsigned long long)size,
@@ -395,6 +407,44 @@ void StagingBufferPool::TickFrame() {
     ++frame;
     // Only the pool owner mutates cache entries. Normal trimming and GPU ticks apply.
     auto& host = large_caches[u32(MemoryType::HostUncached)];
+    if (exchange_start) {
+        const auto elapsed = frame - exchange_start;
+        const bool active = KzsfLevelProfile::prepare_exchange_pair.load(std::memory_order_relaxed);
+        if (!active || elapsed <= 91) {
+            for (auto type : {MemoryType::HostUncached, MemoryType::DeviceLocal}) {
+                auto& cache = large_caches[u32(type)];
+                constexpr u64 bytes = 24 * 1_MB;
+                const bool mapped = type == MemoryType::HostUncached;
+                if (active && (elapsed == 60 || elapsed == 90)) {
+                    const auto count = std::count_if(cache.begin(), cache.end(), [](const auto& b) {
+                        return b.buffer->SizeBytes() == 24 * 1_MB;
+                    });
+                    if (KzsfLevelProfile::ExchangeSpareDue(elapsed, mapped, count)) {
+                        cache.emplace_back(LargeBuffer{
+                            .buffer = std::make_unique<VideoCore::Buffer>(
+                                instance, 0, bytes, type, "StagingBufferPool:Exchange"),
+                            .tick = 0, .last_used_frame = frame, .held = false,
+                            .warm_remaining = mapped ? bytes : 0, .exchange_spare = true});
+                        if (TraceStagingMisses())
+                            std::printf("Exchange spare: start type=%u frame=%llu\n",
+                                        unsigned(type), (unsigned long long)frame);
+                    }
+                }
+                for (auto& b : cache) {
+                    if (!b.exchange_spare) continue;
+                    if (!active) {
+                        b.exchange_spare = false;
+                        b.warm_remaining = 0;
+                    } else if (b.warm_remaining && b.buffer->mapped_data.size() >= bytes) {
+                        constexpr u64 chunk = 1_MB;
+                        std::memset(b.buffer->mapped_data.data() + bytes - b.warm_remaining, 0, chunk);
+                        b.warm_remaining -= chunk;
+                    }
+                }
+            }
+        }
+        if (!active) exchange_start = 0;
+    }
     // 04-02 requests both buffers on the same frame ~17 s after section entry.
     // Allocate on separate ticks and touch only the unclaimed mapped upload.
     const bool trains = !unified_reserve &&
@@ -591,9 +641,18 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
     const bool platform = &cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
                           KzsfLevelProfile::retain_platform_section.load(std::memory_order_relaxed);
     KzsfLevelProfile::PlatformRetention platform_budget;
+    unsigned exchange_kept = 0;
+    const bool exchange = exchange_start && frame - exchange_start < 1650 &&
+        (&cache == &large_caches[u32(MemoryType::DeviceLocal)] ||
+         &cache == &large_caches[u32(MemoryType::HostUncached)]);
     unsigned kept24 = 0;
     std::erase_if(cache, [this, idle_frames, retained, descent32, descent64, triplet, &kept24,
-                          platform, &platform_budget](const LargeBuffer& entry) {
+                          platform, &platform_budget, exchange, &exchange_kept](const LargeBuffer& entry) {
+        if (exchange && exchange_kept < 2 && !entry.reserved && !entry.quick_retire &&
+            !entry.first_use_deadline && entry.buffer->SizeBytes() == 24 * 1_MB) {
+            ++exchange_kept;
+            return false;
+        }
         if (platform && !entry.reserved && !entry.held && !entry.quick_retire &&
             !entry.first_use_deadline &&
             platform_budget.Keep(entry.buffer->SizeBytes(), frame - entry.last_used_frame)) {

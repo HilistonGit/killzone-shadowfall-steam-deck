@@ -17,6 +17,13 @@ inline std::atomic<bool> prepare_train_pair{false};
 inline std::atomic<bool> retain_platform_section{false};
 inline std::atomic<bool> retain_train_stream{false};
 inline std::atomic<bool> retain_exchange_ring{false};
+inline std::atomic<bool> prepare_exchange_pair{false};
+
+// The first 21.34 MiB upload precedes two concurrent ones by 850-1450 pool ticks.
+// Only provision a second buffer when an exact size class is already in use.
+inline bool ExchangeSpareDue(std::uint64_t elapsed, bool host, unsigned count) {
+    return elapsed == (host ? 60u : 90u) && count == 1;
+}
 
 // Per-trim budget, only for previously allocated device blocks. No new reservation.
 struct PlatformRetention {
@@ -72,6 +79,10 @@ inline void Enter(const char* section, bool epilogue = false) {
     prepare_train_pair.store(
         section && std::strcmp(section, "Trains") == 0 &&
         MatchesSection(std::getenv("GOW3_PREPARE_PAIR_LEVEL"), section),
+        std::memory_order_relaxed);
+    prepare_exchange_pair.store(
+        !epilogue && section && !std::strcmp(section, "Section_Exchange") &&
+        MatchesSection(std::getenv("GOW3_EXCHANGE_PAIR_LEVEL"), section),
         std::memory_order_relaxed);
     retain_exchange_ring.store(
         !epilogue && section && !std::strcmp(section, "Section_Exchange") &&

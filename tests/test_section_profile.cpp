@@ -4,6 +4,17 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    setenv("GOW3_EXCHANGE_PAIR_LEVEL", "Section_Exchange,Trains", 1);
+    Enter("Section_Exchange");
+    assert(prepare_exchange_pair.load());
+    assert(ExchangeSpareDue(60, true, 1) && ExchangeSpareDue(90, false, 1));
+    assert(!ExchangeSpareDue(60, false, 1) && !ExchangeSpareDue(90, true, 1));
+    assert(!ExchangeSpareDue(60, true, 2) && !ExchangeSpareDue(90, false, 0));
+    Enter("Trains");
+    assert(!prepare_exchange_pair.load());
+    Enter("Section_Exchange", true);
+    assert(!prepare_exchange_pair.load());
+    unsetenv("GOW3_EXCHANGE_PAIR_LEVEL");
     unsetenv("GOW3_RETAIN_COMPACT_LEVEL");
     setenv("GOW3_WALL_REUSE_LEVEL", "Section_Wall,Section_Growth_Chamber", 1);
     Enter("Section_Wall");

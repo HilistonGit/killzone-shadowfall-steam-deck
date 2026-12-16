@@ -6,6 +6,19 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_train_pairing_keeps_missing_present_separate_from_camera(self):
+        from deck_ab_report import paired_train_response
+        p = dict(rx=255, response_in_commanded_direction=True, camera_response_ms=23,
+                 completion_observed_ms=54)
+        q = dict(p, rx=0, camera_response_ms=18, completion_observed_ms=None)
+        r = paired_train_response([(55.01, p), (57.02, q)], [(57.01, dict(q, camera_response_ms=20))])
+        self.assertEqual(r['camera_response_ms']['median_delta_ms'], 2)
+        self.assertIsNone(r['completion_observed_ms']['median_delta_ms'])
+        with self.assertRaises(ValueError):
+            paired_train_response([(55, q)], [])
+        with self.assertRaises(ValueError):
+            paired_train_response([(55, p), (55.02, p)], [])
+
     def test_shaft_requires_early_device_misses_and_complete_coverage(self):
         from deck_ab_report import shaft_misses
         flip = lambda s: f'LatencyFrame ts_us={s*1000000}\n'

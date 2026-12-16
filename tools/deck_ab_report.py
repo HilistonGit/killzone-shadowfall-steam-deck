@@ -27,6 +27,58 @@ WINDOWS = {
 WINDOWS['copy-0402'] = WINDOWS['timer-0402']
 
 
+def paired_train_response(a, b):
+    """Match stick commands by scheduled second and direction, never by list index."""
+    def index(rows):
+        result = {}
+        for seconds, pulse in rows:
+            slot = round(seconds)
+            if slot not in (*range(55, 70, 2), *range(73, 96, 2)):
+                continue
+            if abs(seconds-slot) > .15 or pulse['rx'] != (255 if slot % 4 == 3 else 0):
+                raise ValueError('Trains command timing or direction mismatch')
+            if slot in result:
+                raise ValueError('Duplicate Trains command')
+            result[slot] = pulse
+        return result
+
+    left, right = index(a), index(b)
+    result = dict(commands=[len(left), len(right)])
+    for key in ('camera_response_ms', 'completion_observed_ms'):
+        pairs = []
+        for slot in sorted(left.keys() & right.keys()):
+            pulses = left[slot], right[slot]
+            if not all(p.get('response_in_commanded_direction') is True for p in pulses):
+                continue
+            values = [p.get(key) for p in pulses]
+            if all(type(v) in (float, int) and math.isfinite(v) and v >= 0 for v in values):
+                pairs.append((slot, *values))
+        result[key] = dict(pairs=pairs, median_delta_ms=median(y-x for _,x,y in pairs) if pairs else None)
+    return result
+
+
+def train_latency_report(folders, build, count):
+    from deck_ab_controls import validate, check_embedded
+    if len(folders) != 2:
+        raise ValueError('Expected Trains A and B')
+    configs, commands, hashes = [], [], set()
+    for folder, candidate in zip(folders, (False, True)):
+        configs.append(validate(folder, '0402', candidate))
+        manifest = json.loads((folder/'manifest.json').read_bytes())
+        check_embedded(manifest, (folder/'catalog-startup.log').read_text(), build, count)
+        hashes.add(manifest['frames_sha256'])
+        samples = json.loads((folder/'telemetry.json').read_bytes())
+        clocks = [s['monotonic_ns']/1e9 - s['elapsed_s'] for s in samples]
+        if max(clocks)-min(clocks) > .005:
+            raise ValueError('Unstable response clock')
+        origin = median(clocks)
+        pulses = json.loads((folder/'input-camera-latency-review.json').read_bytes())['pulses']
+        commands.append([(p['input_us']/1e6-origin, p) for p in pulses])
+    if configs[0] != configs[1] or len(hashes) != 2:
+        raise ValueError('Mismatched or repeated Trains capture')
+    return paired_train_response(*commands)
+
+
 def shaft_misses(game, origin):
     '''Bracket allocation requests by native flips. Log order is not a GPU duration.'''
     previous = None
@@ -267,6 +319,10 @@ def report(folder, windows, card=None):
 
 if __name__ == '__main__':
     card = sys.argv[1]
+    if card == 'latency-0402':
+        print(json.dumps(train_latency_report(list(map(Path, sys.argv[4:])), sys.argv[2], int(sys.argv[3])),
+                         indent=2, allow_nan=False))
+        sys.exit(0)
     folders = list(map(Path, sys.argv[2:]))
     compare(card, folders)
     print(json.dumps([report(f, WINDOWS[card], card) for f in folders], indent=2, allow_nan=False))

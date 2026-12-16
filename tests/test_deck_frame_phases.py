@@ -57,3 +57,11 @@ class FramePhases(unittest.TestCase):
         r = phases(self.game,self.errors+chr(10)+note,100000,193000)
         self.assertEqual(r['peak']['phases_ms']['deadline_wait'],14)
         self.assertEqual(r['peak']['phases_ms']['to_submit'],16)
+
+    def test_submit_beginning_after_flip_does_not_hide_peak(self):
+        extra = 'LatencySubmitDone ts_us=197000 release_us=197015 wait_at_end=1 previous_done_us=197000 submitted_us=197015'
+        r = phases(self.game+extra,self.errors,100000,193000)
+        self.assertEqual(r['peak']['phases_ms']['wait'],17)
+        ambiguous = extra.replace('197000','190000').replace('submitted_us=197015','submitted_us=191000')
+        r = phases(self.game+ambiguous,self.errors,100000,193000)
+        self.assertIsNone(r['peak']['phases_ms'])

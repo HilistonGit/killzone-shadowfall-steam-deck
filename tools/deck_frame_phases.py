@@ -27,6 +27,17 @@ def phases(game, errors, start_us, end_us):
         j = bisect_left(flips, t-5000)
         if j < len(flips) and flips[j] <= t+5000 and bisect_left(flips,t+5001) == j+1:
             matched.setdefault(j, []).append(i)
+    # A second SubmitDone can begin after this flip and finish within 5 ms.
+    # Exclude it only if one wait actually spans the flip. Never pick the
+    # nearest timestamp among competing waits or bridge skipped submissions.
+    for j, indices in matched.items():
+        if len(indices) > 1:
+            tick = flips[j]
+            active = [i for i in indices if submits[i][0] <= tick]
+            if len(active) == 1:
+                entry, release, submitted = submits[active[0]]
+                if entry <= submitted <= tick <= release:
+                    matched[j] = active
     total = 0
     peak = None
     rows = []

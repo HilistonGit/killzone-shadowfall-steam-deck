@@ -33,7 +33,7 @@ class MatchedControls(unittest.TestCase):
 
     def test_only_declared_switches_may_differ(self):
         from deck_ab_controls import case
-        for card in (*CASES, *RETENTION, 'combined-0402', 'compact-0202', 'ring-1001'):
+        for card in (*CASES, *RETENTION, 'space-0701', 'combined-0402', 'compact-0202', 'ring-1001'):
             section, switches, _ = case(card, False)
             point = card[-4:]
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')

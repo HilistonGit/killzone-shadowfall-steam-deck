@@ -81,6 +81,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'space-0701' and not catalog:
+        return 'Section_SpaceWeld', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card in ('copy-0402', 'combined-0402') and not catalog:
         return 'Trains', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'timer-0402' and not catalog:
@@ -95,7 +97,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -146,6 +148,19 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
+    if card == 'space-0701':
+        check_import((folder/'catalog-startup.log').read_text(), 8674)
+        env = config[0]
+        if (m['build_sha256'] != '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2'
+                or m['level_asset_identity'] != ['the_spire'] or m['duration_s'] != 178
+                or any(k in env for k in ('GOW3_DISJOINT_TIMER_LABEL_WRITE',
+                                           'KZSF_SHADER_CATALOG_DIR','GOW3_SHADER_CATALOG_DIR'))):
+            raise ValueError('Unexpected SpaceWeld controls')
+        series = json.loads((folder/'native-pacing-series.json').read_bytes())
+        samples = [v['state'] for v in series if 110 <= v['elapsed_s'] <= 174]
+        if len(samples) < 11 or any(t.get('profile_lock') != 1 or t.get('engine_target_fps') != 30
+                                    for t in samples):
+            raise ValueError('Missing SpaceWeld gameplay pacing')
     if card in RETENTION:
         _, asset, duration = RETENTION[card]
         check_embedded(m, (folder/'catalog-startup.log').read_text(),

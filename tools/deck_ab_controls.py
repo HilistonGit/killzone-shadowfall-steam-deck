@@ -91,6 +91,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'copy-0603' and not catalog:
+        return 'Section_Rooftops_2', ('GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'ridge-0602' and not catalog:
         return 'Section_Rooftops_1', ('GOW3_RETAIN_DESCENT_LEVEL',), '000'
     if card == 'courtyard-0401' and not catalog:
@@ -185,6 +187,14 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
+    if card == 'copy-0603':
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
+        if (m['level_asset_identity'] != ['escape'] or m['duration_s'] != 100
+                or not m.get('flight_verified') or config[0].get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or any(k in config[0] for k in ('GOW3_DISJOINT_TIMER_LABEL_WRITE',
+                    'GOW3_COPY_DISJOINT_SOURCE','KZSF_TIMER_LABEL_LEVEL','GOW3_CONSTANT_LABEL_WRITER_ONLY'))):
+            raise ValueError('Wrong Rooftops copy controls')
     if card in ('courtyard-0401','ridge-0602'):
         asset, duration = ('escape',73) if card == 'ridge-0602' else ('terrorist_attack',197)
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
@@ -255,7 +265,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card in ('stream-0402','courtyard-0401') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
+    baseline = expected if catalog or card in ('stream-0402','courtyard-0401') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

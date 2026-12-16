@@ -12,6 +12,7 @@ from deck_childhood import window
 from deck_visible_stalls import clock_alignment, review
 
 WINDOWS = {
+    'copy-0603': [(14,19),(14,69),(25,31),(48,69)],
     'ridge-0602': [(14,68),(14,20),(25,31),(47,53)],
     'courtyard-0401': [(113,120),(115,129),(130,190)],
     'space-0701': [(110,120), (110,174), (125,155)],
@@ -368,7 +369,7 @@ def report(folder, windows, card=None):
                          full_session=first_flip_evidence(folder, key, origin)) for key in keys]
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
                 shaft=shaft_misses(game, origin) if card in ('shaft-0703', 'warm-0703') else None,
-                full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402') else None,
+                full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402','copy-0603') else None,
                 windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},
                 slow=None if not alignment else [dict(at_s=x['at_s'], ms=x['ms'], screenshot=x['screenshot_overlap'],

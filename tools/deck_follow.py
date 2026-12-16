@@ -36,13 +36,6 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         # The upper landing ends at 60 s. Additional cycles just press into a railing.
         run['seconds'] = 63
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t < 63]
-    if card == (8, 2):
-        # Gentle lateral corrections in the pilot frame, no forced thrust.
-        run['env']['GOW3_BENCH_LOOK'] = '0.12,12,0.06,7'
-        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in (
-            (16, 'lx=160', 1), (23, 'lx=98', .7), (31, 'lx=173', 1.3),
-            (35, 'lx=182', 1.2), (39, 'lx=162', .8), (45, 'lx=96', .9),
-            (51, 'lx=164', 1), (56, 'lx=102', .8))]
     if card == (3, 2) and vertical:
         run['seconds'] = 53
         scene['screenshots_s'] = [2, 8, 10, 12] + list(range(14, 52, 2))
@@ -71,12 +64,21 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
                     (5, f'rx={turn}', .65), (6, 'ly=32', 2), (8, 'ly=235', 1)]
         events.extend(dict(at_s=t+dt, input=pad, seconds=s) for dt, pad, s in path)
     if card == (8, 2):
-        # Gentle lateral corrections in the pilot frame, no forced thrust.
+        # Without pitch input the player hits the first ledge near Y=-2104.
+        # Follow the successful opening arc, then brake and correct right
+        # before the earlier left-wall impact at X=-157, Y=-1102.
         run['env']['GOW3_BENCH_LOOK'] = '0.12,12,0.06,7'
-        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in (
-            (16, 'lx=160', 1), (23, 'lx=98', .7), (31, 'lx=173', 1.3),
-            (35, 'lx=182', 1.2), (39, 'lx=162', .8), (45, 'lx=96', .9),
-            (51, 'lx=164', 1), (56, 'lx=102', .8))]
+        route = [(14, 'ly=24', 2.4), (17, 'ly=220', 1.1),
+                 (19, 'rx=194', .65), (20, 'ly=40', 2),
+                 (22, 'lx=45', .75), (24, 'ly=24', 2.4),
+                 (27, 'ly=220', 1.1), (29, 'circle', .65),
+                 (30, 'ly=40', 2), (32, 'lx=202', 1.1),
+                 (34, 'ly=24', 2.4), (37, 'circle', .65),
+                 (38, 'lx=181', .8), (40, 'ly=40', 2),
+                 (43, 'ly=220', 1), (45, 'lx=96', .75),
+                 (47, 'ly=30', 2), (50, 'circle', .5),
+                 (52, 'lx=155', .75), (55, 'ly=45', 2), (58, 'ly=210', .9)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
     if card == (3, 2) and vertical:
         # Enter the shaft and pitch down before inertia carries us to the far wall.
         route = [(14, 'ly=0', 2.3), (16.4, 'ry=255', 1.65), (18.2, 'ly=0', 5),

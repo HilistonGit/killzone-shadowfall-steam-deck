@@ -77,10 +77,30 @@ class Follow(unittest.TestCase):
                 self.assertTrue(scene["capture"])
                 for step in scene["capture"]:
                     self.assertLessEqual(step["at_s"] + step["seconds"], run["seconds"])
+                    if card == "08-02" and step["input"] == "circle":
+                        self.assertIn((step["at_s"], step["seconds"]), [(29, .65), (37, .65), (50, .5)])
+                        continue
                     if card == "03-03" and step == dict(at_s=50.7, input="l1", seconds=.4):
                         continue
                     self.assertTrue(all(axis.split("=")[0] in ("lx","ly","rx","ry")
                                         for axis in step["input"].split()))
+
+    def test_dive_brakes_without_menu_or_skip_input(self):
+        from deck_follow import configure
+        from deck_grounded_campaign import packaged
+        scene, run = packaged('test', 'build', 8, 2, 'seed')
+        setup = list(scene['setup'])
+        configure(scene, run, (8, 2))
+        self.assertEqual(scene['setup'], setup)
+        self.assertEqual(run['env']['GOW3_BENCH_FOLLOW'], 'vertical')
+        events = scene['capture']
+        self.assertEqual([e['at_s'] for e in events if e['input']=='circle'], [29, 37, 50])
+        last = 14
+        for e in events:
+            self.assertGreaterEqual(e['at_s'], last)
+            self.assertRegex(e['input'], r'^(circle|[lr][xy]=[0-9]+)$')
+            last = e['at_s'] + e['seconds']
+        self.assertLess(last, run['seconds'] - 3)
 
     def test_dive_rejects_impact_and_teleport(self):
         def replay(z):

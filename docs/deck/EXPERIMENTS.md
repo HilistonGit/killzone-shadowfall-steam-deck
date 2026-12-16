@@ -1938,3 +1938,6 @@ deck_staging_events.device_bursts(window(folder,162.5,164)) — четыре п�
 
 ### Maintenance 0704-clean ABBA platform-1216-173500-1, 315882ac, 8683
 17–45 s free of screenshots. P99 ms 55.3/49.6/47.6/46.5, >50 ms 10/7/4/5. Target 20–23 peaks 110/78/53/107 ms with 48/24/0/48 MiB fresh dedicated device allocations. Repeated direction of earlier reuse test. Similar sheets, 8/7/6/8 valid pulses, median observed completion 51.8/50.7/50.9/82.8 ms, not physical latency. Enable triplet and borrow32 only in Maintenance. No new gfx timeout, not proof fixed. 2B still 110 ms at 44.23 s with 63.8 ms staging allocation. No sustained FPS claim.
+
+### 04-02 Trains platform-1216-173500-1 final ABBA, 315882ac
+Auto baseline 000 vs 111 and pair. Exact route/scene/build/claims verified. 20–25 s median FPS 23.00/29.04/30.07/23.52, worst five-second rates 22.8/27.4/29.2/22.8, >50 ms 11/6/3/13. Camera→release medians 37.35/27.22/26.56/37.32 ms. 32–40 FPS 26.65/30.25/30.24/26.17. 55–95 camera→release medians 13.68/15.20/14.24/13.34 ms, p95 34.7/25.2/24.3/31.2. Observed completion pulse medians 51.4/53.2/50.6/50.5 ms, not photon latency. Shots match location, damage effects vary. 3 s initial load excluded. Trains only, not chapter 5.

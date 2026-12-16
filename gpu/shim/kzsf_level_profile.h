@@ -15,6 +15,7 @@ inline bool MaintenanceFit(std::uint64_t request, std::uint64_t capacity,
 
 inline std::atomic<bool> prepare_train_pair{false};
 inline std::atomic<bool> retain_platform_section{false};
+inline std::atomic<bool> retain_train_stream{false};
 
 // Per-trim budget, only for previously allocated device blocks. No new reservation.
 struct PlatformRetention {
@@ -67,6 +68,10 @@ inline void Enter(const char* section, bool epilogue = false) {
     prepare_train_pair.store(
         section && std::strcmp(section, "Trains") == 0 &&
         MatchesSection(std::getenv("GOW3_PREPARE_PAIR_LEVEL"), section),
+        std::memory_order_relaxed);
+    retain_train_stream.store(
+        !epilogue && section && !std::strcmp(section, "Trains") &&
+        MatchesSection(std::getenv("GOW3_RETAIN_TRAIN_STREAM"), section),
         std::memory_order_relaxed);
     retain_platform_section.store(
         section && std::strcmp(section, "Trains") == 0 &&

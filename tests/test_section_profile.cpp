@@ -4,6 +4,18 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    unsetenv("GOW3_RETAIN_TRAIN_STREAM");
+    Enter("Trains");
+    assert(!retain_train_stream.load());
+    setenv("GOW3_RETAIN_TRAIN_STREAM", "Trains,Section_01", 1);
+    Enter("Trains");
+    assert(retain_train_stream.load());
+    Enter("Section_01");
+    assert(!retain_train_stream.load());
+    Enter("Trains");
+    Enter(nullptr);
+    assert(!retain_train_stream.load());
+    unsetenv("GOW3_RETAIN_TRAIN_STREAM");
     unsetenv("GOW3_BORROW32_LEVEL");
     Enter("Section_Maintenance");
     assert(!MaintenanceFit(22374400, 32ull << 20, false, false));

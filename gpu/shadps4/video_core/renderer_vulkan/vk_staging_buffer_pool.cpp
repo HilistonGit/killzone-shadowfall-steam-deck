@@ -487,7 +487,14 @@ void StagingBufferPool::TickFrame() {
         // Industrial traverses a shaft ~1250 frames after the initial burst.
         // Trim excess at the normal age, then keep at most eight existing blocks longer.
         const bool compact = device && KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
-        if (device && KzsfLevelProfile::retain_episode_ring.load(std::memory_order_relaxed)) {
+        if (device && KzsfLevelProfile::retain_train_stream.load(std::memory_order_relaxed)) {
+            // Trains reuses 4-6 ring blocks about 600 ticks after the initial burst.
+            TrimRing(rings[i], std::max<u64>(6, keep_device_blocks), device_ring_idle_frames);
+            TrimRing(rings[i], keep_device_blocks, std::max<u64>(720, device_ring_idle_frames));
+            if (TraceStagingMisses() && frame % 150 == 0)
+                std::printf("Staging train stream: frame=%llu ring=%zu\n",
+                            (unsigned long long)frame, rings[i].blocks.size());
+        } else if (device && KzsfLevelProfile::retain_episode_ring.load(std::memory_order_relaxed)) {
             // Epilogue reuses up to six additional blocks after 697-713 ticks.
             // Retain existing blocks only, with no change to GPU retirement checks.
             TrimRing(rings[i], std::max<u64>(10, keep_device_blocks), device_ring_idle_frames);
@@ -550,12 +557,13 @@ void StagingBufferPool::TrimLarge(std::vector<LargeBuffer>& cache, u64 idle_fram
     const VideoCore::Buffer* descent32 = nullptr;
     const VideoCore::Buffer* descent64 = nullptr;
     // Forest reuses the 32 MiB block and ring, with no second 64 MiB request.
-    const bool compact = KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
+    const bool train = KzsfLevelProfile::retain_train_stream.load(std::memory_order_relaxed);
+    const bool compact = train || KzsfLevelProfile::retain_compact_section.load(std::memory_order_relaxed);
     if (&cache == &large_caches[u32(MemoryType::DeviceLocal)] &&
         (compact || KzsfLevelProfile::retain_descent_section.load(std::memory_order_relaxed))) {
         for (const auto& entry : cache) {
             if (entry.reserved || entry.held || entry.quick_retire || entry.first_use_deadline ||
-                frame - entry.last_used_frame >= (compact ? 1300u : 1600u)) continue;
+                frame - entry.last_used_frame >= (train ? 480u : compact ? 1300u : 1600u)) continue;
             const auto bytes = entry.buffer->SizeBytes();
             if (bytes == 32 * 1_MB && !descent32) descent32 = entry.buffer.get();
             if (!compact && bytes == 64 * 1_MB && !descent64) descent64 = entry.buffer.get();

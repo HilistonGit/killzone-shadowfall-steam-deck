@@ -44,3 +44,15 @@ class ShaftTimeline(unittest.TestCase):
         self.assertEqual(len(data), 3)
         self.assertEqual(set(data), set(PROLOGUE_KEYS))
         self.assertTrue(all(v['source'] == self.base for v in data.values()))
+
+    def test_isolated_roof_pipeline(self):
+        from deck_ab_report import CATALOG_TARGETS
+        from deck_ab_controls import check_catalog
+        log = ('Shader catalog: preparing 8675 supplied recipes before play\n'
+               'Shader catalog: accepted 8675 pipeline recipes, imported 3 blobs; coverage=partial\n')
+        env = dict(KZSF_SHADER_CATALOG_DIR='shader-catalogs/1b94de137aec1cc6f485f4e9be018d588cb121ad649e702dcc0315ba09c9a6fc')
+        check_catalog(env, log, True, '0603')
+        with self.assertRaises(ValueError):
+            check_catalog(env, log, False, '0603')
+        self.assertEqual(list(filtered_timelines('coverage-1216-070120-0603-roof-2b', self.base)),
+                         [CATALOG_TARGETS['catalog-0603']])

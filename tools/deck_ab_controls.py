@@ -22,6 +22,7 @@ CASES = {
 
 
 CATALOG_CASES = {
+    '0603': ('Section_Rooftops_2', (), '100'),
     '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '000'),
     '0704': CASES['0704'],
     '0905': ('Section_Stahl_Base', (), '000'),
@@ -38,6 +39,10 @@ def check_catalog(env, log, candidate, card=None):
         digest, count = ('8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb', 8847) if candidate else CATALOGS[1]
     if card == 'warm-0703' and candidate:
         digest, count = '85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c', 8845
+    if card == '0603':
+        if not candidate:
+            raise ValueError('Rooftop baseline must use the embedded catalog')
+        digest, count = '1b94de137aec1cc6f485f4e9be018d588cb121ad649e702dcc0315ba09c9a6fc', 8675
     if card == '0905' and candidate:
         digest, count = 'e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa', 8842
     location = env.get('KZSF_SHADER_CATALOG_DIR', '')
@@ -235,7 +240,18 @@ def validate(folder, card, candidate, *, embedded=None):
 def compare(card, folders):
     if len(folders) != 4:
         raise ValueError('Expected four captures in ABBA order')
-    if card in ('warm-0703', 'warm-0704'):
+    if card == 'catalog-0603':
+        build = '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2'
+        configs = []
+        for folder, arm in zip(folders, 'abba'):
+            m = json.loads((folder/'manifest.json').read_bytes())
+            if (m['build_sha256'] != build or m['duration_s'] != 100
+                    or m['level_asset_identity'] != ['escape']
+                    or 'GOW3_SHADER_CATALOG_DIR' in m['overrides']):
+                raise ValueError('Unexpected Rooftop build or route')
+            configs.append(validate(folder, card, arm == 'b',
+                                    embedded=(build, 8674) if arm == 'a' else None))
+    elif card in ('warm-0703', 'warm-0704'):
         configs = []
         for folder, arm in zip(folders, 'abba'):
             env, identity = validate(folder, 'shaft-0703', True) if card == 'warm-0703' else validate(folder, '0704', False)

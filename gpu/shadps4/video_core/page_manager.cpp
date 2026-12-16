@@ -3,6 +3,7 @@
 
 #include <boost/container/small_vector.hpp>
 #include "gow3_toggles.h"
+#include "kzsf_readback_sample.h"
 #include "kzsf_level_profile.h"
 #include "common/assert.h"
 #include "common/debug.h"
@@ -257,6 +258,10 @@ struct PageManager::Impl {
         if (is_gpu_thread) {
             Gow3Stats::gpu_signal_faults.fetch_add(1, std::memory_order_relaxed);
         }
+#ifdef KZSF_READBACK_SAMPLE
+        ReadbackSample::Scoped<ReadbackSample::Word> fault_site{
+            ReadbackSample::site, Gow3GuestImage::Offset(reinterpret_cast<u64>(Common::GetRip(context)))};
+#endif
         if (Common::IsWriteError(context)) {
             Gow3Stats::Timer timer{Gow3Stats::t_write_faults};
             if (!is_gpu_thread && WriteDisjointTimerLabel(context, addr)) {

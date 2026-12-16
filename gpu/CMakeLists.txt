@@ -170,6 +170,9 @@ add_library(gow3gpu ${GOW3GPU_KIND} ${VIDEO_CORE} ${RECOMPILER} ${COMMON} ${SHIM
     shadps4/core/libraries/kernel/equeue.cpp ${AVPLAYER}
     shadps4/core/libraries/videodec/video_utils.cpp)
 add_dependencies(gow3gpu host_shaders)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND "$ENV{KZSF_READBACK_SAMPLE}" STREQUAL "1")
+    target_compile_definitions(gow3gpu PRIVATE KZSF_READBACK_SAMPLE=1)
+endif()
 option(KZSF_TRACY "Enable on-demand Tracy instrumentation" OFF)
 set(KZSF_TRACY_ROOT "" CACHE PATH "Pinned Tracy source checkout")
 if(KZSF_TRACY)

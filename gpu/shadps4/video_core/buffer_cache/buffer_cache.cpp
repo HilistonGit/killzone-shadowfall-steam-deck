@@ -17,6 +17,7 @@
 #include <magic_enum/magic_enum.hpp>
 #include "gow3_copy.h"
 #include "gow3_toggles.h"
+#include "kzsf_readback_sample.h"
 #include "common/alignment.h"
 #include "core/memory.h"
 #include "video_core/amdgpu/liverpool.h"
@@ -307,7 +308,16 @@ void BufferCache::ReadMemory(VAddr device_addr, u64 size, bool is_write, bool as
     if (assume_locks) {
         flush_request();
     } else {
-#ifdef KZSF_TRACY
+#if defined(KZSF_READBACK_SAMPLE)
+        ReadbackSample::Request request;
+        liverpool->SendCommand<true>([&] {
+            request.execute = ReadbackSample::Now();
+            ReadbackSample::Scoped<ReadbackSample::Request*> current{ReadbackSample::active, &request};
+            flush_request();
+            request.done = ReadbackSample::Now();
+        });
+        request.Report(device_addr, is_write);
+#elif defined(KZSF_TRACY)
         ZoneScopedN("BufferReadbackRequest");
         // SendCommand waits for the callback, so this address identifies the live request.
         ZoneValue(reinterpret_cast<uintptr_t>(&flush_request));
@@ -396,7 +406,17 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
     }
     {
         ZoneScopedN("BufferReadbackFinish");
+#ifdef KZSF_READBACK_SAMPLE
+        auto* sample = ReadbackSample::active;
+        if (sample) {
+            sample->padded = total_size_bytes;
+            sample->finish_begin = ReadbackSample::Now();
+        }
+#endif
         scheduler.Finish();
+#ifdef KZSF_READBACK_SAMPLE
+        if (sample) sample->finish_end = ReadbackSample::Now();
+#endif
     }
 
     {

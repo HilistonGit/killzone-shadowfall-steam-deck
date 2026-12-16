@@ -1651,3 +1651,7 @@ tools/deck_frame_phases.py 117 122 matched 101/106,110/115,108/115,86/96 frames.
 ### 2026-12-16 — Maintenance retention ABBA, no promotion
 
 platform-1216-112021(-1)-0704-triplet-1a/2b/3b/4a passed controls, 17–27 s. Native FPS 29.60/29.74/29.73/29.63, p99 52.5/54.6/57.1/58.8 ms, peaks 68.7/61.4/82.2/189.7 ms, >50 ms 5/5/3/5. At 21.35–21.43 s both B runs reduced 22,374,400-byte misses from two to one. A4 21.545 s had 129.7 ms staging allocation (48 MiB new device buffers), 131.6 ms kernel and 168.915 ms submit wait, 4.6 ms driver GPL, no screenshot overlap. These overlap, do not add. No repeatable p99 win. Investigate reserving the second block before this window rather than repeating the same 900-tick policy. Diagnostic deadline build c3487b46 verified on Deck and queued for 04-01 and 07-01.
+
+### 2026-12-16 — Maintenance joint test queued
+
+At tick 2693 in platform-1216-112021-0704-triplet-2b both fitting device blocks were recording and one was wrong-size. A 33554432-byte request missed at tick 2592. Availability of that block at 2693 is unproven. Test GOW3_RETAIN_TRIPLET_LEVEL + GOW3_BORROW32_LEVEL together only in Section_Maintenance, ABBA reuse-0704 after deadline captures. Require both traces in B and neither in A, and check exact 21 s tick misses separately. No production change. 197 Deck unit tests passed.

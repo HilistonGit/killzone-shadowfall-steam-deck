@@ -71,6 +71,7 @@ private:
         u64 warm_remaining = 0;
         u64 first_use_deadline = 0;
         bool quick_retire = false;
+        bool train_pair = false;
     };
 
     static constexpr size_t NUM_TYPES = 3;
@@ -93,6 +94,7 @@ private:
     u64 keep_device_blocks = 0; ///< gow3: same for the device-local ring
     std::array<std::vector<LargeBuffer>, NUM_TYPES> large_caches;
     bool unified_reserve = false;
+    unsigned train_pair_step = 0;
     u64 frame = 0;
 };
 

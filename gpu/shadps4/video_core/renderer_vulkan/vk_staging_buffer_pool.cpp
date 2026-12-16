@@ -344,6 +344,13 @@ StagingBufferRef StagingBufferPool::RequestLarge(u64 size, MemoryType type, bool
                     (unsigned long long)frame, unsigned(type));
     }
     // No further CPU writes once the first consumer claims the buffer.
+    if (best->train_pair) {
+        std::printf("Trains pair: claim type=%u frame=%llu size=%llu remaining=%llu\n",
+                    unsigned(type), (unsigned long long)frame, (unsigned long long)size,
+                    (unsigned long long)best->warm_remaining);
+        best->train_pair = false;
+        best->first_use_deadline = best->warm_remaining = 0;
+    }
     if (best->first_use_deadline) {
         std::printf("Courtyard warm: claim frame=%llu size=%llu\n",
                     (unsigned long long)frame, (unsigned long long)size);
@@ -388,6 +395,42 @@ void StagingBufferPool::TickFrame() {
     ++frame;
     // Only the pool owner mutates cache entries. Normal trimming and GPU ticks apply.
     auto& host = large_caches[u32(MemoryType::HostUncached)];
+    // 04-02 requests both buffers on the same frame ~17 s after section entry.
+    // Allocate on separate ticks and touch only the unclaimed mapped upload.
+    const bool trains = !unified_reserve &&
+        KzsfLevelProfile::prepare_train_pair.load(std::memory_order_relaxed);
+    if (trains || train_pair_step) {
+        constexpr u64 bytes = 64 * 1_MB;
+        for (auto type : {MemoryType::HostUncached, MemoryType::DeviceLocal}) {
+            auto& cache = large_caches[u32(type)];
+            const unsigned step = type == MemoryType::HostUncached ? 0 : 1;
+            if (trains && train_pair_step == step &&
+                std::none_of(cache.begin(), cache.end(), [](const auto& b) {
+                    return b.buffer->SizeBytes() == 64 * 1_MB;
+                })) {
+                cache.emplace_back(LargeBuffer{
+                    .buffer = std::make_unique<VideoCore::Buffer>(
+                        instance, 0, bytes, type, "StagingBufferPool:Trains"),
+                    .tick = 0, .last_used_frame = frame, .held = false,
+                    .warm_remaining = step == 0 ? bytes : 0,
+                    .first_use_deadline = frame + 1200, .train_pair = true});
+                std::printf("Trains pair: start type=%u frame=%llu\n",
+                            unsigned(type), (unsigned long long)frame);
+            }
+            for (auto& b : cache) {
+                if (!b.train_pair) continue;
+                if (!trains || frame >= b.first_use_deadline) {
+                    b.train_pair = false;
+                    b.first_use_deadline = b.warm_remaining = 0;
+                } else if (b.warm_remaining && b.buffer->mapped_data.size() >= bytes) {
+                    constexpr u64 chunk = 1_MB;
+                    std::memset(b.buffer->mapped_data.data() + (bytes - b.warm_remaining), 0, chunk);
+                    b.warm_remaining -= chunk;
+                }
+            }
+        }
+        train_pair_step = trains ? (train_pair_step == 0 ? 1 : 2) : 0;
+    }
     constexpr u64 target = 176 * 1_MB;
     if (courtyard_pending.load(std::memory_order_relaxed) &&
         courtyard_pending.exchange(false, std::memory_order_relaxed) && !unified_reserve &&

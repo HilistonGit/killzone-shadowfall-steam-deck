@@ -13,6 +13,7 @@ inline bool MaintenanceFit(std::uint64_t request, std::uint64_t capacity,
            maintenance_borrow.load(std::memory_order_relaxed);
 }
 
+inline std::atomic<bool> prepare_train_pair{false};
 inline std::atomic<bool> retain_platform_section{false};
 
 // Per-trim budget, only for previously allocated device blocks. No new reservation.
@@ -60,6 +61,10 @@ inline void Enter(const char* section, bool epilogue = false) {
     maintenance_borrow.store(
         section && std::strcmp(section, "Section_Maintenance") == 0 &&
         MatchesSection(std::getenv("GOW3_BORROW32_LEVEL"), section),
+        std::memory_order_relaxed);
+    prepare_train_pair.store(
+        section && std::strcmp(section, "Trains") == 0 &&
+        MatchesSection(std::getenv("GOW3_PREPARE_PAIR_LEVEL"), section),
         std::memory_order_relaxed);
     retain_platform_section.store(
         section && std::strcmp(section, "Trains") == 0 &&

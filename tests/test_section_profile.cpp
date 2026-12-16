@@ -45,6 +45,18 @@ int main() {
     assert(!retain_triplet_section.load());
     unsetenv("GOW3_RETAIN_TRIPLET_LEVEL");
     constexpr auto mib = 1024ull * 1024;
+    unsetenv("GOW3_PREPARE_PAIR_LEVEL");
+    Enter("Trains");
+    assert(!prepare_train_pair.load());
+    setenv("GOW3_PREPARE_PAIR_LEVEL", "Trains,Courtyard", 1);
+    Enter("Trains");
+    assert(prepare_train_pair.load());
+    Enter("Courtyard");
+    assert(!prepare_train_pair.load());
+    Enter("Trains");
+    Enter(nullptr);
+    assert(!prepare_train_pair.load());
+    unsetenv("GOW3_PREPARE_PAIR_LEVEL");
     unsetenv("GOW3_RETAIN_PLATFORM_LEVEL");
     Enter("Trains");
     assert(!retain_platform_section.load());

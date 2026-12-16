@@ -86,6 +86,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'reuse-0704' and not catalog:
+        return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL','GOW3_BORROW32_LEVEL'), '000'
     if card == 'triplet-0704' and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL',), '000'
     if card == 'exchange-0102' and not catalog:
@@ -110,7 +112,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -174,7 +176,7 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    if card == 'triplet-0704':
+    if card in ('triplet-0704','reuse-0704'):
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
                        '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62', 8678)
         env = config[0]
@@ -183,7 +185,7 @@ def validate(folder, card, candidate, *, embedded=None):
                 or any(k.startswith('GOW3_RETAIN_') for k in env)):
             raise ValueError('Wrong Maintenance triplet controls')
         log = (folder/'capture-game.log').read_text(errors='replace')
-        if ('Staging retain24:' in log) != candidate or 'Maintenance borrow:' in log:
+        if ('Staging retain24:' in log) != candidate or ('Maintenance borrow:' in log) != (candidate and card == 'reuse-0704'):
             raise ValueError('Wrong Maintenance staging activity')
     if card == 'exchange-0102':
         env = config[0]

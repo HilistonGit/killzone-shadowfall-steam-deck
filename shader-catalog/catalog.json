@@ -4,7 +4,7 @@
   "eboot_sha256": "434e9ac17a2b31fd2e62e7b1f8e2df03b56ee49ca95c5685b0b74431290b2e9f",
   "pipeline_key_version": 5,
   "shader_binary_version": 8,
-  "pipeline_count": 8668,
+  "pipeline_count": 8670,
   "coverage": "partial-observed-recipes",
   "files": [
     {
@@ -101623,6 +101623,11 @@
       "crc32": 3873116113
     },
     {
+      "name": "g_0xa765f4ed761a406a.key",
+      "bytes": 1600,
+      "crc32": 1997009485
+    },
+    {
       "name": "g_0xa76ccaf52c65e3cb.key",
       "bytes": 1600,
       "crc32": 1527173014
@@ -111418,6 +111423,11 @@
       "crc32": 1889669571
     },
     {
+      "name": "g_0xe20ca4f979f28b3a.key",
+      "bytes": 1600,
+      "crc32": 557593499
+    },
+    {
       "name": "g_0xe21879e24062bc0a.key",
       "bytes": 1600,
       "crc32": 937238067
@@ -118363,5 +118373,12 @@
     "run": "growth-1215-134520-06-b",
     "seed": "patriot-1215-120933",
     "keys_added": 8
+  },
+  "selected_delta": {
+    "parent": "fd2d793dc9951efbfd81325f09fc2da58c63bac97472abf92ebc40ad4799f969",
+    "sources": {
+      "g_0xe20ca4f979f28b3a.key": "3a89ac47bbb7500bdfc7a65b28453eeee0bfbfa98d6930f1023ac39fa46dba9a",
+      "g_0xa765f4ed761a406a.key": "e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa"
+    }
   }
 }

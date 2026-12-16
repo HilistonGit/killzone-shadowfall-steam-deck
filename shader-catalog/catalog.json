@@ -4,7 +4,7 @@
   "eboot_sha256": "434e9ac17a2b31fd2e62e7b1f8e2df03b56ee49ca95c5685b0b74431290b2e9f",
   "pipeline_key_version": 5,
   "shader_binary_version": 8,
-  "pipeline_count": 8670,
+  "pipeline_count": 8674,
   "coverage": "partial-observed-recipes",
   "files": [
     {
@@ -10423,6 +10423,11 @@
       "crc32": 3658270046
     },
     {
+      "name": "0x0000000049e4e025_13.spv",
+      "bytes": 11772,
+      "crc32": 3451837315
+    },
+    {
       "name": "0x0000000049e4e025_2.spv",
       "bytes": 11772,
       "crc32": 2193031854
@@ -11286,6 +11291,11 @@
       "name": "0x000000004f4e77df_0.spv",
       "bytes": 26996,
       "crc32": 3415262938
+    },
+    {
+      "name": "0x000000004f4e8a29_0.spv",
+      "bytes": 11080,
+      "crc32": 3051435381
     },
     {
       "name": "0x000000004f5772f4_0.spv",
@@ -16041,6 +16051,11 @@
       "name": "0x000000006d4e6417_0.spv",
       "bytes": 13736,
       "crc32": 892173048
+    },
+    {
+      "name": "0x000000006d78f421_0.spv",
+      "bytes": 13576,
+      "crc32": 825430210
     },
     {
       "name": "0x000000006d8bb57b_0.spv",
@@ -32553,6 +32568,11 @@
       "crc32": 1542037130
     },
     {
+      "name": "0x00000000e7511324_0.spv",
+      "bytes": 12948,
+      "crc32": 882775072
+    },
+    {
       "name": "0x00000000e76721bf_0.spv",
       "bytes": 18920,
       "crc32": 4207400796
@@ -34956,6 +34976,11 @@
       "name": "0x00000000f5dffb78_0.spv",
       "bytes": 13272,
       "crc32": 2181096666
+    },
+    {
+      "name": "0x00000000f5f15479_0.spv",
+      "bytes": 39744,
+      "crc32": 3990383505
     },
     {
       "name": "0x00000000f5f86c32_0.spv",
@@ -46923,6 +46948,11 @@
       "crc32": 2380759500
     },
     {
+      "name": "0x0000049eb93cf7ed.meta",
+      "bytes": 7259,
+      "crc32": 3556844084
+    },
+    {
       "name": "0x0000049ef1e86dd7.meta",
       "bytes": 7494,
       "crc32": 921552703
@@ -47746,6 +47776,11 @@
       "name": "0x000004f50b29a98a.meta",
       "bytes": 8084,
       "crc32": 253266893
+    },
+    {
+      "name": "0x000004f5c4807872.meta",
+      "bytes": 7453,
+      "crc32": 2972686982
     },
     {
       "name": "0x000004f5c5e426e9.meta",
@@ -52506,6 +52541,11 @@
       "name": "0x000006d5e603abed.meta",
       "bytes": 7464,
       "crc32": 859107136
+    },
+    {
+      "name": "0x000006d85929ecda.meta",
+      "bytes": 7620,
+      "crc32": 1114585796
     },
     {
       "name": "0x000006d90dec506b.meta",
@@ -68993,6 +69033,11 @@
       "crc32": 535831839
     },
     {
+      "name": "0x00000e755a8fd9cf.meta",
+      "bytes": 7494,
+      "crc32": 1003918674
+    },
+    {
       "name": "0x00000e75c72e76a0.meta",
       "bytes": 7199,
       "crc32": 911850820
@@ -71421,6 +71466,11 @@
       "name": "0x00000f5e58930208.meta",
       "bytes": 8637,
       "crc32": 669564258
+    },
+    {
+      "name": "0x00000f5f372f4b79.meta",
+      "bytes": 9284,
+      "crc32": 1896772299
     },
     {
       "name": "0x00000f608bcc33cd.meta",
@@ -91768,6 +91818,11 @@
       "crc32": 1939714316
     },
     {
+      "name": "g_0x6d7d2e5fe8a5f8f7.key",
+      "bytes": 1600,
+      "crc32": 4052794034
+    },
+    {
       "name": "g_0x6d8fe37b80bdd245.key",
       "bytes": 1600,
       "crc32": 2119407637
@@ -100403,6 +100458,11 @@
       "crc32": 2106574823
     },
     {
+      "name": "g_0x9fec5e99a1289934.key",
+      "bytes": 1600,
+      "crc32": 965630051
+    },
+    {
       "name": "g_0x9ffa8df10e821e59.key",
       "bytes": 1600,
       "crc32": 211088201
@@ -102723,6 +102783,11 @@
       "crc32": 4238554194
     },
     {
+      "name": "g_0xae79755368508ec6.key",
+      "bytes": 1600,
+      "crc32": 167731801
+    },
+    {
       "name": "g_0xae8e2f325064bb36.key",
       "bytes": 1600,
       "crc32": 2949211822
@@ -103121,6 +103186,11 @@
       "name": "g_0xb0a818b1b8b508be.key",
       "bytes": 1600,
       "crc32": 1303577406
+    },
+    {
+      "name": "g_0xb0ba63dea58ee76b.key",
+      "bytes": 1600,
+      "crc32": 749335952
     },
     {
       "name": "g_0xb0bab938c4fda791.key",
@@ -118375,10 +118445,12 @@
     "keys_added": 8
   },
   "selected_delta": {
-    "parent": "fd2d793dc9951efbfd81325f09fc2da58c63bac97472abf92ebc40ad4799f969",
+    "parent": "257bd4b5b26c793b8b9cee5579a11d19e69c47e7c7e8014021bb2080edd2837f",
     "sources": {
-      "g_0xe20ca4f979f28b3a.key": "3a89ac47bbb7500bdfc7a65b28453eeee0bfbfa98d6930f1023ac39fa46dba9a",
-      "g_0xa765f4ed761a406a.key": "e1780f3b68b8adce17e51ab339636dcca2d6bbf4aa70f694799d9462d6b09baa"
+      "g_0x6d7d2e5fe8a5f8f7.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
+      "g_0xb0ba63dea58ee76b.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
+      "g_0x9fec5e99a1289934.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
+      "g_0xae79755368508ec6.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c"
     }
   }
 }

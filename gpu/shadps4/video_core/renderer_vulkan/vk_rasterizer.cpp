@@ -9,6 +9,7 @@
 #include "gow3_settings.h"
 #include "gow3_toggles.h"
 #include "kzsf_level_profile.h"
+#include "kzsf_tile_probe.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "video_core/renderer_vulkan/vk_lighting_test.h"
 #include "video_core/renderer_vulkan/vk_pass_census.h"
@@ -2914,6 +2915,16 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
                              (unsigned long long)key.shader, (unsigned long long)key.address,
                              key.stage, key.slot, key.format, key.numeric, key.tile, key.mip,
                              key.last, key.pitch, key.written, count);
+#ifdef __linux__
+                if (!key.written && key.format == 10 && key.numeric == 0 && key.tile == 13 &&
+                    !key.mip && !key.last && key.pitch == 128 && !key.stage) {
+                    std::array<char, 1025> signature{};
+                    if (TileProbe::Fingerprint(key.address, signature))
+                        std::fprintf(stderr, "TileEdges shader=%016llx addr=%llx slot=%u signs=%s\n",
+                                     (unsigned long long)key.shader, (unsigned long long)key.address,
+                                     key.slot, signature.data());
+                }
+#endif
             }
         }
 #endif

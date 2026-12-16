@@ -91,6 +91,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_RETAIN_COMPACT_LEVEL',), '100'
     if card == 'ring-1001' and not catalog:
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
+    if card == 'courtyard-0401' and not catalog:
+        return 'Courtyard', ('GOW3_RETAIN_DESCENT_LEVEL',), '111'
     if card == 'reuse-0704' and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL','GOW3_BORROW32_LEVEL'), '000'
     if card == 'triplet-0704' and not catalog:
@@ -117,7 +119,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -181,6 +183,18 @@ def validate(folder, card, candidate, *, embedded=None):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
+    if card == 'courtyard-0401':
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
+        env = config[0]
+        if (m['level_asset_identity'] != ['terrorist_attack'] or m['duration_s'] != 197
+                or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+                or any(k.startswith('GOW3_RETAIN_') for k in env)):
+            raise ValueError('Wrong Courtyard controls')
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if ('Staging descent:' in log) != candidate:
+            raise ValueError('Wrong Courtyard retention activity')
     if card in ('triplet-0704','reuse-0704'):
         check_embedded(m, (folder/'catalog-startup.log').read_text(),
                        '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62', 8678)
@@ -238,7 +252,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card == 'stream-0402' or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
+    baseline = expected if catalog or card in ('stream-0402','courtyard-0401') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

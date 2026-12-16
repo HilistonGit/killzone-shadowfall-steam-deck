@@ -6,6 +6,18 @@ from deck_ab_controls import CASES, RETENTION, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_backing(self):
+        from deck_ab_controls import check_backing, case
+        self.assertEqual(case('backing-0701', False), ('Section_SpaceWeld', ('GOW3_STREAM_BACKING_LEVEL',), '111'))
+        self.assertEqual(case('backing-0401', False)[0], 'Courtyard')
+        log = 'StreamBacking: 128 KiB cumulative'
+        self.assertEqual(check_backing({}, log, True), 128)
+        self.assertEqual(check_backing({}, '', False), 0)
+        for env, text, arm in [({},log,False),({},'',True),({},'StreamBacking: ?',False),
+                               ({'KZSF_ISOLATE_TIMER_PAGE':'1'},log,True)]:
+            with self.assertRaises(ValueError):
+                check_backing(env, text, arm)
+
     def test_stream_controls(self):
         from deck_ab_controls import check_train_stream
         env = dict(KZSF_TIMER_LABEL_LEVEL='Trains', GOW3_GUARDED_COPY_LEVEL='Trains',

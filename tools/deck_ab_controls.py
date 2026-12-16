@@ -10,6 +10,7 @@ from deck_grounded_report import require_observed_section
 from deck_train_phase import review_train_phase
 
 CASES = {
+    '0402': ('Trains', ('GOW3_PREPARE_PAIR_LEVEL',), '000'),
     '1001': ('Section_01', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL',
                             'KZSF_TIMER_LABEL_LEVEL'), '111'),
     '0101': ('Section_Childhood', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL'), '111'),
@@ -88,6 +89,17 @@ def validate(folder, card, candidate):
     # Section_01 is shared with Forest. Require independent epilogue evidence.
     if card == '1001' and (m['level_asset_identity'] != ['epilogue'] or not m.get('flight_verified')):
         raise ValueError('Missing epilogue flight evidence')
+    if card == '0402':
+        if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
+            raise ValueError('Missing Trains flight or asset evidence')
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if candidate:
+            claims = re.findall(r'Trains pair: claim type=([01]) frame=(\d+) size=67108864 remaining=0\b', log)
+            if (len(claims) != 2 or {t for t, _ in claims} != {'0', '1'} or
+                    claims[0][1] != claims[1][1] or log.count('Trains pair: claim') != 2):
+                raise ValueError('Expected paired fully prepared 64 MiB claims in one frame')
+        elif 'Trains pair:' in log:
+            raise ValueError('Unexpected Trains preparation')
     if card == '0502' and not (review_train_phase(folder) or {}).get('phase_matched'):
         raise ValueError('Carriage scene did not match reference')
     if card == '0704':

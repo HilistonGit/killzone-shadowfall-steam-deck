@@ -36,7 +36,7 @@ WINDOWS['combined-0402'] = WINDOWS['timer-0402']
 WINDOWS['stream-0402'] = WINDOWS['combined-0402']
 WINDOWS['warm-0704'] = WINDOWS['catalog-0704']
 WINDOWS['warm-0703'] = WINDOWS['shaft-0703']
-WINDOWS['reuse-0704'] = WINDOWS['triplet-0704'] = [(17,27),(14,50)]
+WINDOWS['residual-0704'] = WINDOWS['reuse-0704'] = WINDOWS['triplet-0704'] = [(17,27),(14,50)]
 WINDOWS['prologue-0102'] = [(70,100),(148,163)]
 WINDOWS['exchange-0102'] = WINDOWS['prologue-0102']
 PROLOGUE_KEYS = ('7b8bcd3adcfa99a1', 'af32187b567e4b36', 'b438efccaad6668f')
@@ -271,6 +271,7 @@ def phases(windows):
 
 
 CATALOG_TARGETS = {
+    'residual-0704': 'e09299ebb26ebb19',
     'catalog-0604': '789a03c6d9282c6e',
     'catalog-0603': '7f7bb09dd2a47932',
     'catalog-0703': '2b585912fbcedbe6',

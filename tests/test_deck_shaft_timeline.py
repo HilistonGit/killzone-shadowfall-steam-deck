@@ -53,6 +53,21 @@ class ShaftTimeline(unittest.TestCase):
             run = f'platform-1216-112021-1-{label}-3b'
             self.assertEqual(set(filtered_timelines(run, self.base)), set(keys))
 
+    def test_maintenance_single_key_delta(self):
+        from deck_ab_report import CATALOG_TARGETS
+        from deck_ab_controls import check_catalog
+        card = 'residual-0704'
+        data = filtered_timelines('platform-1216-134502-0704-residual-2b', self.base)
+        self.assertEqual(list(data), [CATALOG_TARGETS[card]])
+        env = dict(KZSF_SHADER_CATALOG_DIR='shader-catalogs/83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567')
+        log = ('Shader catalog: preparing 8683 supplied recipes before play\n'
+               'Shader catalog: accepted 8683 pipeline recipes, imported 3 blobs; coverage=partial\n')
+        check_catalog(env, log, True, card)
+        with self.assertRaises(ValueError):
+            check_catalog(env, log, False, card)
+        with self.assertRaises(ValueError):
+            check_catalog(env, log.replace('8683','8682'), True, card)
+
     def test_isolated_roof_pipeline(self):
         from deck_ab_report import CATALOG_TARGETS
         from deck_ab_controls import check_catalog

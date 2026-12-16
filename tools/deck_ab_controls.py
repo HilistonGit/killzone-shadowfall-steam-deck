@@ -36,6 +36,8 @@ CATALOGS = (
 
 def check_catalog(env, log, candidate, card=None):
     digest, count = CATALOGS[int(candidate)]
+    if card == 'residual-0704':
+        digest, count = ('83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567', 8683) if candidate else ('9a5bb589f0d910eb3abdf6f461ed9ab5dab91b061561a016385bc7876dc06858', 8682)
     if card == 'warm-0704':
         digest, count = ('8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb', 8847) if candidate else CATALOGS[1]
     if card == 'warm-0703' and candidate:
@@ -332,10 +334,16 @@ def compare(card, folders):
                 raise ValueError('Unexpected Escape build or route')
             configs.append(validate(folder, card, arm == 'b',
                                     embedded=(build, count) if arm == 'a' else None))
-    elif card in ('warm-0703', 'warm-0704'):
+    elif card in ('warm-0703', 'warm-0704', 'residual-0704'):
         configs = []
         for folder, arm in zip(folders, 'abba'):
             env, identity = validate(folder, 'shaft-0703', True) if card == 'warm-0703' else validate(folder, '0704', False)
+            if card == 'residual-0704':
+                m = json.loads((folder/'manifest.json').read_bytes())
+                if (m['build_sha256'] != '7551f4c18fa371d28f5c2fb6dda4c1e697af5eca86ee354566e6539590186f62'
+                        or m['duration_s'] != 58 or m['level_asset_identity'] != ['the_spire']
+                        or any(k.startswith('GOW3_RETAIN_') for k in env)):
+                    raise ValueError('Unexpected Maintenance residual controls')
             check_catalog(env, (folder/'catalog-startup.log').read_text(), arm == 'b', card)
             env.pop('KZSF_SHADER_CATALOG_DIR')
             configs.append((env, identity))

@@ -8,6 +8,8 @@ from deck_ab_report import SHAFT_KEYS, MAINTENANCE_KEYS, PROLOGUE_KEYS
 
 
 def pipeline_keys(run):
+    if '-0704-residual-' in run:
+        return ('e09299ebb26ebb19',)
     if '-0604-streets-' in run:
         return ('789a03c6d9282c6e',)
     if '-0603-roof-' in run:
@@ -37,7 +39,7 @@ def filtered_timelines(run, lines):
 def collect_shaft(client, sftp, bench, folder):
     folder = Path(folder)
     name = folder.name
-    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-(warm|triplet|reuse)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
+    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-(warm|triplet|reuse|residual)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
         raise ValueError('Unexpected run name')
     root = bench.rstrip('/') + '/runs/' + name
     with sftp.open(root + '/manifest.json') as stream:
@@ -55,7 +57,7 @@ def collect_shaft(client, sftp, bench, folder):
     if out.channel.recv_exit_status():
         raise OSError(err.read().decode()[-200:])
     for key, data in filtered_timelines(name, lines).items():
-        target = folder / ('pipeline-timeline.json' if '-0603-roof-' in name or '-0604-streets-' in name else f'pipeline-timeline-{key}.json')
+        target = folder / ('pipeline-timeline.json' if len(pipeline_keys(name)) == 1 else f'pipeline-timeline-{key}.json')
         if target.exists():
             if json.loads(target.read_bytes()) != data:
                 raise ValueError('Conflicting timeline')

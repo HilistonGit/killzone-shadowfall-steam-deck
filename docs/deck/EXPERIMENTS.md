@@ -1699,3 +1699,8 @@ Priority 032014/073135/114320, 04-03 Tower 111. Native 68–76 s peaks end 73.89
 ### 2026-12-16 — Rooftops_1 pressure and collector recovery
 
 SSH sessions dropped during 06-02. Deck PID 206936 and capture remained active. Reattached controllers to existing requests and collected 209 poses, 129 moving, 17.27 m X span, no rejected flight. 114320 06-02 lowest 5 s 23.8 at 14 s. 209 ms at 49.455, 186.376 ms submit overlap, no screenshot or GPL. Missing unambiguous camera phase; do not claim allocation cost for that frame. Device 22374400-byte miss near 49 s followed by 3–4 ring misses at 49.25–49.27 repeated on 032014/073135/114320. Separate 27.692 s peak 95 ms with 50 ms allocation of 48 MiB.
+
+### 2026-12-16 — Rooftops memory pressure confound
+
+06-02 49.455 s flip 209.257 ms. A second 15 us SubmitDone began 4.617 ms after flip, causing false ambiguity. dfe2550c retains a unique spanning wait. 032014/073135/114320 peak phase release-camera 4.490/2.543/4.537 ms, camera-submit 19.631/19.981/18.384, submit-release 54.727/72.893/186.376. System full memory PSI increments across samples inside 48–51 s 22.841/112.167/208.469 ms, swap out 764/11203/18193 pages. No causal per-frame attribution. ABBA 0602-ridge queued on 3512add6 Section_Rooftops_1 1600 tick retention. Inspect pressure to avoid a false win or pinning too much memory.
+06-03 samples in 14–18 s first two runs vs 114320 major faults 10/1/11348, full PSI 4/3/722122 us, initial GTT 5456/5472/6650 MiB, VmSwap 2/0/578 MiB. No device misses at 14–17, no driver GPL in three largest gaps. 20 actual flips/s worst 5 s despite median 29.48. Investigate GTT growth before window and memory budget, do not treat as isolated shader regression.

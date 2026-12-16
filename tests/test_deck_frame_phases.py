@@ -31,6 +31,8 @@ class FramePhases(unittest.TestCase):
         note = 'BenchDeadline begin_us=133000 end_us=148000 target_us=147000'
         r = phases(self.game,self.errors+'\n'+note,100000,193000)
         self.assertEqual(r['slow_ms']['deadline_wait'],14)
+        self.assertEqual(r['slow_ms']['deadline_max_ms'],14)
+        self.assertEqual(r['slow_ms']['deadline_positive'],1)
         self.assertEqual(r['slow_ms']['unattributed_before_camera'],12)
         with self.assertRaises(ValueError):
             phases(self.game,self.errors+'\n'+note+'\n'+note,100000,193000)

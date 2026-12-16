@@ -83,6 +83,8 @@ def phases(game, errors, start_us, end_us):
             covered = [r for r in group if 'deadline_wait' in r]
             result['deadline_samples'] = len(covered)
             if covered:
+                result['deadline_positive'] = sum(r['deadline_wait'] > 0 for r in covered)
+                result['deadline_max_ms'] = max(r['deadline_wait'] for r in covered)/1000
                 for key in ('deadline_wait','unattributed_before_camera'):
                     result[key] = median(r[key] for r in covered)/1000
         return result

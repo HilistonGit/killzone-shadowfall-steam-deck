@@ -12,9 +12,9 @@ def pipeline_keys(run):
         return ('789a03c6d9282c6e',)
     if '-0603-roof-' in run:
         return ('7f7bb09dd2a47932',)
-    if "-0102-prologue-" in run:
+    if re.search(r"-0102-(prologue|exchange)-", run):
         return PROLOGUE_KEYS
-    return MAINTENANCE_KEYS if "-0704-warm-" in run else SHAFT_KEYS
+    return MAINTENANCE_KEYS if re.search(r"-0704-(warm|triplet|reuse)-", run) else SHAFT_KEYS
 
 
 def filtered_timelines(run, lines):
@@ -37,7 +37,7 @@ def filtered_timelines(run, lines):
 def collect_shaft(client, sftp, bench, folder):
     folder = Path(folder)
     name = folder.name
-    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-warm|0102-prologue|0603-roof|0604-streets)-[1234][ab]', name):
+    if not re.fullmatch(r'(coverage|platform)-[0-9-]+(0703-(shaft|warm)|0704-(warm|triplet|reuse)|0102-(prologue|exchange)|0603-roof|0604-streets)-[1234][ab]', name):
         raise ValueError('Unexpected run name')
     root = bench.rstrip('/') + '/runs/' + name
     with sftp.open(root + '/manifest.json') as stream:

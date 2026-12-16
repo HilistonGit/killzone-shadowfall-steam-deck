@@ -45,6 +45,14 @@ class ShaftTimeline(unittest.TestCase):
         self.assertEqual(set(data), set(PROLOGUE_KEYS))
         self.assertTrue(all(v['source'] == self.base for v in data.values()))
 
+    def test_staging_experiments_track_their_own_section(self):
+        from deck_ab_report import MAINTENANCE_KEYS, PROLOGUE_KEYS
+        for label, keys in [('0102-exchange', PROLOGUE_KEYS),
+                            ('0704-triplet', MAINTENANCE_KEYS),
+                            ('0704-reuse', MAINTENANCE_KEYS)]:
+            run = f'platform-1216-112021-1-{label}-3b'
+            self.assertEqual(set(filtered_timelines(run, self.base)), set(keys))
+
     def test_isolated_roof_pipeline(self):
         from deck_ab_report import CATALOG_TARGETS
         from deck_ab_controls import check_catalog

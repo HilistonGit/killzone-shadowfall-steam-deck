@@ -1944,3 +1944,10 @@ Auto baseline 000 vs 111 and pair. Exact route/scene/build/claims verified. 20�
 
 ### Stream backing verdict — platform-1216-173500 A/B/B/A
 Courtyard 105–150 s >50 ms 29/28/44/34, worst five seconds 25.4/26.2/25.4/26.4 fps. 175–195 s stays at 30. SpaceWeld 117–122 s under 111 forced both sides: 22/23.2/22.6/21.8 actual flips/s, 85623/85800/87372/82263 recorder minor faults over sampled boundaries. This did not remove the fault burst. Do not enable either backing selector. Fixed validator to distinguish the pinned 07-01 cinematic without camera injection from 04-01 flight. 254 tests. Final-698166cd-8683.AppImage SHA 7ddd16e6b0660bdc1f06a2b44a938c13f5b5cc009f60fe60a1aeecbb2442a012 verified on D and staged on Deck. Integrated profiles Trains, Maintenance, Wall.
+
+### 19:09 MSK — platform-1216-173500 completed 24 captures (last suffix -1-1)
+- 03-02 pool ABBA matched vertical route 14–49 s peaks 122.2/76.9/64.7/61.1 ms, >50 ms 9/11/5/6. A1 worst 25.946 s had no staging allocation, 80.2 ms kernel. Reject global reserve layout change.
+- 07-04 GPU 26–38 s 351 consecutive samples, 194 pass breakdowns. 34.576 s 80.88 ms marked span includes 60.25 between submissions. Matched 79 ms present, 57.08 ms submit wait, 37.5 ms staging (16 MiB), no synchronous GPL. Overlapping spans. Not a single expensive shader.
+- 04-03 separate towercpu build c3487b46. At 68–76 s 5 long >=15 ms camera-to-submit windows (peak 20.17), 31 main-thread FP samples, 0 guest fault handlers. Guest return +51065a common to slow 27/31 and normal 457/588. Insufficient for a patch.
+- Grain guest-side upload/bind digests: 07-01 4960/4960 same, 07-03 2853/2855 same, differences 37.227 and 97.080 s. No corresponding noisy screenshot, no evidence of incorrect GPU content. Preserve grain.
+- Both selector images preflight passed. On-device import of packaged deck_profiles with native DMI returns expected Trains/Wall/Maintenance sections. No selector change yet.

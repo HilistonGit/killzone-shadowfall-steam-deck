@@ -4,7 +4,7 @@
   "eboot_sha256": "434e9ac17a2b31fd2e62e7b1f8e2df03b56ee49ca95c5685b0b74431290b2e9f",
   "pipeline_key_version": 5,
   "shader_binary_version": 8,
-  "pipeline_count": 8674,
+  "pipeline_count": 8678,
   "coverage": "partial-observed-recipes",
   "files": [
     {
@@ -9216,6 +9216,11 @@
       "name": "0x00000000400b85e1_0.spv",
       "bytes": 15688,
       "crc32": 1239679489
+    },
+    {
+      "name": "0x0000000040144625_0.spv",
+      "bytes": 37948,
+      "crc32": 2590394519
     },
     {
       "name": "0x00000000401acb29_0.spv",
@@ -23283,6 +23288,11 @@
       "crc32": 2838533377
     },
     {
+      "name": "0x00000000a441aed9_0.spv",
+      "bytes": 17080,
+      "crc32": 1343632228
+    },
+    {
       "name": "0x00000000a4421b9f_0.spv",
       "bytes": 28572,
       "crc32": 472240350
@@ -24701,6 +24711,11 @@
       "name": "0x00000000aefbd7ea_0.spv",
       "bytes": 24856,
       "crc32": 2501697071
+    },
+    {
+      "name": "0x00000000af05bf88_0.spv",
+      "bytes": 21844,
+      "crc32": 3679870441
     },
     {
       "name": "0x00000000af0a7b6f_0.spv",
@@ -34881,6 +34896,11 @@
       "name": "0x00000000f4edd369_71.spv",
       "bytes": 12972,
       "crc32": 1960126954
+    },
+    {
+      "name": "0x00000000f4edd369_74.spv",
+      "bytes": 12972,
+      "crc32": 2587866702
     },
     {
       "name": "0x00000000f4edd369_8.spv",
@@ -45706,6 +45726,11 @@
       "name": "0x000004011a9dc7f6.meta",
       "bytes": 7525,
       "crc32": 816338329
+    },
+    {
+      "name": "0x00000401a68f483e.meta",
+      "bytes": 8357,
+      "crc32": 203742831
     },
     {
       "name": "0x000004020ef17d42.meta",
@@ -59768,6 +59793,11 @@
       "crc32": 58791761
     },
     {
+      "name": "0x00000a4467288a7f.meta",
+      "bytes": 7525,
+      "crc32": 2037939809
+    },
+    {
       "name": "0x00000a446e7790ed.meta",
       "bytes": 9535,
       "crc32": 973402238
@@ -61191,6 +61221,11 @@
       "name": "0x00000af0c85e00dd.meta",
       "bytes": 8433,
       "crc32": 115513310
+    },
+    {
+      "name": "0x00000af1aa25ea39.meta",
+      "bytes": 8433,
+      "crc32": 4239359524
     },
     {
       "name": "0x00000af1ffd56a00.meta",
@@ -71101,6 +71136,11 @@
       "name": "0x00000f4f7e51344f.meta",
       "bytes": 7319,
       "crc32": 3091604031
+    },
+    {
+      "name": "0x00000f4f7e513450.meta",
+      "bytes": 7319,
+      "crc32": 3274700675
     },
     {
       "name": "0x00000f4f7e513458.meta",
@@ -85333,6 +85373,11 @@
       "crc32": 3351670346
     },
     {
+      "name": "g_0x4722e2d5b91b1a23.key",
+      "bytes": 1600,
+      "crc32": 2900989676
+    },
+    {
       "name": "g_0x4728bf5276c4f18a.key",
       "bytes": 1600,
       "crc32": 1505881546
@@ -86551,6 +86596,11 @@
       "name": "g_0x4e47e3af050090a0.key",
       "bytes": 1600,
       "crc32": 2809505819
+    },
+    {
+      "name": "g_0x4e557aeb39dd3b44.key",
+      "bytes": 1600,
+      "crc32": 3780515136
     },
     {
       "name": "g_0x4e5700f67f68963c.key",
@@ -98563,6 +98613,11 @@
       "crc32": 2530150502
     },
     {
+      "name": "g_0x947feaf3dc2852fa.key",
+      "bytes": 1600,
+      "crc32": 3494802520
+    },
+    {
       "name": "g_0x948707b07a5bab0d.key",
       "bytes": 1600,
       "crc32": 2466136637
@@ -103946,6 +104001,11 @@
       "name": "g_0xb53224faf213efa5.key",
       "bytes": 1600,
       "crc32": 4064173174
+    },
+    {
+      "name": "g_0xb54b1b58fb43830c.key",
+      "bytes": 1600,
+      "crc32": 1045728552
     },
     {
       "name": "g_0xb54b85a52e9362c0.key",
@@ -118445,12 +118505,12 @@
     "keys_added": 8
   },
   "selected_delta": {
-    "parent": "257bd4b5b26c793b8b9cee5579a11d19e69c47e7c7e8014021bb2080edd2837f",
+    "parent": "611a34255c76ef957cf71252687542cd452645da7b426191771d819a553f1d89",
     "sources": {
-      "g_0x6d7d2e5fe8a5f8f7.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
-      "g_0xb0ba63dea58ee76b.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
-      "g_0x9fec5e99a1289934.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c",
-      "g_0xae79755368508ec6.key": "85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c"
+      "g_0x947feaf3dc2852fa.key": "8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb",
+      "g_0xb54b1b58fb43830c.key": "8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb",
+      "g_0x4722e2d5b91b1a23.key": "8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb",
+      "g_0x4e557aeb39dd3b44.key": "8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb"
     }
   }
 }

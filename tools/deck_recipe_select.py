@@ -101,3 +101,46 @@ def select(base, parent, sources, output):
     (output / 'catalog.json').write_bytes(json.dumps(m, indent=2).encode())
     (output / 'catalog.index').write_bytes(native_index(m).encode())
     return catalog(output)[1], sorted(extra)
+
+
+def transplant(base, source, keys, output):
+    """Build a minimal delta when source and target diverged. Never replace base files."""
+    m, parent_id = catalog(base)
+    child, digest = catalog(source)
+    if any(m[k] != child[k] for k in ('game_serial', 'eboot_sha256', 'pipeline_key_version',
+                                      'shader_binary_version', 'coverage')):
+        raise ValueError('Incompatible catalogs')
+    old = {r['name']: r for r in m['files']}
+    available = {r['name']: r for r in child['files']}
+    data = {}
+    def read(name):
+        if name in old and available.get(name) != old[name]:
+            raise ValueError('Conflicting stage')
+        folder = base if name in old else source
+        if Path(name).name != name or (folder/name).is_symlink():
+            raise ValueError('Unsafe dependency')
+        raw = (folder/name).read_bytes()
+        if len(raw) != available[name]['bytes'] or zlib.crc32(raw) != available[name]['crc32']:
+            raise ValueError('Invalid dependency')
+        return raw
+    keys = list(keys)
+    if not keys or len(set(keys)) != len(keys) or set(keys) & old.keys():
+        raise ValueError('Expected distinct new keys')
+    for key in keys:
+        for name in dependencies(key, available, read) - old.keys():
+            data[name] = read(name)
+    for key in keys:
+        dependencies(key, old.keys() | data.keys(), read)
+    if sum(r['bytes'] for r in m['files']) + sum(map(len,data.values())) > 512*1024**2:
+        raise ValueError('Import too large')
+    m.pop('survey_delta', None)
+    m['selected_delta'] = dict(parent=parent_id, sources=dict.fromkeys(keys, digest))
+    m['files'].extend(available[name] for name in data)
+    m['files'].sort(key=lambda row: row['name'])
+    m['pipeline_count'] += len(keys)
+    output.mkdir(exist_ok=False)
+    for name, raw in data.items():
+        (output/name).write_bytes(raw)
+    (output/'catalog.json').write_bytes((json.dumps(m, indent=2)+'\n').encode())
+    (output/'catalog.index').write_bytes(native_index(m).encode())
+    return catalog(output)[1], sorted(data)

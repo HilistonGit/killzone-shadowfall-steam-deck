@@ -1527,3 +1527,11 @@ Earlier scoped coverage-1216-032014-1-1001-auto and 0203-auto validated via audi
 platform-1216-045000-0402-copy-1a/2b/3b and platform-1216-045000-1-0402-copy-4a, compare('copy-0402') passed after Gamescope focus retry. 14–50 s native median 28.82/29.96/30.00/28.73 FPS, p99 ms 55.2/64.4/51.8/50.1, peaks 267.0/428.9/309.0/148.2, >50 ms 17/34/14/10. 20–25 s median 25.56/27.33/29.33/23.96 FPS. Full pressure during sampled portions of this interval 381/517/385/138 ms. B2 23.196 s had 401.308 ms guest camera to submit with only 16.698 ms submit wait. Both B arms had >100 ms of staging allocation in another frame around 20.5 s. Preserve the higher steady rate only if combined pair preparation closes the spike regression. coverage-1216-070120 has an independent same-build comparison with pair enabled in every arm.
 
 New local AppImage EpisodeRing-c86c37f-8670 SHA256 c124df1c63824a8cb1a4616a4eeaca254530cd4ff2482da29a10b21fb25a9404 staged in benchmark directory, embedded 8670, 23265 files verified. Post-survey tests use defaults plus experimental flags as indicated. Check both shared Section_01 cases with no explicit episode override.
+
+### 2026-12-16 | Embedded 8670 startup validation on Deck
+
+platform-1216-045000-1-0704-embedded and 0905-embedded, AppImage 0104dae72186cda3c3e1be800fb01172f1a166fd187594f1801b067dbd4d05ed. validate with embedded=(build,8670) passed, no external catalog override. Full log driver_compile e20ca4f979f28b3a 231.787 ms completed 2903.414 ms before first flip, a765f4ed761a406a 259.278 ms completed 3371.876 ms before first flip. No target stages in gameplay capture.
+
+09-05 14–95 s median 29.98, p95 36.26 p99 42.70 peak 63.38 ms and no >100. 07-04 14–50 s median 29.77 p99 51.71 peak 207.12 ms. At 21.562 s submit wait 186.37 ms including 90.7 ms staging allocation with 48 MiB new device buffers. Two 22374400 requests at pool frame 2666. Only 4.52 ms driver GPL union in this frame, separate 29.69 ms union at 21.089 s. The 8843 vs 8847 comparison is queued independently of allocation changes.
+
+KZSF_HOST_WAIT_PROBE is a build-only setting in build.sh. Passing it to deck_bench.py aborts before launch. The preflight failure in platform-1216-045000-1 had no manifest or thermal log. Retried from 0401 with the same instrumented executable and the redundant environment variable removed.

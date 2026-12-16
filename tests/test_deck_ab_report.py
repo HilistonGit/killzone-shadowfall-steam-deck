@@ -6,6 +6,16 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_epilogue_uses_its_own_response_window(self):
+        from deck_ab_report import paired_stick_response
+        p = dict(rx=255, response_in_commanded_direction=True, camera_response_ms=12,
+                 completion_observed_ms=46)
+        a = [(43.02, p), (59.01, p)]
+        b = [(43.01, dict(p, completion_observed_ms=45)), (59.02, p)]
+        r = paired_stick_response(a, b, range(43, 58, 2))
+        self.assertEqual(r['commands'], [1, 1])
+        self.assertEqual(r['completion_observed_ms']['median_delta_ms'], -1)
+
     def test_train_pairing_keeps_missing_present_separate_from_camera(self):
         from deck_ab_report import paired_train_response
         p = dict(rx=255, response_in_commanded_direction=True, camera_response_ms=23,

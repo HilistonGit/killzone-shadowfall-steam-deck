@@ -30,17 +30,21 @@ WINDOWS['copy-0402'] = WINDOWS['timer-0402']
 
 
 def paired_train_response(a, b):
+    return paired_stick_response(a, b, (*range(55, 70, 2), *range(73, 96, 2)))
+
+
+def paired_stick_response(a, b, slots):
     """Match stick commands by scheduled second and direction, never by list index."""
     def index(rows):
         result = {}
         for seconds, pulse in rows:
             slot = round(seconds)
-            if slot not in (*range(55, 70, 2), *range(73, 96, 2)):
+            if slot not in slots:
                 continue
             if abs(seconds-slot) > .15 or pulse['rx'] != (255 if slot % 4 == 3 else 0):
-                raise ValueError('Trains command timing or direction mismatch')
+                raise ValueError('Stick command timing or direction mismatch')
             if slot in result:
-                raise ValueError('Duplicate Trains command')
+                raise ValueError('Duplicate stick command')
             result[slot] = pulse
         return result
 

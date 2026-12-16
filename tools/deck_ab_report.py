@@ -167,6 +167,37 @@ def target_stages(errors, origin, key, windows):
     return dict(key=key, logged_pipeline_stages=len(records), events=events)
 
 
+def first_flip_evidence(folder, key, origin):
+    """Read optional filtered full-session logs, never infer warmup from a missing capture event."""
+    file = folder / 'pipeline-timeline.json'
+    if not file.exists():
+        return None
+    data = json.loads(file.read_bytes())
+    lines = data['source']
+    if data['run'] != folder.name or data['key'] != key:
+        raise ValueError('Timeline belongs to a different capture or key')
+    first = [int(m[1]) for line in lines if (m := re.match(r'^LatencyFrame ts_us=(\d+) ', line))]
+    if (len(first) != 1 or first[0] != data['first_flip_us'] or first[0] >= origin * 1e6
+            or 'Pipeline startup: precompiling the cached pipelines before the game' not in lines):
+        raise ValueError('Missing precompile or first flip evidence')
+    stages = []
+    for line in lines:
+        if not line.startswith('[compile-stage]'):
+            continue
+        row = re.fullmatch(r'\[compile-stage\] kind=pipeline key=([0-9a-f]{16}) stage=(\w+) '
+                           r'ms=(\d+\.\d+) end_us=(\d+)', line)
+        if not row or row[1] != key:
+            raise ValueError('Invalid filtered pipeline stage')
+        if not row[2].startswith('driver_'):
+            continue
+        end = int(row[4])
+        dt = end - first[0]
+        stages.append(dict(stage=row[2], ms=float(row[3]), end_from_flip_ms=dt/1000,
+                           end_from_capture_s=round(end/1e6-origin, 6)))
+    return dict(driver_stages=stages, all_before_first_flip=bool(stages) and
+                all(x['end_from_flip_ms'] < 0 for x in stages))
+
+
 def report(folder, windows, card=None):
     def read(name):
         return json.loads((folder / name).read_bytes())
@@ -189,6 +220,8 @@ def report(folder, windows, card=None):
     target = CATALOG_TARGETS.get(card)
     evidence = target_stages((folder/'capture-errors.log').read_text(errors='replace'),
                              origin, target, windows) if target else None
+    if evidence is not None:
+        evidence['full_session'] = first_flip_evidence(folder, target, origin)
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
                 full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402') else None,
                 windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},

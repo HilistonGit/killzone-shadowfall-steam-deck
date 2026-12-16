@@ -6,6 +6,26 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_driver_precedes_first_present_only_with_positive_evidence(self):
+        import json, tempfile
+        from deck_ab_report import first_flip_evidence
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            key = 'a'*16
+            log = ['LatencyFrame ts_us=2000000 tick=2',
+                   'Pipeline startup: precompiling the cached pipelines before the game']
+            event = f'[compile-stage] kind=pipeline key={key} stage=driver_compile ms=145.000 end_us='
+            def check(times):
+                data = dict(key=key, run=folder.name, first_flip_us=2000000,
+                            source=log+[event+str(t) for t in times])
+                (folder/'pipeline-timeline.json').write_text(json.dumps(data))
+                return first_flip_evidence(folder, key, 5)['all_before_first_flip']
+            self.assertFalse(check([]))
+            self.assertTrue(check([1000000]))
+            self.assertFalse(check([1000000,6000000]))
+            with self.assertRaises(ValueError):
+                first_flip_evidence(folder, 'b'*16, 5)
+
     def test_shifted_pressure_burst_kept_separate_from_fixed_window(self):
         from deck_ab_report import pressure_burst
         samples = [dict(elapsed_s=t, VmSwap_mib=t, VmRSS_mib=100-t,

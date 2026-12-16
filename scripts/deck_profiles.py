@@ -29,6 +29,9 @@ def configure(env, dmi=Path('/sys/class/dmi/id')):
     timers = sections + ',Section_Base,Section_01,Section_Rooftops_2' if mode == 'auto' else sections
     if mode == 'auto':
         env.setdefault('GOW3_RETAIN_TRIPLET_LEVEL', 'Section_Rooftops_2')
+        # Section_01 also exists in Forest. The runtime requires two fresh
+        # epilogue asset opens before enabling copies on a new section object.
+        env.setdefault('GOW3_EPILOGUE_COPY', '1')
     env.update(KZSF_TIMER_LABEL_LEVEL=timers, GOW3_GUARDED_COPY_LEVEL=copies,
                GOW3_DIRECT_COPY_LEVEL=copies)
     return True

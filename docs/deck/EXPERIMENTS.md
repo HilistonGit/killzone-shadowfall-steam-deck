@@ -1677,3 +1677,8 @@ Linux build /build/patriot.BMD53i Ninja compile flags. sizeof Bindings 12, Runti
 ### 2026-12-16 — Priority 114320 first six
 
 01-02 at 154.590 s 135 ms outside screenshots, submit wait 113.86, kernel 100.5, 175.4 MB uploads, 56 MiB new device buffers, 21.9 ms staging. At 154.455 s another 72 MiB new buffers and 21.1 ms staging. No driver GPL in either gap. Check exchange-0102 148–163 window. 03-06 69.646 s 242 ms coincides with screenshot, kernel 197.5 ms, only 0.2 MB uploads. Treat as contaminated until a shifted capture confirms. Remaining 02-01/02-03/03-02/03-05 visible slices peaked 71/61/79/51 ms respectively.
+
+### 2026-12-16 — Forest canonical comparison and Patriot navigation
+
+02-03 ec277a7ee3ac9b15 candidate matches both ZIPs after deck_meta_compare.py normalization. ABI padding [6332,6336), [6364,6368), inactive storage, sampler high bits, transient flattened user data, SRT walker pointer and tail. Retain active bits and exact walker code. vk_graphics_pipeline.cpp uses serialized vertex attributes and skips GetSharp at preload, vk_pipeline_cache.cpp refreshes guest inputs before use. Local-only experimental 8684 4aab3ce9fa0e665d4b403c80bb915230be8b78e93e7a23be639873b4383046d9 verified 23305 entries on Deck, vs 8683 in platform-1216-134502 0203-forest ABBA. No production change. Validate runtime and image before promotion.
+04-01 115.17/115.49/115.58 device ring misses with 5/6/7 blocks busy. 04-02 priority-1216-114320-1-1-1 opened across_the_wall instead of terrorist_attack and failed before capture. Gate 174df4a9 allows one evidence-backed mismatch retry per card. No relaxation of acceptance. 206 tests passed.

@@ -13,6 +13,7 @@ from deck_visible_stalls import clock_alignment, review
 
 WINDOWS = {
     'space-0701': [(110,120), (110,174), (125,155)],
+    'catalog-0604': [(14,60),(14,20),(39,45)],
     'catalog-0603': [(14,44), (25,31), (48,69)],
     'growth-0305': [(8,49), (32,39), (43,49)],
     'growth-0306': [(14,70), (23,29), (54,61)],
@@ -270,6 +271,7 @@ def phases(windows):
 
 
 CATALOG_TARGETS = {
+    'catalog-0604': '789a03c6d9282c6e',
     'catalog-0603': '7f7bb09dd2a47932',
     'catalog-0703': '2b585912fbcedbe6',
     'catalog-0704': 'e20ca4f979f28b3a',

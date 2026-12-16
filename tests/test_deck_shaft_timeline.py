@@ -56,3 +56,10 @@ class ShaftTimeline(unittest.TestCase):
             check_catalog(env, log, False, '0603')
         self.assertEqual(list(filtered_timelines('coverage-1216-070120-0603-roof-2b', self.base)),
                          [CATALOG_TARGETS['catalog-0603']])
+
+    def test_streets_is_not_rooftops(self):
+        from deck_ab_report import CATALOG_TARGETS
+        run = 'platform-1216-134502-0604-streets-2b'
+        self.assertEqual(list(filtered_timelines(run, self.base)), [CATALOG_TARGETS['catalog-0604']])
+        with self.assertRaises(ValueError):
+            filtered_timelines(run, self.base + ['[compile-stage] kind=pipeline key=7f7bb09dd2a47932 stage=driver_gpl ms=1.0 end_us=3000000'])

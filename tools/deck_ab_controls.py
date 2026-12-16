@@ -23,6 +23,7 @@ CASES = {
 
 CATALOG_CASES = {
     '0603': ('Section_Rooftops_2', (), '100'),
+    '0604': ('Section_Streets', (), '000'),
     '0703': ('Section_Industrial', ('GOW3_BORROW32_LEVEL',), '000'),
     '0704': CASES['0704'],
     '0905': ('Section_Stahl_Base', (), '000'),
@@ -39,6 +40,10 @@ def check_catalog(env, log, candidate, card=None):
         digest, count = ('8176efaaf259c38b519ab6b711c4264767388502116959b9e0c6485b84a35dfb', 8847) if candidate else CATALOGS[1]
     if card == 'warm-0703' and candidate:
         digest, count = '85aafcba6a115685b99d5bff141289a0b22b645b8afe73e6b881dbbdcc023d0c', 8845
+    if card == '0604':
+        if not candidate:
+            raise ValueError('Streets control must use the embedded catalog')
+        digest, count = 'a9c3ba455c976de22d1257287a1fa34f422afce1c871551c5b630a94fa6d74bc', 8682
     if card == '0603':
         if not candidate:
             raise ValueError('Rooftop baseline must use the embedded catalog')
@@ -311,17 +316,20 @@ def validate(folder, card, candidate, *, embedded=None):
 def compare(card, folders):
     if len(folders) != 4:
         raise ValueError('Expected four captures in ABBA order')
-    if card == 'catalog-0603':
-        build = '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2'
+    if card in ('catalog-0603', 'catalog-0604'):
+        if card == 'catalog-0604':
+            build, duration, count = '8a3b3375dcebdb40312e0d032ce18bb28a3d1d1eaf6e6b8380eb9c307c05df04', 63, 8681
+        else:
+            build, duration, count = '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 100, 8674
         configs = []
         for folder, arm in zip(folders, 'abba'):
             m = json.loads((folder/'manifest.json').read_bytes())
-            if (m['build_sha256'] != build or m['duration_s'] != 100
+            if (m['build_sha256'] != build or m['duration_s'] != duration
                     or m['level_asset_identity'] != ['escape']
                     or 'GOW3_SHADER_CATALOG_DIR' in m['overrides']):
-                raise ValueError('Unexpected Rooftop build or route')
+                raise ValueError('Unexpected Escape build or route')
             configs.append(validate(folder, card, arm == 'b',
-                                    embedded=(build, 8674) if arm == 'a' else None))
+                                    embedded=(build, count) if arm == 'a' else None))
     elif card in ('warm-0703', 'warm-0704'):
         configs = []
         for folder, arm in zip(folders, 'abba'):

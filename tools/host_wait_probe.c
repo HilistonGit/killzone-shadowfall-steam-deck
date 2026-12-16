@@ -87,3 +87,25 @@ int __wrap_pthread_cond_broadcast(pthread_cond_t *c) {
     if (at) emit("broadcast", __builtin_return_address(0), at, 0, rc);
     return rc;
 }
+
+extern int __real_pthread_rwlock_rdlock(pthread_rwlock_t *);
+int __wrap_pthread_rwlock_rdlock(pthread_rwlock_t *lock) {
+    if (!is_main()) return __real_pthread_rwlock_rdlock(lock);
+    uint64_t start = stamp();
+    int rc = __real_pthread_rwlock_rdlock(lock);
+    uint64_t end = stamp();
+    if (end-start >= 3000)
+        emit("rdlock", __builtin_return_address(0), end, end-start, rc);
+    return rc;
+}
+
+extern int __real_pthread_rwlock_wrlock(pthread_rwlock_t *);
+int __wrap_pthread_rwlock_wrlock(pthread_rwlock_t *lock) {
+    if (!is_main()) return __real_pthread_rwlock_wrlock(lock);
+    uint64_t start = stamp();
+    int rc = __real_pthread_rwlock_wrlock(lock);
+    uint64_t end = stamp();
+    if (end-start >= 3000)
+        emit("wrlock", __builtin_return_address(0), end, end-start, rc);
+    return rc;
+}

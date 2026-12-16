@@ -105,7 +105,7 @@ gpu=(-Lout/gpu -lgow3gpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/out/gpu" -rdy
 runtime=(src/runtime*.c)
 if [[ ${KZSF_HOST_WAIT_PROBE:-0} == 1 ]]; then
     runtime+=(tools/host_wait_probe.c)
-    for symbol in mutex_lock cond_wait cond_timedwait cond_signal cond_broadcast; do
+    for symbol in mutex_lock rwlock_rdlock rwlock_wrlock cond_wait cond_timedwait cond_signal cond_broadcast; do
         runtime+=("-Wl,--wrap=pthread_$symbol")
     done
 fi

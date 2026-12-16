@@ -16,6 +16,16 @@ static void *producer(void *unused) {
     pthread_mutex_unlock(&lock);
     return NULL;
 }
+static pthread_rwlock_t rw = PTHREAD_RWLOCK_INITIALIZER;
+static pthread_barrier_t sync_point;
+static void *hold(void *unused) {
+    (void)unused;
+    assert(!pthread_rwlock_wrlock(&rw));
+    pthread_barrier_wait(&sync_point);
+    usleep(30000);
+    assert(!pthread_rwlock_unlock(&rw));
+    return NULL;
+}
 int main(void) {
     pthread_t thread;
     pthread_mutex_lock(&lock);
@@ -29,4 +39,13 @@ int main(void) {
     assert(pthread_cond_timedwait(&cv, &lock, &end) == ETIMEDOUT);
     pthread_mutex_unlock(&lock);
     pthread_join(thread, NULL);
+    assert(!pthread_barrier_init(&sync_point, NULL, 2));
+    for (int i=0; i<2; ++i) {
+        assert(!pthread_create(&thread, NULL, hold, NULL));
+        pthread_barrier_wait(&sync_point);
+        assert(!(i ? pthread_rwlock_wrlock(&rw) : pthread_rwlock_rdlock(&rw)));
+        assert(!pthread_rwlock_unlock(&rw));
+        pthread_join(thread, NULL);
+    }
+    pthread_barrier_destroy(&sync_point);
 }

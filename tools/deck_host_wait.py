@@ -11,7 +11,7 @@ import sys
 def analyze(game, errors, origin, start, end):
     flips = [int(x) for x in re.findall(r'^LatencyFrame ts_us=(\d+)', game, re.M)]
     cameras = sorted(int(x) for x in re.findall(r'LatencyGuestCamera seq=\d+ ts_us=(\d+)', errors))
-    events = re.findall(r'HostWait op=(wait|timed|lock|signal|broadcast) site=(0x[0-9a-f]+) '
+    events = re.findall(r'HostWait op=(wait|timed|lock|rdlock|wrlock|signal|broadcast) site=(0x[0-9a-f]+) '
                         r'end_us=(\d+) duration_us=(\d+) tid=(\d+) rc=(-?\d+)', errors)
     if not events or not cameras or any(b <= a for a,b in zip(flips,flips[1:])):
         raise ValueError('Missing host probe or invalid frame clock')
@@ -46,7 +46,7 @@ def analyze(game, errors, origin, start, end):
                     continue
                 total += overlap
                 sites[f'{site} {op} rc={rc}'] += overlap
-                if op != 'lock' and a <= y <= camera:
+                if op in ('wait', 'timed') and a <= y <= camera:
                     for t,producer,tid in signals:
                         if x <= t <= y:
                             candidates[f'{producer} tid={tid}'] += 1

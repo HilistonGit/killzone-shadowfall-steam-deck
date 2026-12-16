@@ -25,8 +25,37 @@ def match(log, journal):
     return events
 
 
-if __name__ == '__main__':
-    root = Path(sys.argv[1])
+def section_evidence(expected, lines):
+    histories = {}
+    for tag in ('BenchSection:', 'SectionProfile:'):
+        history = []
+        for line in lines:
+            if not line.startswith(tag):
+                continue
+            name = re.search(r'\bname=(\S*)',line)
+            if not name:
+                raise ValueError('Malformed section event')
+            if name[1] or history:
+                history.append(name[1])
+        histories[tag] = sorted(set(history))
+    engine, profile = histories.values()
+    actual = engine[0] if engine == profile and len(engine) == 1 and engine[0] else None
+    return dict(expected=expected, observed=actual, verified=bool(actual and actual == expected),
+                histories=histories)
+
+
+def report(root):
+    m = json.loads((root/'manifest.json').read_bytes())
+    source = root/'section-events.json'
+    if source.is_file():
+        lines = [x['event'] for x in json.loads(source.read_bytes()) if x.get('source') == 'errors.log']
+    else:
+        lines = (root/'capture-errors.log').read_text(errors='replace').splitlines()
+    section = section_evidence(m['route'].get('expected_observed_section'), lines)
     log = (root/'capture-game.log').read_text(errors='replace')
     journal = (root/'amdgpu-ring.log').read_text(errors='replace')
-    print(json.dumps(match(log,journal),indent=2))
+    return dict(status=m['status'], section=section, timeouts=match(log,journal))
+
+
+if __name__ == '__main__':
+    print(json.dumps(report(Path(sys.argv[1])),indent=2))

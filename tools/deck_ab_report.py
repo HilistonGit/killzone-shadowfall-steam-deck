@@ -42,6 +42,22 @@ def memory_pressure(samples):
     return result
 
 
+def worst_sustained(frames, start, end, seconds=5):
+    """Minimum median FPS over complete windows with a one-second step."""
+    if seconds < 1:
+        raise ValueError('Invalid duration')
+    scores = []
+    for offset in range(math.ceil(start), math.floor(end - seconds) + 1):
+        inside = [(t,ms) for t,ms in frames if offset <= t - ms/1000 and t <= offset + seconds]
+        if not inside or sum(ms for _,ms in inside) < 950 * seconds:
+            continue
+        scores.append((round(1000/median(ms for _,ms in inside), 2), offset, len(inside)))
+    if not scores:
+        return None
+    fps, at, n = min(scores)
+    return dict(start_s=at, seconds=seconds, fps=fps, frames=n, valid_windows=len(scores))
+
+
 def interval(frames, samples, start, end):
     selected = [s for s in samples if start <= s['elapsed_s'] <= end]
     if len(selected) < 2 or selected[-1]['elapsed_s'] - selected[0]['elapsed_s'] < .85*(end-start):
@@ -62,6 +78,7 @@ def interval(frames, samples, start, end):
             raise ValueError('Frame timestamps reset')
         stats = window(rows, start, end)
         stats['peak_at_s'] = max((ms, t) for t, ms in rows if start <= t-ms/1000 and t <= end)[1]
+        stats['worst_5s'] = worst_sustained(rows, start, end)
         info[name] = stats
     return info
 

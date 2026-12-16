@@ -19,6 +19,15 @@ class Timings(unittest.TestCase):
         with self.assertRaises(ValueError):
             memory_pressure(samples)
 
+    def test_sustained_drop_not_hidden_by_overall_median(self):
+        from deck_ab_report import worst_sustained
+        frames = [(i/40,25) for i in range(1,401)]
+        frames += [(10+i/20,50) for i in range(1,101)]
+        frames += [(15+i/40,25) for i in range(1,401)]
+        self.assertEqual(worst_sustained(frames,0,25)['fps'],20)
+        self.assertIsNone(worst_sustained(frames,0,4))
+        self.assertIsNone(worst_sustained(frames[:10],0,5))
+
     def test_clocks_and_memory(self):
         samples = [dict(elapsed_s=i/10, VmRSS_mib=2, VmSwap_mib=i%3, gtt_used_mib=4,
                         process_major_faults=i) for i in range(11)]

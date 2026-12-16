@@ -63,6 +63,14 @@ class Timings(unittest.TestCase):
         with self.assertRaises(ValueError):
             interval({'native':rows}, samples[:4], 0, 1)
 
+        from deck_ab_report import report_interval
+        timing = report_interval({'native':rows}, samples[:4], 0, 1)
+        self.assertIn('memory_unavailable', timing)
+        self.assertNotIn('VmSwap_mib', timing)
+        self.assertEqual(timing['native']['fps'], 100)
+        with self.assertRaises(ValueError):
+            report_interval({'native':rows[:40]}, samples[:4], 0, 1)
+
     def test_no_overlapping_windows_or_load_ranking(self):
         self.assertEqual(phases([(1,14),(14,50),(20,35),(55,71)]),
                          [(14,50,'play'),(55,71,'play')])

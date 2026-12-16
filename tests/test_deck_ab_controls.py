@@ -14,6 +14,12 @@ class MatchedControls(unittest.TestCase):
             self.assertEqual(set(switches), {'GOW3_RETAIN_DESCENT_LEVEL', 'GOW3_RETAIN_TRIPLET_LEVEL'})
         self.assertEqual(case('0703', True)[2], '000')
 
+    def test_combined_train_case(self):
+        from deck_ab_controls import case
+        section, switches, expected = case('copy-0402', False)
+        self.assertEqual((section, expected), ('Trains','111'))
+        self.assertEqual(set(switches), {'KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'})
+
     def test_only_declared_switches_may_differ(self):
         for card, (section, switches, _) in CASES.items():
             env = dict(KZSF_NATIVE_FRAME_PACING='1', KZSF_INIT_NATIVE_LOCK='1', GOW3_BENCH_SURVIVAL='1')

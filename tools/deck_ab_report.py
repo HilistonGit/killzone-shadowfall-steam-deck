@@ -24,6 +24,9 @@ WINDOWS = {
 }
 
 
+WINDOWS['copy-0402'] = WINDOWS['timer-0402']
+
+
 def memory_pressure(samples):
     """Linux system-wide memory PSI cumulative totals, separate from process swap."""
     result = {}
@@ -60,9 +63,11 @@ def worst_sustained(frames, start, end, seconds=5):
     return dict(start_s=at, seconds=seconds, fps=fps, frames=n, valid_windows=len(scores))
 
 
-def interval(frames, samples, start, end):
+def interval(frames, samples, start, end, *, allow_sparse=False):
     selected = [s for s in samples if start <= s['elapsed_s'] <= end]
     if len(selected) < 2 or selected[-1]['elapsed_s'] - selected[0]['elapsed_s'] < .85*(end-start):
+        if allow_sparse and end-start <= 5:
+            return frame_interval(frames, start, end, dict(memory_unavailable='Insufficient memory samples'))
         raise ValueError('Insufficient memory samples')
     info = {'system_memory_psi': memory_pressure(selected)}
     for key in ('VmRSS_mib', 'VmSwap_mib', 'gtt_used_mib', 'process_major_faults'):
@@ -70,6 +75,10 @@ def interval(frames, samples, start, end):
         if not all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in values):
             raise ValueError('Invalid memory history')
         info[key] = dict(initial=values[0], peak=max(values), final=values[-1])
+    return frame_interval(frames, start, end, info)
+
+
+def frame_interval(frames, start, end, info):
     for name, rows in frames.items():
         if rows is None:
             info[name] = None
@@ -83,6 +92,12 @@ def interval(frames, samples, start, end):
         stats['worst_5s'] = worst_sustained(rows, start, end)
         info[name] = stats
     return info
+
+
+def report_interval(frames, samples, start, end):
+    # Short slices may have full native timing but insufficient telemetry.
+    # Do not silently relax the threshold or infer memory from adjacent slices.
+    return interval(frames, samples, start, end, allow_sparse=True)
 
 
 def pressure_burst(samples, native, seconds=5):
@@ -175,8 +190,8 @@ def report(folder, windows, card=None):
     evidence = target_stages((folder/'capture-errors.log').read_text(errors='replace'),
                              origin, target, windows) if target else None
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
-                full_capture_pressure=pressure_burst(samples, native) if card == '1001' else None,
-                windows={f'{a}-{b}': interval(frames, samples, a, b) for a,b in windows},
+                full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402') else None,
+                windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},
                 slow=None if not alignment else [dict(at_s=x['at_s'], ms=x['ms'], screenshot=x['screenshot_overlap'],
                            driver_ms=(x.get('frame_gap') or {}).get('driver_gpl_union_ms'))

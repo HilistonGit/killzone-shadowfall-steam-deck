@@ -961,7 +961,23 @@ static int install_jump(uint64_t at, unsigned length, unsigned char *stub) {
 static unsigned char *ABI allocate_frame_labels(unsigned size, unsigned alignment) {
     typedef unsigned char *(ABI *Allocate)(unsigned, unsigned);
     (void)alignment;
-    unsigned char *base = ((Allocate)(image + 0x303610))(size + 0xfb0, 4096);
+    // The verified call requests 0x200 bytes. With slot 10 at the page
+    // boundary, the allocation otherwise ends at +0x1b0 on the timer page.
+    // Keep unrelated guest allocations off the rest of that tracked page.
+    const char *isolate = getenv("KZSF_ISOLATE_TIMER_PAGE");
+    const int padded = size == 0x200 && isolate && !strcmp(isolate, "1");
+    const unsigned original = size + 0xfb0;
+    unsigned reserved = padded ? 8192u : original;
+    Allocate alloc = (Allocate)(image + 0x303610);
+    unsigned char *base = alloc(reserved, 4096);
+    if (!base && padded) {
+        reserved = original;
+        base = alloc(reserved, 4096);
+    }
+    if (getenv("KZSF_TRACE_TIMER_PAGE")) {
+        fprintf(stderr, "TimerPage base=%p size=%u reserved=%u aligned=%d\n",
+                (void *)base, size, reserved, base && !((uintptr_t)base & 4095u));
+    }
     return base ? base + 0xfb0 : NULL;
 }
 

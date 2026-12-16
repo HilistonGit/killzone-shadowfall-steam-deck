@@ -103,6 +103,12 @@ fi
 # $ORIGIN/gpu: packaged copies keep the library next to the binary without patching it.
 gpu=(-Lout/gpu -lgow3gpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/out/gpu" -rdynamic)
 runtime=(src/runtime*.c)
+if [[ ${KZSF_HOST_WAIT_PROBE:-0} == 1 ]]; then
+    runtime+=(tools/host_wait_probe.c)
+    for symbol in mutex_lock cond_wait cond_timedwait cond_signal cond_broadcast; do
+        runtime+=("-Wl,--wrap=pthread_$symbol")
+    done
+fi
 # Third-party decoders: compiled once, without this project's -Werror policy.
 atrac9=(third_party/LibAtrac9/C/src/*.c)
 if [[ ! -f out/libatrac9.a || -n $(find third_party/LibAtrac9/C/src -newer out/libatrac9.a -name '*.c') ]]; then

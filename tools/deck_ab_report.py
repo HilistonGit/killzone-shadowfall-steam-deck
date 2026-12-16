@@ -20,6 +20,7 @@ WINDOWS = {
     'courtyard-0401': [(113,120),(115,129),(130,190)],
     'space-0701': [(110,120), (110,174), (125,155)],
     'catalog-0203': [(14,95),(24,30),(64,69)],
+    'bundle-0701': [(110,174),(117,122),(125,155)],
     'bundle-0604': [(14,60),(14,19),(39,44)],
     'catalog-0604': [(14,60),(14,20),(39,45)],
     'catalog-0603': [(14,44), (25,31), (48,69)],
@@ -49,6 +50,7 @@ WINDOWS['residual-0704'] = WINDOWS['reuse-0704'] = WINDOWS['triplet-0704'] = [(1
 WINDOWS['prologue-0102'] = [(70,100),(148,163)]
 WINDOWS['spare-0102'] = [(70,205),(70,100),(100,148),(148,163),(163,205)]
 WINDOWS['exchange-0102'] = WINDOWS['prologue-0102']
+WELD_KEYS = ('7153ece8da4d863d','3d8b8347065935c5','233fd6b5d34d6c41','20d8fcf3315f872a','06c2438c5e78d701','bddaa8e5320660f4','90c85c1368fc3fc6')
 STREET_KEYS = ('2e29ed8e4b94d5bb','5f5efa344405a2d0','f2d14b40a8223536','789a03c6d9282c6e','7cf687d5550b579f')
 PROLOGUE_KEYS = ('7b8bcd3adcfa99a1', 'af32187b567e4b36', 'b438efccaad6668f')
 MAINTENANCE_KEYS = ('947feaf3dc2852fa', 'b54b1b58fb43830c', '4722e2d5b91b1a23', '4e557aeb39dd3b44')
@@ -315,7 +317,7 @@ def target_stages(errors, origin, key, windows):
 
 def first_flip_evidence(folder, key, origin):
     """Read optional filtered full-session logs, never infer warmup from a missing capture event."""
-    file = folder / (f'pipeline-timeline-{key}.json' if '-0604-bundle-' in folder.name or key in SHAFT_KEYS + MAINTENANCE_KEYS + PROLOGUE_KEYS else 'pipeline-timeline.json')
+    file = folder / (f'pipeline-timeline-{key}.json' if '-0604-bundle-' in folder.name or key in WELD_KEYS + SHAFT_KEYS + MAINTENANCE_KEYS + PROLOGUE_KEYS else 'pipeline-timeline.json')
     if not file.exists():
         return None
     data = json.loads(file.read_bytes())
@@ -382,7 +384,7 @@ def report(folder, windows, card=None):
                              origin, target, windows) if target else None
     if evidence is not None:
         evidence['full_session'] = first_flip_evidence(folder, target, origin)
-    groups = {'bundle-0604': STREET_KEYS, 'warm-0703': SHAFT_KEYS, 'warm-0704': MAINTENANCE_KEYS, 'prologue-0102': PROLOGUE_KEYS}
+    groups = {'bundle-0701': WELD_KEYS, 'bundle-0604': STREET_KEYS, 'warm-0703': SHAFT_KEYS, 'warm-0704': MAINTENANCE_KEYS, 'prologue-0102': PROLOGUE_KEYS}
     if card in groups:
         keys = groups[card]
         errors = (folder/'capture-errors.log').read_text(errors='replace')

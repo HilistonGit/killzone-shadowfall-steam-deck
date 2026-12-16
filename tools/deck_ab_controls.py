@@ -110,6 +110,8 @@ def case(card, catalog):
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL',), '000'
     if card == 'spare-0102' and not catalog:
         return 'Section_Exchange', ('GOW3_EXCHANGE_PAIR_LEVEL',), '000'
+    if card == 'bundle-0701' and not catalog:
+        return 'Section_SpaceWeld', (), '111'
     if card == 'bundle-0604' and not catalog:
         return 'Section_Streets', (), '000'
     if card == 'exchange-0102' and not catalog:
@@ -306,6 +308,28 @@ def validate(folder, card, candidate, *, embedded=None):
                 or any(k.startswith('GOW3_RETAIN_') or 'CATALOG' in k for k in env)):
             raise ValueError('Changed Exchange setup')
         exchange_spares((folder/'capture-game.log').read_text(errors='replace'),candidate)
+    if card == 'bundle-0701':
+        env = config[0]
+        path = env.pop('KZSF_SHADER_CATALOG_DIR', None)
+        expected = '/home/deck/Games/Killzone/bench/shader-catalogs/f13da1af418a843b1501f196fa5e4b355b5144a6bcac70f1823ce25d3dbede48'
+        if (m['build_sha256'] != 'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1' or
+                m['duration_s'] != 178 or m['level_asset_identity'] != ['the_spire'] or
+                hashlib.sha256(json.dumps(m['route'],sort_keys=True).encode()).hexdigest()!=
+                '02c06ced74d69ffb89c0552d012d5b96eecddab80dcff15b8ffee639ab7aa8ac' or
+                'KZSF_ISOLATE_TIMER_PAGE' in env or 'GOW3_SHADER_CATALOG_DIR' in env or
+                any(env.get(k)!=section for k in ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL')) or
+                path != (expected if candidate else None)):
+            raise ValueError('Wrong SpaceWeld bundle controls')
+        log = (folder/'catalog-startup.log').read_text()
+        if candidate:
+            check_import(log,8690)
+        else:
+            check_embedded(m,log,'ff9e575883c322e13baba2ccc38cb35e5ec8740acbdf9e545018e9e8485f3fe1',8683)
+        series = json.loads((folder/'native-pacing-series.json').read_bytes())
+        samples = [v['state'] for v in series if 110 <= v['elapsed_s'] <= 174]
+        if len(samples) < 11 or any(t.get('profile_lock') != 1 or t.get('engine_target_fps') != 30
+                                    for t in samples):
+            raise ValueError('Missing SpaceWeld bundle pacing')
     if card == 'bundle-0604':
         env = config[0]
         path = env.pop('KZSF_SHADER_CATALOG_DIR', None)
@@ -370,7 +394,7 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging descent:' in log) != candidate or (not candidate and 'Staging retain24:' in log):
             raise ValueError('Unexpected retention activity')
-    baseline = expected if catalog or card in ('stream-0402','courtyard-0401','wallage-0501','timerpage-0401','timerpage-0701') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
+    baseline = expected if catalog or card in ('stream-0402','courtyard-0401','wallage-0501','timerpage-0401','timerpage-0701','bundle-0701') or card in RETENTION or card in ('ring-1001','compact-0202') else ('100' if card in ('0202', '1001','copy-0603') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.

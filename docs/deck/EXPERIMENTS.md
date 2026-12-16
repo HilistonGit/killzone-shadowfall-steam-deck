@@ -1433,3 +1433,13 @@ Platform series completed through platform-1215-235910-1-1-1-1. Campaign follow-
 - deck_ab_report.py CARD A B B A requires validated controls. Separate native and aligned MangoHud intervals, process swap and system PSI. Prior coverage-1215-232340-1-1-1-1-1-1-1001 at 15–23 s full PSI 2430.433 ms over samples, process swap ~614 MiB. On 17.835 s flip (209 ms, no screenshot) 197 ms in submit. PSI is system-wide and cannot be summed with waits.
 - Staged bench/anchor-0502-1216.py SHA 18ca3d29 on Deck only. Original SHA d5f52b31 backed up on D: artifacts/deck-bench-0502-1216-original.py. Added only camera anchor changes from 4de71e5a preserving remote differences, synthetic fresh seq 114 accepted and skipped seq 20 rejected on Deck. Not activated, wait for exclusive suite gap.
 
+
+
+### Dec 16 03:51 — chapter three and automatic flag verification
+
+priority-1216-032014 b3abd21e 720p. Run tools/deck_auto_profiles.py BUILD_SHA RUN_DIR... on automatic captures only. First six matched independent expected timer/guarded/direct flag combinations, live engine names and initial empty reset. This does not test in-game checkpoint reload or same-process level change. Not a retention check.
+
+- 03-02 vertical route 14–50 s: 30.02 FPS, p95 37.49, p99 51.11, 13 >50 ms. Peak 90.95 at 45.75 s, 118.1 MB uploaded, 49.5 ms staging (24 MiB new device), 51.7 ms kernel inclusive. No frame >100. Avoid repeating previously inconclusive trim/retention.
+- 03-05 Growth 8–49 s: 30.00 FPS, p95 36.46 p99 42.19, peak 50.20 ms. Confirmed 111. No visible noise on sheet.
+- 03-06 Growth also 111. 14–70 s 29.95 FPS, p95 37.91 p99 48.11, nine >50, peak 64.52 at 25.527. Zero process swap, one major fault, full PSI 106 ms. At 24–27 s no major faults. Earlier priority-1215-191136 163.45 ms at 25.77, new 48 MiB with 123.7 ms alloc, process peak swap 610 MiB, 947 major faults across samples within 24–27 s and 13818 in 14–70 s. Intermediate priority-1215-224447 65.49 ms peak with zero swap. Different movement and memory pressure, not a paired win. Compare with memory counters before changing Growth defaults.
+

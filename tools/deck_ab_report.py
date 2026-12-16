@@ -27,6 +27,39 @@ WINDOWS = {
 WINDOWS['copy-0402'] = WINDOWS['timer-0402']
 
 
+def shaft_misses(game, origin):
+    '''Bracket allocation requests by native flips. Log order is not a GPU duration.'''
+    previous = None
+    pending = []
+    initial = set()
+    events = []
+    covered = 0
+    for line in game.splitlines():
+        miss = re.match(r'Staging (ring|dedicated) miss: frame=(\d+) type=0 request=(\d+)', line)
+        if miss:
+            pending.append((miss[1], int(miss[2]), int(miss[3])))
+        stamp = re.match(r'LatencyFrame ts_us=(\d+)', line)
+        if not stamp:
+            continue
+        end = int(stamp[1]) / 1e6 - origin
+        if previous is not None:
+            if end <= previous:
+                raise ValueError('Non-monotonic shaft flips')
+            if end < 14:
+                initial.update(n for kind, _, n in pending if kind == 'dedicated')
+            if previous < 51 and end > 43:
+                covered += min(end, 51) - max(previous, 43)
+                if pending:
+                    events.append(dict(end_s=round(end, 6), frame_ms=round((end-previous)*1000, 3),
+                                       requests=pending, boundary=previous < 43 or end > 51))
+        previous, pending = end, []
+    if covered < 7.999 or not {32 << 20, 64 << 20} <= initial:
+        return dict(verified=False, events=events)
+    return dict(verified=True, events=events,
+                dedicated_mib=[n >> 20 for event in events for kind, _, n in event['requests']
+                               if kind == 'dedicated' and n in (32 << 20, 64 << 20)])
+
+
 def memory_pressure(samples):
     """Linux system-wide memory PSI cumulative totals, separate from process swap."""
     result = {}
@@ -223,6 +256,7 @@ def report(folder, windows, card=None):
     if evidence is not None:
         evidence['full_session'] = first_flip_evidence(folder, target, origin)
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
+                shaft=shaft_misses(game, origin) if card == 'shaft-0703' else None,
                 full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402') else None,
                 windows={f'{a}-{b}': report_interval(frames, samples, a, b) for a,b in windows},
                 response={k: latency.get(k) for k in ('valid_pulses','directional_camera_pulses','medians')},

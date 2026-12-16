@@ -6,6 +6,17 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_shaft_requires_early_device_misses_and_complete_coverage(self):
+        from deck_ab_report import shaft_misses
+        flip = lambda s: f'LatencyFrame ts_us={s*1000000}\n'
+        request = lambda n: f'Staging dedicated miss: frame=21 type=0 request={n << 20}\n'
+        early = flip(1) + request(32) + request(64) + flip(2)
+        route = flip(43) + request(64) + flip(46) + flip(51)
+        self.assertEqual(shaft_misses(early + route, 0)['dedicated_mib'], [64])
+        self.assertFalse(shaft_misses(route, 0)['verified'])
+        self.assertFalse(shaft_misses(early + flip(45), 0)['verified'])
+        self.assertEqual(shaft_misses(early + route.replace('type=0', 'type=1'), 0)['dedicated_mib'], [])
+
     def test_driver_precedes_first_present_only_with_positive_evidence(self):
         import json, tempfile
         from deck_ab_report import first_flip_evidence

@@ -48,17 +48,28 @@ def remaining(bench, previous, name):
         manifest = json.loads((folder / 'manifest.json').read_text())
         if manifest['status'] == 'captured':
             continue
-        if (manifest['status'] != 'failed' or not manifest.get('error', '').startswith(
-                'Native game window is not foreground in Gamescope; capture invalid;')
+        error = manifest.get('error', '')
+        mismatch = error == 'Timed out waiting for expected level resource identity'
+        if mismatch:
+            evidence = json.loads((folder/'level-identity.json').read_bytes())
+            expected = manifest['route']['expected_asset_levels']
+            observed = evidence['observed']
+            card = run['name'][len(previous):]
+            if (not expected or expected != evidence['expected'] or not observed
+                    or set(expected) & set(observed) or card in plan.get('wrong_level_retries', [])):
+                raise ValueError('Missing or repeated wrong level evidence')
+            plan.setdefault('wrong_level_retries', []).append(card)
+        if (manifest['status'] != 'failed' or (not mismatch and not error.startswith(
+                'Native game window is not foreground in Gamescope; capture invalid;'))
                 or (folder / 'route-000.png').exists()):
             raise ValueError('Not a startup focus failure')
         readings = [json.loads(line)['max_sensor_c'] for line in
                     (folder / 'thermal.jsonl').read_text().splitlines() if line.strip()]
         if not readings or not all(math.isfinite(v) and 0 < v < run['max_temp'] for v in readings):
             raise ValueError('No safe temperature history')
-        if index == 0 and plan.get('resumed_after_focus'):
+        if not mismatch and index == 0 and plan.get('resumed_after_focus'):
             raise ValueError('Repeated focus loss on the same card')
-        plan['resumed_after_focus'] = True
+        plan['resumed_after_focus'] = not mismatch
         plan['runs'] = plan['runs'][index:]
         for item in plan['runs']:
             item['name'] = name + item['name'][len(previous):]

@@ -7,6 +7,33 @@ from deck_priority_gate import survey_due
 
 
 class Survey(unittest.TestCase):
+    def test_one_wrong_level_retry(self):
+        import json, tempfile
+        from deck_priority_gate import remaining
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            d = root/'runs'/'p-0402'
+            d.mkdir(parents=True)
+            plan = dict(runs=[dict(name='p-0402', max_temp=80)], resumed_after_focus=True)
+            (root/'p.json').write_text(json.dumps(plan))
+            (root/'p.status').write_text('{"exit_code":1}')
+            (d/'thermal.jsonl').write_text('{"max_sensor_c":65}')
+            (d/'manifest.json').write_text(json.dumps(dict(status='failed',
+                error='Timed out waiting for expected level resource identity',
+                route=dict(expected_asset_levels=['a']))))
+            path = d/'level-identity.json'
+            for obs in ([], ['a'], ['a','b']):
+                path.write_text(json.dumps(dict(expected=['a'], observed=obs)))
+                with self.assertRaises(ValueError):
+                    remaining(root,'p','p-1')
+            path.write_text(json.dumps(dict(expected=['a'], observed=['b'])))
+            result = remaining(root,'p','p-1')
+            self.assertEqual(result['runs'][0]['name'],'p-1-0402')
+            plan['wrong_level_retries'] = result['wrong_level_retries']
+            (root/'p.json').write_text(json.dumps(plan))
+            with self.assertRaises(ValueError):
+                remaining(root,'p','p-1')
+
     def test_gate(self):
         self.assertFalse(survey_due(14400, 1, False))
         self.assertFalse(survey_due(60000, 1, True))

@@ -95,6 +95,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
     if card == 'copy-0603' and not catalog:
         return 'Section_Rooftops_2', ('GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
+    if card == 'escape-0602' and not catalog:
+        return 'Section_Rooftops_1', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'ridge-0602' and not catalog:
         return 'Section_Rooftops_1', ('GOW3_RETAIN_DESCENT_LEVEL',), '000'
     if card == 'courtyard-0401' and not catalog:
@@ -125,7 +127,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION or card == 'wallage-0501':
         card = card[-4:]
-    card = card.removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('escape-').removeprefix('ridge-').removeprefix('courtyard-').removeprefix('reuse-').removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -211,6 +213,17 @@ def validate(folder, card, candidate, *, embedded=None):
                 or any(k in config[0] for k in ('GOW3_DISJOINT_TIMER_LABEL_WRITE',
                     'GOW3_COPY_DISJOINT_SOURCE','KZSF_TIMER_LABEL_LEVEL','GOW3_CONSTANT_LABEL_WRITER_ONLY'))):
             raise ValueError('Wrong Rooftops copy controls')
+    if card == 'escape-0602':
+        check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                       '3512add666d2f23a4a90a2879964eaad2b892541f50ca41ede65b7ad705974d2', 8674)
+        env = config[0]
+        if (m['level_asset_identity'] != ['escape'] or m['duration_s'] != 73
+                or env.get('KZSF_COURTYARD_PROFILE') != 'auto'
+                or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+                or 'GOW3_DISJOINT_TIMER_LABEL_WRITE' in env
+                or any(k.startswith('GOW3_RETAIN_') for k in env)
+                or flags != ({'111'} if candidate else {'000'})):
+            raise ValueError('Wrong Escape copy controls')
     if card in ('courtyard-0401','ridge-0602'):
         asset, duration = ('escape',73) if card == 'ridge-0602' else ('terrorist_attack',197)
         check_embedded(m, (folder/'catalog-startup.log').read_text(),

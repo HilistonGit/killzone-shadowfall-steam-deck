@@ -4,6 +4,19 @@
 
 int main() {
     using namespace KzsfLevelProfile;
+    unsetenv("GOW3_STREAM_BACKING_LEVEL");
+    Enter("Courtyard");
+    assert(!stream_backing_section.load());
+    setenv("GOW3_STREAM_BACKING_LEVEL", "Courtyard,Section_SpaceWeld,Trains", 1);
+    Enter("Courtyard");
+    assert(stream_backing_section.load());
+    Enter("Trains");
+    assert(!stream_backing_section.load());
+    Enter("Section_SpaceWeld");
+    assert(stream_backing_section.load());
+    Enter("Section_SpaceWeld", true);
+    assert(!stream_backing_section.load());
+    unsetenv("GOW3_STREAM_BACKING_LEVEL");
     setenv("GOW3_EXCHANGE_PAIR_LEVEL", "Section_Exchange,Trains", 1);
     Enter("Section_Exchange");
     assert(prepare_exchange_pair.load());

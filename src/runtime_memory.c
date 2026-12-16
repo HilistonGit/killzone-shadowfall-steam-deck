@@ -864,6 +864,19 @@ int runtime_memory_read_unique_backing(uintptr_t address, void *scratch, uint64_
     return src != NULL;
 }
 
+/* Called only after cache invalidation for CPU-owned stream copies.
+ * Require guest CPU permissions even when the shared view is writable. */
+int runtime_memory_move_cpu_backing(uintptr_t dst_addr, uintptr_t src_addr, uint64_t size) {
+    read_lock();
+    unsigned char *src = unique_backing_span(src_addr, size);
+    unsigned char *dst = unique_backing_span(dst_addr, size);
+    int valid = src && dst && (vmas[vma_index(src_addr)].prot & 1) &&
+                (vmas[vma_index(dst_addr)].prot & 2);
+    if (valid) memmove(dst, src, size);
+    read_unlock();
+    return valid;
+}
+
 /* The GPU caller checks ownership and invalidates dst before commit. */
 int runtime_memory_move_unique_backing(uintptr_t dst_addr, uintptr_t src_addr,
                                        uint64_t size, int commit) {

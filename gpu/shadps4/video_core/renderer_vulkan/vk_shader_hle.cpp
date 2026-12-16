@@ -17,6 +17,7 @@
 #include "kzsf_level_profile.h"
 #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
 
+extern "C" int runtime_memory_move_cpu_backing(uintptr_t dst, uintptr_t src, uint64_t size);
 extern "C" int runtime_memory_move_unique_backing(uintptr_t dst, uintptr_t src, uint64_t size, int commit);
 extern "C" int runtime_memory_read_unique_backing(uintptr_t address, void* scratch, uint64_t size);
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
@@ -325,9 +326,28 @@ static bool ExecuteStreamCopyHLE(const Shader::Info& info, const AmdGpu::Compute
         return false;
     }
     // The caches learn about the write first (its pages are then unprotected: no write faults).
-    rasterizer.InvalidateMemory(dst.base_address, size);
-    std::memmove(reinterpret_cast<void*>(dst.base_address),
-                 reinterpret_cast<const void*>(src.base_address), size);
+    const bool invalidated = rasterizer.InvalidateMemory(dst.base_address, size);
+    const bool backing = invalidated && size >= 65536 &&
+        KzsfLevelProfile::stream_backing_section.load(std::memory_order_relaxed) &&
+        rasterizer.IsMapped(src.base_address, size) && rasterizer.IsMapped(dst.base_address, size) &&
+        !buffer_cache.HasRecordedGpuWrite(src.base_address, size) &&
+        !buffer_cache.HasRecordedGpuWrite(dst.base_address, size) &&
+        !buffer_cache.IsRegionGpuModified(src.base_address, size) &&
+        !buffer_cache.IsRegionGpuModified(dst.base_address, size) &&
+        !texture_cache.HasGpuModifiedImage(src.base_address, size) &&
+        !texture_cache.HasGpuModifiedImage(dst.base_address, size) &&
+        runtime_memory_move_cpu_backing(dst.base_address, src.base_address, size);
+    if (!backing) {
+        std::memmove(reinterpret_cast<void*>(dst.base_address),
+                     reinterpret_cast<const void*>(src.base_address), size);
+    } else {
+        static std::atomic<u64> moved{0};
+        const auto prior = moved.fetch_add(size, std::memory_order_relaxed);
+        if (!prior || (prior >> 26) != ((prior + size) >> 26)) {
+            std::printf("StreamBacking: %llu KiB cumulative\n",
+                        (unsigned long long)((prior + size) >> 10));
+        }
+    }
     static std::atomic<u64> copied{0};
     const u64 total = copied.fetch_add(size) + size;
     if ((total >> 30) != ((total - size) >> 30)) {

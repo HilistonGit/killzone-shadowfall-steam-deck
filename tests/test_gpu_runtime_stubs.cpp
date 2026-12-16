@@ -21,6 +21,7 @@ void runtime_restart() { std::abort(); }
 uint64_t runtime_process_time_counter() { return runtime_process_time_us() * 1000; }
 uint64_t runtime_read_tsc() { return runtime_process_time_counter(); }
 int32_t* runtime_errno() { std::abort(); }
+int runtime_memory_move_cpu_backing(uintptr_t, uintptr_t, uint64_t) { return 0; }
 int runtime_memory_move_unique_backing(uintptr_t, uintptr_t, uint64_t, int) { return 0; }
 int runtime_memory_read_unique_backing(uintptr_t, void*, uint64_t) { return 0; }
 int runtime_memory_write_backing(uintptr_t, const void*, uint64_t) { std::abort(); }

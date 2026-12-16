@@ -53,6 +53,7 @@ inline std::atomic<bool> retain_device64_section{false};
 inline std::atomic<bool> retry_ring_section{false};
 inline std::atomic<bool> trim_host_section{false};
 inline std::atomic<bool> guarded_copy_section{false};
+inline std::atomic<bool> stream_backing_section{false};
 inline std::atomic<bool> direct_copy_section{false};
 inline std::atomic<bool> small_upload_batch_section{false};
 inline std::atomic<bool> constant_writer_only{false};
@@ -107,6 +108,10 @@ inline void Enter(const char* section, bool epilogue = false) {
     retain_compact_section.store(
         !epilogue && MatchesSection("Section_01,Section_Growth_Chamber,Section_Wall", section) &&
         MatchesSection(std::getenv("GOW3_RETAIN_COMPACT_LEVEL"), section),
+        std::memory_order_relaxed);
+    stream_backing_section.store(
+        !epilogue && MatchesSection("Courtyard,Section_SpaceWeld", section) &&
+        MatchesSection(std::getenv("GOW3_STREAM_BACKING_LEVEL"), section),
         std::memory_order_relaxed);
     retain_descent_section.store(
         MatchesSection(std::getenv("GOW3_RETAIN_DESCENT_LEVEL"), section),

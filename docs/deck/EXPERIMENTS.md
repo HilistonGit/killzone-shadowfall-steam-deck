@@ -1655,3 +1655,7 @@ platform-1216-112021(-1)-0704-triplet-1a/2b/3b/4a passed controls, 17–27 s. Na
 ### 2026-12-16 — Maintenance joint test queued
 
 At tick 2693 in platform-1216-112021-0704-triplet-2b both fitting device blocks were recording and one was wrong-size. A 33554432-byte request missed at tick 2592. Availability of that block at 2693 is unproven. Test GOW3_RETAIN_TRIPLET_LEVEL + GOW3_BORROW32_LEVEL together only in Section_Maintenance, ABBA reuse-0704 after deadline captures. Require both traces in B and neither in A, and check exact 21 s tick misses separately. No production change. 197 Deck unit tests passed.
+
+### 2026-12-16 — Maintenance residual GPL, candidate 8683
+
+platform-1216-112021(-1) 0704-triplet 1a/2b/3b/4a. All four prior Maintenance keys compiled before first flip in all runs. At 21.25–21.65 s e09299ebb26ebb19 driver GPL cost 4.703/4.520/4.342/4.600 ms. All four ZIP key bytes match SHA256 5ea661bef3ea4bf4d5c8a2ee60ad399bc067900a4ae188bbce783c4bf21ffbad. Transplanted this one key over 8682 with existing stages. git archive HEAD verified 23300 entries and canonical index 83fc788efe56ea83a02b9dd9e3ffda9d2bfa71494b0cc186d5dd163353580567. Pending Deck startup and gameplay verification on 8683. Queued reuse test stays pinned to 8678. Separately priority-1216-114320-0102 70–100 s had 55 and 53 ms at 73.506/92.587 s, no driver GPL or new staging allocation in either gap. First had 145.1 MB uploads.

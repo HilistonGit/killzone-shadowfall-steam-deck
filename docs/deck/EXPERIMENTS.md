@@ -1515,3 +1515,9 @@ B2/B3 worst frames include submit waits 87.414/82.322 ms, zero staging allocatio
 coverage-1216-032014-1-1-1-0703-upper ABBA matched location and config. 14–30 s FPS 29.66/29.12/28.71/29.36, p99 ms 49.6/93.3/95.1/63.7, peak 58.4/104.3/199.2/96.9, >50 ms 4/59/42/20. Worst five seconds 28.91/21.05/23.29/27.25 FPS. VmSwap peak 0/581/941/923 MiB, full memory PSI 11/1469/1494/712 ms. A recursive disk usage query overlapped B2. It had ended before B3, which also regressed. Pressure persisted in A4. Do not equate every swap increase with the retention toggle. Repeat complete ABBA without filesystem scans in platform-1216-045000. No section-wide enable based on shaft benefit alone.
 
 07-03 original shaft full logs validated via tools/deck_shaft_timeline.py. All four targeted keys compiled at 45.66–45.95 s in every arm. Temporary candidate catalog remains outside source.
+
+### 2026-12-16 | 10-01 Epilogue | promote scoped copies to Galileo auto
+
+platform-1216-045000-1001-1a/2b/3b/4a matched ABBA. 14–40 s native p99 ms 215.4/49.7/54.0/168.8 and counts >100 ms 45/1/1/37. 35–40 s median FPS 6.97/30.12/29.81/9.28, full memory PSI ms 1778/211/248/1416. Reviewed all four sheets, same passage, differences in timing of effects. At 43–57 s all eight directional pulses per arm matched. Paired B−A median camera deltas +0.0755 and −0.097 ms, observed completion −1.652 and +0.2835 ms. Measures recovery only, not response inside the stall or direct display latency.
+
+Earlier scoped coverage-1216-032014-1-1001-auto and 0203-auto validated via audit_scope on 56c39e03. Epilogue 111 and Forest 100 despite shared Section_01. Enable GOW3_EPILOGUE_COPY by default for auto on Galileo, preserving explicit overrides. Recheck packaged default before player deployment. Remaining B2/B3 hitch near 35.8 s follows 6/5 new device ring blocks after 713/697 ticks since initial burst. Test bounded epilogue-only ring retention independently.

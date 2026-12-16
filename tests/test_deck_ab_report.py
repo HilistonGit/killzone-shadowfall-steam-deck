@@ -6,6 +6,17 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_recorder_faults(self):
+        from deck_ab_report import recorder_faults
+        samples = [dict(elapsed_s=t,threads=[dict(name='gow3:DrawRec',tid=1,minor_faults=i*3,
+                    major_faults=0,system_ticks=i)]) for i,t in enumerate((1.1,2.1,3.1))]
+        flips = [1,1.1,2,3,3.1]
+        r = recorder_faults(samples,flips,1,3)
+        self.assertEqual((r['flips'],r['minor_per_flip']),(3,2))
+        samples[1]['threads'][0]['tid']=2
+        with self.assertRaises(ValueError):
+            recorder_faults(samples,flips,1,3)
+
     def test_epilogue_uses_its_own_response_window(self):
         from deck_ab_report import paired_stick_response
         p = dict(rx=255, response_in_commanded_direction=True, camera_response_ms=12,

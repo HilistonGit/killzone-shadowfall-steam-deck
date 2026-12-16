@@ -364,6 +364,28 @@ def reclaimable_context(samples):
                 peak_mib=peak[1], peak_s=peak[0], rise_from_start_mib=peak[1]-series[0][1])
 
 
+def recorder_faults(samples, flips, start, end):
+    """Use actual sample boundaries for both counters and flip counts."""
+    first, last = [min(samples,key=lambda v:abs(v['elapsed_s']-t)) for t in (start,end)]
+    a,b = first['elapsed_s'],last['elapsed_s']
+    count = sum(a <= t < b for t in flips)
+    if not count or abs(a-start) > 1 or abs(b-end) > 1:
+        raise ValueError('Insufficient recorder coverage')
+    def recorder(row):
+        thread, = [v for v in row['threads'] if v['name']=='gow3:DrawRec']
+        return thread
+    rows = [recorder(row) for row in samples if a <= row['elapsed_s'] <= b]
+    if len({v['tid'] for v in rows}) != 1:
+        raise ValueError('Recorder changed during interval')
+    result = dict(sample_interval=[a,b], flips=count)
+    for key in ('minor_faults','major_faults','system_ticks'):
+        if any(x[key] > y[key] for x,y in zip(rows,rows[1:])):
+            raise ValueError('Recorder counter reset')
+        result[key] = rows[-1][key]-rows[0][key]
+    result['minor_per_flip'] = result['minor_faults']/count
+    return result
+
+
 def report(folder, windows, card=None):
     def read(name):
         return json.loads((folder / name).read_bytes())
@@ -394,7 +416,9 @@ def report(folder, windows, card=None):
         errors = (folder/'capture-errors.log').read_text(errors='replace')
         evidence = [dict(target_stages(errors, origin, key, windows),
                          full_session=first_flip_evidence(folder, key, origin)) for key in keys]
+    fault_ranges = {'backing-0401': [(105,150),(115,129),(126,129),(129,140)], 'backing-0701': [(117,122),(118.4,120.4)]}
     return dict(run=folder.name, alignment=alignment, target_pipeline=evidence,
+                recorder={f'{a}-{b}': recorder_faults(samples,flips,a,b) for a,b in fault_ranges.get(card,())},
                 kernel_reclaimable=reclaimable_context(samples),
                 shaft=shaft_misses(game, origin) if card in ('shaft-0703', 'warm-0703') else None,
                 full_capture_pressure=pressure_burst(samples, native) if card in ('1001','timer-0402','copy-0402','copy-0603') else None,

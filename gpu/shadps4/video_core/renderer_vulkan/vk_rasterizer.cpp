@@ -2916,6 +2916,14 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
                              key.stage, key.slot, key.format, key.numeric, key.tile, key.mip,
                              key.last, key.pitch, key.written, count);
 #ifdef __linux__
+                if (!key.written && key.format == 35 && key.numeric == 0 && key.tile == 13 &&
+                    !key.mip && !key.last && key.pitch == 128 && !key.stage) {
+                    std::array<char, 257> signature{};
+                    if (TileProbe::BC1Signs(key.address, signature))
+                        std::fprintf(stderr, "TileBC1Green shader=%016llx addr=%llx slot=%u signs=%s\n",
+                                     (unsigned long long)key.shader, (unsigned long long)key.address,
+                                     key.slot, signature.data());
+                }
                 if (!key.written && key.format == 10 && key.numeric == 0 && key.tile == 13 &&
                     !key.mip && !key.last && key.pitch == 128 && !key.stage) {
                     std::array<char, 1025> signature{};
@@ -4557,7 +4565,7 @@ void Rasterizer::NoteFrameStart() {
     }
     const u64 frame = Gow3Stats::gpu_frames.fetch_add(1, std::memory_order_relaxed) + 1;
     // GOW3_BUFFER_STATS=1: how many earlier frames the GPU has not finished when the GPU thread
-    // starts a frame РІР‚вЂќ the lag that decides whether guest memory can be read in place.
+    // starts a frame Р Р†Р вЂљРІР‚Сњ the lag that decides whether guest memory can be read in place.
     static const bool stats = [] {
         const char* value = std::getenv("GOW3_BUFFER_STATS");
         return value && value[0] == '1';

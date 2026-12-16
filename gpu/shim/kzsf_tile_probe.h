@@ -39,5 +39,41 @@ inline bool Fingerprint(std::uintptr_t address, std::array<char, 1025>& out) {
     out.back() = 0;
     return true;
 }
+// First Thin1D microtile of BC1 = 8x8 blocks, or 32x32 texels.
+// f6e9c7fe uses only green. Scale all values by six to keep interpolants exact.
+inline int GreenBC1(const unsigned char* block, unsigned x, unsigned y) {
+    const unsigned a = block[0] | (unsigned(block[1]) << 8);
+    const unsigned b = block[2] | (unsigned(block[3]) << 8);
+    const int g0 = (a >> 5) & 63, g1 = (b >> 5) & 63;
+    switch ((block[4 + (y & 3)] >> (2 * (x & 3))) & 3) {
+    case 0: return 6 * g0;
+    case 1: return 6 * g1;
+    case 2: return a > b ? 4 * g0 + 2 * g1 : 3 * (g0 + g1);
+    default: return a > b ? 2 * g0 + 4 * g1 : 0;
+    }
+}
+
+inline bool BC1Signs(std::uintptr_t address, std::array<char, 257>& out) {
+    std::array<unsigned char, 512> data{};
+    iovec local{data.data(), data.size()};
+    iovec remote{reinterpret_cast<void*>(address), data.size()};
+    if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != 512)
+        return false;
+    auto pixel = [&](unsigned x, unsigned y) {
+        auto spread = [](unsigned v) { return (v & 1) | ((v & 2) << 1) | ((v & 4) << 2); };
+        const unsigned block = spread(x >> 2) + 2 * spread(y >> 2);
+        return GreenBC1(data.data() + block * 8, x, y);
+    };
+    unsigned bits = 0;
+    for (unsigned i = 0; i < 1024; ++i) {
+        unsigned x = i % 32, y = i / 32;
+        int edge = 4 * pixel(x,y) - pixel(x-1,y) - pixel(x+1,y) - pixel(x,y-1) - pixel(x,y+1);
+        bits = ((bits << 1) | unsigned(edge > 0)) & 15;
+        if (i % 4 == 3)
+            out[i / 4] = "0123456789abcdef"[bits];
+    }
+    out.back() = 0;
+    return true;
+}
 } // namespace TileProbe
 #endif

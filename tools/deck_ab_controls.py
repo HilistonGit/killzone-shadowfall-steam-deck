@@ -43,8 +43,15 @@ def check_catalog(env, log, candidate, card=None):
         raise ValueError('Wrong catalog path or incomplete startup import')
 
 
+def case(card, catalog):
+    if card == 'timer-0402' and not catalog:
+        return 'Trains', ('KZSF_TIMER_LABEL_LEVEL',), '100'
+    return (CATALOG_CASES if catalog else CASES)[card]
+
+
 def controls(m, card, candidate, catalog=False):
-    section, switches, _ = (CATALOG_CASES if catalog else CASES)[card]
+    section, switches, _ = case(card, catalog)
+    card = card.removeprefix('timer-')
     env = m['overrides'].copy()
     route = m['route']
     if (m['status'] != 'captured' or m['interactive'] or m['frame_generation']
@@ -71,7 +78,7 @@ def controls(m, card, candidate, catalog=False):
 def validate(folder, card, candidate):
     catalog = card.startswith('catalog-')
     card = card.removeprefix('catalog-')
-    section, _, expected = (CATALOG_CASES if catalog else CASES)[card]
+    section, _, expected = case(card, catalog)
     m = json.loads((folder/'manifest.json').read_bytes())
     if catalog:
         check_catalog(m['overrides'], (folder/'catalog-startup.log').read_text(), candidate, card)
@@ -99,11 +106,15 @@ def validate(folder, card, candidate):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if bool(re.search(r'Staging descent: frame=\d+ size32=1', log)) != candidate:
             raise ValueError('Unexpected Forest retention evidence')
-    if card == '0402':
+    if card in ('0402', 'timer-0402'):
         if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
             raise ValueError('Missing Trains flight or asset evidence')
         log = (folder/'capture-game.log').read_text(errors='replace')
-        if candidate:
+        if card == 'timer-0402' and any(k in m['overrides'] for k in (
+                'GOW3_PREPARE_PAIR_LEVEL', 'GOW3_RETAIN_PLATFORM_LEVEL',
+                'GOW3_DISJOINT_TIMER_LABEL_WRITE', 'GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL')):
+            raise ValueError('Timer test includes unrelated overrides')
+        if candidate and card == '0402':
             claims = re.findall(r'Trains pair: claim type=([01]) frame=(\d+) size=67108864 remaining=0\b', log)
             if (len(claims) != 2 or {t for t, _ in claims} != {'0', '1'} or
                     claims[0][1] != claims[1][1] or log.count('Trains pair: claim') != 2):

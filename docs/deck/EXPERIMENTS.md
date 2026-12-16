@@ -1597,3 +1597,7 @@ coverage-1216-070120-1-030{5,6}-growth-{1a,2b,3b,4a}, 3512add6. Compact was hard
 - 03-05 8–49 s: >50 ms counts 5/3/1/4, peaks 75.6/73.3/50.3/73.9 ms. Dedicated device misses for 22,374,400-byte requests after 14 s: 2/0/1/2.
 - 03-06 14–70 s: >50 ms counts 13/8/8/9, peaks 66.9/76.9/59.1/60.0 ms. p99 47.2/47.8/47.3/46.5 ms. No consistent tail improvement across both checkpoints.
 - c082936 enables explicit compact selection only in additional Growth Chamber and Wall sections, default unchanged. C++ section transition test passed. 65d182c0 pins corrected c5eb647d for both arms. Repeat after survey priority-1216-114320, with no change to Steam player build.
+
+### 2026-12-16 — 10-01 epilogue ring retention, do not enable
+
+coverage-1216-070120-1-1001-ring-{1a,2b,3b,4a}, c124df1c, 8670, ring-1001 controls passed including packaged epilogue scope and retention activity. Native 14–40 s ABBA median FPS 29.97/30.03/29.97/29.94, worst 5 s 29.87/29.87/29.78/29.78. p99 38.1/37.9/38.9/38.3 ms, peaks 61.1/59.1/57.4/58.7 ms, >50 ms counts 1/1/3/1. Even though 35–40 s p99 moves slightly lower in B, one B frame crosses 50 ms there and overall outlier counts double in B. 43–59 s peaks ≤36.5 ms in all four. Keep packaged epilogue detection, leave additional GOW3_EPILOGUE_RING off. No reproducible overall win.

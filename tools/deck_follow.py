@@ -120,14 +120,17 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         run['seconds'] = 63
         run['env']['GOW3_BENCH_FLIGHT'] = '14,46,0,0,0,0,0'
     if card == (8, 4):
-        # The 4 s forward pulse reached Z=38.9, then the player slid back
-        # through Z=33. Keep sprint and full forward together across the ramp.
+        # Sprint alone slips back at Z=41. Move left of the central rails,
+        # then jump approaching the lip. Reject a return to the bottom in check().
         run['env']['GOW3_BENCH_LOOK'] = '0.14,12,0.07,8'
-        events = [dict(at_s=14, input='ly=0 l3', seconds=22)]
-        run['seconds'] = 42
-        end = 39
-        run['env']['GOW3_BENCH_FLIGHT'] = '14,25,0,0,0,0,0'
-        scene['screenshots_s'] = [2, 10, 18, 22, 26, 32, 38, 41]
+        route = [(14, 'lx=72 ly=0 l3', .75), (14.8, 'ly=0 l3', 1.15),
+                 (16, 'ly=0 l3 cross', .4), (16.45, 'ly=0 l3', 5.5),
+                 (22, 'ly=0 l3 cross', .4), (22.45, 'ly=0 l3', 8)]
+        events = [dict(at_s=t, input=pad, seconds=s) for t, pad, s in route]
+        run['seconds'] = 35
+        end = 32
+        run['env']['GOW3_BENCH_FLIGHT'] = '14,18,0,0,0,0,0'
+        scene['screenshots_s'] = [2, 10, 16, 18, 21, 24, 28, 32, 34]
     if card == (5, 4):
         # The approach faces +Y. The Shanty rail at Y=236.56 turns the
         # walkway along X. Keep the 22 s approach comparable, then strafe.
@@ -228,6 +231,8 @@ def configure(scene, run, card, *, vertical=False, original_rooftop=False):
         # The 140.414 and 150.173 s uploads overlapped Gamescope capture.
         # Keep the pre-movement anchor and the exit view around this interval.
         scene['screenshots_s'] = [t for t in scene['screenshots_s'] if not 140 <= t <= 151]
+    if card == (8, 4):
+        scene['screenshots_s'] = [t for t in scene['screenshots_s'] if t != 14]
     if card == (8, 5):
         # No screenshot operation at the 14 s staging burst.
         scene['screenshots_s'] = [2, 10, 19, 24, 28, 33, 39, 45, 50, 56, 61]

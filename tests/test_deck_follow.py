@@ -77,7 +77,10 @@ class Follow(unittest.TestCase):
                 self.assertTrue(scene["capture"])
                 for step in scene["capture"]:
                     self.assertLessEqual(step["at_s"] + step["seconds"], run["seconds"])
-                    if card == "08-04" and step == dict(at_s=14, input='ly=0 l3', seconds=22):
+                    if card == "08-04":
+                        self.assertNotIn(14, scene["screenshots_s"])
+                        self.assertIn(step['input'], ('lx=72 ly=0 l3','ly=0 l3','ly=0 l3 cross'))
+                        self.assertEqual('cross' in step['input'], step['at_s'] in (16,22))
                         continue
                     if card == "08-02" and step["input"] == "circle":
                         self.assertIn((step["at_s"], step["seconds"]), [(29, .65), (37, .65), (50, .5)])

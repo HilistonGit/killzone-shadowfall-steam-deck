@@ -37,6 +37,7 @@ WINDOWS['warm-0704'] = WINDOWS['catalog-0704']
 WINDOWS['warm-0703'] = WINDOWS['shaft-0703']
 WINDOWS['triplet-0704'] = [(17,27),(14,50)]
 WINDOWS['prologue-0102'] = [(70,100),(148,163)]
+WINDOWS['exchange-0102'] = WINDOWS['prologue-0102']
 PROLOGUE_KEYS = ('7b8bcd3adcfa99a1', 'af32187b567e4b36', 'b438efccaad6668f')
 MAINTENANCE_KEYS = ('947feaf3dc2852fa', 'b54b1b58fb43830c', '4722e2d5b91b1a23', '4e557aeb39dd3b44')
 SHAFT_KEYS = ('6d7d2e5fe8a5f8f7', 'b0ba63dea58ee76b', '9fec5e99a1289934', 'ae79755368508ec6')

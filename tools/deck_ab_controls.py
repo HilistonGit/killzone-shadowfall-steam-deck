@@ -83,6 +83,8 @@ def case(card, catalog):
         return 'Section_01', ('GOW3_EPILOGUE_RING',), '111'
     if card == 'triplet-0704' and not catalog:
         return 'Section_Maintenance', ('GOW3_RETAIN_TRIPLET_LEVEL',), '000'
+    if card == 'exchange-0102' and not catalog:
+        return 'Section_Exchange', ('GOW3_RETAIN_EXCHANGE_RING',), '000'
     if card == 'prologue-0102' and not catalog:
         return 'Section_Exchange', (), '000'
     if card == 'stream-0402' and not catalog:
@@ -103,7 +105,7 @@ def controls(m, card, candidate, catalog=False, *, embedded=False):
     value = '1' if card == 'ring-1001' else section
     if card in RETENTION:
         card = card[-4:]
-    card = card.removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
+    card = card.removeprefix('exchange-').removeprefix('triplet-').removeprefix('prologue-').removeprefix('stream-').removeprefix('space-').removeprefix('ring-').removeprefix('compact-').removeprefix('combined-')
     card = card.removeprefix('timer-').removeprefix('copy-').removeprefix('upper-').removeprefix('shaft-')
     env = m['overrides'].copy()
     route = m['route']
@@ -178,6 +180,17 @@ def validate(folder, card, candidate, *, embedded=None):
         log = (folder/'capture-game.log').read_text(errors='replace')
         if ('Staging retain24:' in log) != candidate or 'Maintenance borrow:' in log:
             raise ValueError('Wrong Maintenance staging activity')
+    if card == 'exchange-0102':
+        env = config[0]
+        if (m['build_sha256'] != '8a3b3375dcebdb40312e0d032ce18bb28a3d1d1eaf6e6b8380eb9c307c05df04'
+                or m['duration_s'] != 210 or m['level_asset_identity'] != ['prologue']
+                or env.get('GOW3_TRACE_STAGING_MISSES') != '1'
+                or any(k.startswith('GOW3_RETAIN_') or 'CATALOG' in k for k in env)):
+            raise ValueError('Wrong Exchange ring controls')
+        check_import((folder/'catalog-startup.log').read_text(), 8681)
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if ('Staging exchange:' in log) != candidate or 'Staging retain24:' in log:
+            raise ValueError('Unexpected Exchange ring activity')
     if card == 'prologue-0102':
         env = config[0]
         path = env.pop('KZSF_SHADER_CATALOG_DIR', None)

@@ -10,6 +10,7 @@ from deck_grounded_report import require_observed_section
 from deck_train_phase import review_train_phase
 
 CASES = {
+    '0202': ('Section_01', ('GOW3_RETAIN_DESCENT_LEVEL',), '100'),
     '0402': ('Trains', ('GOW3_PREPARE_PAIR_LEVEL',), '000'),
     '1001': ('Section_01', ('GOW3_GUARDED_COPY_LEVEL', 'GOW3_DIRECT_COPY_LEVEL',
                             'KZSF_TIMER_LABEL_LEVEL'), '111'),
@@ -83,12 +84,18 @@ def validate(folder, card, candidate):
     events = json.loads((folder/'section-events.json').read_bytes())
     flags = {''.join(hit.groups()) for e in events if (hit := re.search(
         rf'SectionProfile: name={section} timer_labels=(\d) guarded_copy=(\d) direct_copy=(\d)', e['event']))}
-    baseline = expected if catalog else ('100' if card == '1001' else '000')
+    baseline = expected if catalog else ('100' if card in ('0202', '1001') else '000')
     if flags != {expected if candidate else baseline}:
         raise ValueError(f'Unexpected section flags {flags}')
     # Section_01 is shared with Forest. Require independent epilogue evidence.
     if card == '1001' and (m['level_asset_identity'] != ['epilogue'] or not m.get('flight_verified')):
         raise ValueError('Missing epilogue flight evidence')
+    if card == '0202':
+        if not m.get('flight_verified') or m['level_asset_identity'] != ['behind_enemy_lines']:
+            raise ValueError('Missing Forest flight or asset evidence')
+        log = (folder/'capture-game.log').read_text(errors='replace')
+        if bool(re.search(r'Staging descent: frame=\d+ size32=1', log)) != candidate:
+            raise ValueError('Unexpected Forest retention evidence')
     if card == '0402':
         if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
             raise ValueError('Missing Trains flight or asset evidence')

@@ -2892,6 +2892,31 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
             continue;
         }
 
+#ifdef KZSF_TILE_PROBE
+        // Diagnostic build only. A descriptor encounter is not proof of GPU sampling.
+        if (tsharp.width == 127 && tsharp.height == 127) {
+            struct TileKey {
+                u64 shader, address;
+                u32 stage, slot, format, numeric, tile, mip, last, pitch, written;
+                bool operator==(const TileKey&) const = default;
+            };
+            static thread_local std::array<TileKey, 256> seen{};
+            static thread_local size_t count = 0;
+            const TileKey key{stage.pgm_hash, tsharp.Address(), u32(stage.sw_stage), image_index,
+                              u32(data_fmt), u32(num_fmt), u32(tsharp.tiling_index),
+                              u32(tsharp.base_level), u32(tsharp.last_level),
+                              u32(tsharp.pitch + 1), u32(image_desc.is_written)};
+            if (count < seen.size() && std::find(seen.begin(), seen.begin() + count, key) ==
+                                           seen.begin() + count) {
+                seen[count++] = key;
+                std::fprintf(stderr, "Tile128 shader=%016llx addr=%llx stage=%u slot=%u fmt=%u "
+                             "num=%u tile=%u mip=%u last=%u pitch=%u written=%u index=%zu\n",
+                             (unsigned long long)key.shader, (unsigned long long)key.address,
+                             key.stage, key.slot, key.format, key.numeric, key.tile, key.mip,
+                             key.last, key.pitch, key.written, count);
+            }
+        }
+#endif
         const Shader::MipStorageFallbackMode mip_fallback_mode = image_desc.mip_fallback_mode;
         // Same as image_desc.NumBindings(stage), without fetching the T# again.
         const u32 num_bindings =

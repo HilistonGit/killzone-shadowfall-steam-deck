@@ -26,9 +26,17 @@ def native(flips, origin_us, events, start, end):
     pairs = list(zip(flips, flips[1:]))
     rows = [((b-origin_us)/1e6, (b-a)/1000) for a,b in pairs]
     stats = frame_interval({'native': rows}, start, end, {})['native']
-    overlapping = [b for a,b in pairs if start*1e6 <= a-origin_us and b-origin_us <= end*1e6
-                   and b-a > 50000 and any(a < y and b > x for x,y in shots)]
-    stats['over50_during_shots'] = len(overlapping)
+    slow = [dict(end_s=(b-origin_us)/1e6, ms=(b-a)/1000,
+                 shot=any(a < y and b > x for x,y in shots))
+            for a,b in pairs if start*1e6 <= a-origin_us and b-origin_us <= end*1e6
+            and b-a > 50000]
+    stats['over50_during_shots'] = sum(row['shot'] for row in slow)
+    stats['long_frames'] = [row for row in slow if row['ms'] > 100]
+    stats['over100_outside_shots'] = sum(not r['shot'] for r in stats['long_frames'])
+    worst = stats['lowest_flip_rate_5s']
+    if worst:
+        left = origin_us + worst['start_s']*1e6
+        worst['shot_intervals'] = sum(left < y and left + 5e6 > x for x,y in shots)
     return stats
 
 

@@ -45,6 +45,7 @@ WINDOWS = {
 WINDOWS['ring-1001'] = [(14,40),(35,40),(43,59)]
 WINDOWS['compact-0202'] = WINDOWS['0202']
 WINDOWS['combined-0402'] = WINDOWS['timer-0402']
+WINDOWS['final-0402'] = WINDOWS['timer-0402'] + [(32,40),(55,95)]
 WINDOWS['stream-0402'] = WINDOWS['combined-0402']
 WINDOWS['warm-0704'] = WINDOWS['catalog-0704']
 WINDOWS['warm-0703'] = WINDOWS['shaft-0703']

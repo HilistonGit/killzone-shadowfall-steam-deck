@@ -125,6 +125,9 @@ def case(card, catalog):
         return 'Trains', ('GOW3_RETAIN_TRAIN_STREAM',), '111'
     if card == 'space-0701' and not catalog:
         return 'Section_SpaceWeld', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
+    if card == 'final-0402' and not catalog:
+        return 'Trains', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL',
+                          'GOW3_DIRECT_COPY_LEVEL','GOW3_PREPARE_PAIR_LEVEL'), '111'
     if card in ('copy-0402', 'combined-0402') and not catalog:
         return 'Trains', ('KZSF_TIMER_LABEL_LEVEL','GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'), '111'
     if card == 'timer-0402' and not catalog:
@@ -459,7 +462,7 @@ def validate(folder, card, candidate, *, embedded=None):
         if card == 'compact-0202' and ('GOW3_RETAIN_DESCENT_LEVEL' in m['overrides'] or
                 'size64=1' in log or 'Staging epilogue:' in log):
             raise ValueError('Unexpected full retention in compact control')
-    if card in ('0402', 'timer-0402', 'copy-0402','combined-0402','stream-0402'):
+    if card in ('0402', 'timer-0402', 'copy-0402','combined-0402','stream-0402','final-0402'):
         if not m.get('flight_verified') or m['level_asset_identity'] != ['terrorist_attack']:
             raise ValueError('Missing Trains flight or asset evidence')
         log = (folder/'capture-game.log').read_text(errors='replace')
@@ -476,7 +479,16 @@ def validate(folder, card, candidate, *, embedded=None):
             check_embedded(m, (folder/'catalog-startup.log').read_text(),
                            'fb8bb9ceda8cf681c9423f5e904d74d8873a3a87e24b3a4cfba609e856760e48', 8674)
             check_train_stream(config[0], log, candidate)
-        if (candidate and card == '0402') or card in ('combined-0402','stream-0402'):
+        if card == 'final-0402':
+            check_embedded(m, (folder/'catalog-startup.log').read_text(),
+                           '315882ac8aa3a32d5318dac7871b3f79b047eb58d240ebe0a20eb54c472d55c8', 8683)
+            digest = hashlib.sha256(json.dumps(m['route'],sort_keys=True).encode()).hexdigest()
+            if (digest != '2cacaf5733a793344b72c3bf0219cb95bd4524198cf39356d9793814e78153af'
+                    or m['duration_s'] != 100 or config[0].get('KZSF_COURTYARD_PROFILE') != 'auto'
+                    or any(k.startswith('GOW3_RETAIN_') or k == 'GOW3_DISJOINT_TIMER_LABEL_WRITE'
+                           for k in config[0])):
+                raise ValueError('Unexpected Trains final controls')
+        if (candidate and card in ('0402','final-0402')) or card in ('combined-0402','stream-0402'):
             claims = re.findall(r'Trains pair: claim type=([01]) frame=(\d+) size=67108864 remaining=0\b', log)
             if (len(claims) != 2 or {t for t, _ in claims} != {'0', '1'} or
                     claims[0][1] != claims[1][1] or log.count('Trains pair: claim') != 2):

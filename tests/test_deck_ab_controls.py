@@ -6,6 +6,13 @@ from deck_ab_controls import CASES, RETENTION, controls
 
 
 class MatchedControls(unittest.TestCase):
+    def test_final_train_switches(self):
+        from deck_ab_controls import case
+        section, switches, flags = case('final-0402', False)
+        self.assertEqual((section, flags), ('Trains','111'))
+        self.assertEqual(set(switches), {'GOW3_PREPARE_PAIR_LEVEL','KZSF_TIMER_LABEL_LEVEL',
+                                        'GOW3_GUARDED_COPY_LEVEL','GOW3_DIRECT_COPY_LEVEL'})
+
     def test_maintenance_clean_interval(self):
         from deck_ab_controls import check_clean_window, case
         self.assertEqual(case('clean-0704', False),case('reuse-0704', False))

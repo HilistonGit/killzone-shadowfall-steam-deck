@@ -482,7 +482,64 @@ static void dump_frames(ucontext_t *uc) {
         rbp=frame[0]; rip=frame[1];
     }
 }
-static void thread_dump(int sig, siginfo_t *info, void *context) { (void)sig; (void)info; dump_frames(context); }
+static void thread_dump(int sig, siginfo_t *info, void *context) {
+    (void)sig; (void)info;
+#ifdef KZSF_FUTEX_SAMPLE
+    int saved=errno;
+    char stamp[]="BenchFutexStack us_hex=0000000000000000\n";
+    struct timespec ts;
+    if (!clock_gettime(CLOCK_MONOTONIC,&ts)) {
+        write_hex(stamp+sizeof(stamp)-18,(uint64_t)ts.tv_sec*1000000+ts.tv_nsec/1000);
+        ssize_t result=write(2,stamp,sizeof(stamp)-1);
+        (void)result;
+    }
+#endif
+    dump_frames(context);
+#ifdef KZSF_FUTEX_SAMPLE
+    errno=saved;
+#endif
+}
+#ifdef KZSF_FUTEX_SAMPLE
+// Diagnostic only. Sampling can interrupt a wait; never benchmark with this flag.
+static double sample_origin;
+static void *sample_main_wait(void *unused) {
+    (void)unused;
+    pid_t pid=getpid();
+    char path[80];
+    snprintf(path,sizeof(path),"/proc/self/task/%d/syscall",(int)pid);
+    struct timespec start={(time_t)sample_origin+112,0};
+    while(clock_nanosleep(CLOCK_MONOTONIC,TIMER_ABSTIME,&start,NULL)==EINTR) {}
+    unsigned long previous=0;
+    unsigned count=0, consecutive=0;
+    while(count<120) {
+        struct timespec now;
+        if(clock_gettime(CLOCK_MONOTONIC,&now) || now.tv_sec>=start.tv_sec+20) break;
+        FILE *fp=fopen(path,"r");
+        if(!fp) break;
+        long nr;
+        unsigned long addr, op;
+        int n=fscanf(fp,"%ld %lx %lx",&nr,&addr,&op);
+        fclose(fp);
+        if(n!=3 || nr!=SYS_futex || ((op&127)!=0 && (op&127)!=9)) {
+            previous=0;
+            consecutive=0;
+        } else {
+            consecutive=previous==addr ? consecutive+1 : 1;
+            previous=addr;
+            if(consecutive==2) {
+                struct sigaction current;
+                if(sigaction(SIGUSR2,NULL,&current) || !(current.sa_flags&SA_SIGINFO) ||
+                   current.sa_sigaction!=thread_dump) break;
+                if(syscall(SYS_tgkill,pid,pid,SIGUSR2)) break;
+                ++count;
+            }
+        }
+        usleep(3000);
+    }
+    fprintf(stderr,"BenchFutexStack sent=%u\n",count);
+    return NULL;
+}
+#endif
 static void watchdog(int sig, siginfo_t *info, void *context) {
     (void)info;
     const char head[]="STOP: watchdog timeout; thread stacks:\n";
@@ -1406,6 +1463,11 @@ static void bench_camera_update(uintptr_t view, double now) {
             fprintf(stderr,"BenchFlight marker delay %.3f s\n",now-requested);
         }
         bench_camera_start_file=NULL;
+#ifdef KZSF_FUTEX_SAMPLE
+        sample_origin=bench_camera_origin;
+        pthread_t sampler;
+        if(!pthread_create(&sampler,NULL,sample_main_wait,NULL)) pthread_detach(sampler);
+#endif
         fprintf(stderr,"BenchFlight capture origin ts_us=%.0f\n",bench_camera_origin*1000000.);
     }
     const double elapsed=now-bench_camera_origin;

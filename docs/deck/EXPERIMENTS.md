@@ -1443,3 +1443,11 @@ priority-1216-032014 b3abd21e 720p. Run tools/deck_auto_profiles.py BUILD_SHA RU
 - 03-05 Growth 8–49 s: 30.00 FPS, p95 36.46 p99 42.19, peak 50.20 ms. Confirmed 111. No visible noise on sheet.
 - 03-06 Growth also 111. 14–70 s 29.95 FPS, p95 37.91 p99 48.11, nine >50, peak 64.52 at 25.527. Zero process swap, one major fault, full PSI 106 ms. At 24–27 s no major faults. Earlier priority-1215-191136 163.45 ms at 25.77, new 48 MiB with 123.7 ms alloc, process peak swap 610 MiB, 947 major faults across samples within 24–27 s and 13818 in 14–70 s. Intermediate priority-1215-224447 65.49 ms peak with zero swap. Different movement and memory pressure, not a paired win. Compare with memory counters before changing Growth defaults.
 
+
+### 2026-12-16 — priority-1216-032014 and -1, embedded 8841 (b3abd21e)
+
+- 04-01 real-time 70–130 s 29.85 FPS, p99 56.20 ms. 115–129 s slow frames spend 25.455 ms before guest camera vs 5.418 typical. Separate 119.713 ms at 133.171 s includes 81.32 SubmitDone and 62.9 protect (inclusive), no compilation. Square 175–195 s 30.02 p99 37.15. Pending 73c15d0c main/wait + slow protect tracing.
+- 04-02 14–50 s 28.54, p99 50.675. 121 ms at 20.584 includes 57.8 ms staging allocation. Sustained 20–25 s 22.64 FPS, repeated across five runs with main kernel 6.8–8.8 ms/flip vs 1.0–1.6 adjacent. Test timer and staging separately. 04-03 cinematic 10–76 s p99 54.38 peak 87.17 vs gameplay 76–97 p99 44.02 peak 55.26.
+- 05-01 crowd 84–178 s 29.77 p99 48.76 peak 83.774 includes 44.5 staging. Exclude ambiguous near-black transition at 69.936 from confirmed gameplay.
+- 06-01 252–278 s 29.40 peak 52.07. Abrupt descent then black screen, route unresolved. Native time 281.138239 s gap 215.62 includes 140.663 ms driver GPL union. All 17 keys absent from 8841. Verified extra-shader-recipes.zip by SHA against Deck. Rebuilt child from parent survey sources and capture, validated all parent records and dependencies via deck_recipe_select. Isolated 8858 candidate ../artifacts/escape-1216-061/merged index f797281154d8b4bb40966ec0db77373d4ba633b0daaea8c8953d61630c4cce52 (41 added files). No rollout or FPS credit before matched A/B and trajectory validation.
+- 06-02 14–68 s 29.04 p99 47.878 peak 78.859, worst 5 s 25.11 FPS at 14 s.

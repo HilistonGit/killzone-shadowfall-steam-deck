@@ -6,6 +6,19 @@ from deck_ab_report import interval, phases
 
 
 class Timings(unittest.TestCase):
+    def test_pressure_counters_use_observed_span(self):
+        from deck_ab_report import memory_pressure
+        samples = [dict(elapsed_s=t, memory_psi_total_us=dict(full=i*4500, some=i*9000))
+                   for i,t in enumerate((0.2,0.5,1.1))]
+        self.assertEqual(memory_pressure(samples),
+                         dict(sample_span_s=.9, max_gap_s=.6, some_ms=18, full_ms=9))
+        samples[-1]['memory_psi_total_us']['full'] = 1
+        with self.assertRaises(ValueError):
+            memory_pressure(samples)
+        samples[-1].pop('memory_psi_total_us')
+        with self.assertRaises(ValueError):
+            memory_pressure(samples)
+
     def test_clocks_and_memory(self):
         samples = [dict(elapsed_s=i/10, VmRSS_mib=2, VmSwap_mib=i%3, gtt_used_mib=4,
                         process_major_faults=i) for i in range(11)]

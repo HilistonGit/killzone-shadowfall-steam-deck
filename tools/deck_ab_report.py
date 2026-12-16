@@ -21,11 +21,31 @@ WINDOWS = {
 }
 
 
+def memory_pressure(samples):
+    """Linux system-wide memory PSI cumulative totals, separate from process swap."""
+    result = {}
+    elapsed = [s['elapsed_s'] for s in samples]
+    if len(elapsed) < 2 or any(b <= a for a,b in zip(elapsed, elapsed[1:])):
+        raise ValueError('Missing or unordered PSI timestamps')
+    result['sample_span_s'] = round(elapsed[-1] - elapsed[0], 4)
+    result['max_gap_s'] = round(max(b-a for a,b in zip(elapsed, elapsed[1:])), 4)
+    for key in ('some','full'):
+        counters = [(s.get('memory_psi_total_us') or {}).get(key) for s in samples]
+        if all(v is None for v in counters):
+            result[key+'_ms'] = None
+        elif (not all(type(v) is int and v >= 0 for v in counters)
+              or any(b < a for a,b in zip(counters, counters[1:]))):
+            raise ValueError('Incomplete or reset memory PSI')
+        else:
+            result[key+'_ms'] = (counters[-1] - counters[0]) / 1000
+    return result
+
+
 def interval(frames, samples, start, end):
     selected = [s for s in samples if start <= s['elapsed_s'] <= end]
     if len(selected) < 2 or selected[-1]['elapsed_s'] - selected[0]['elapsed_s'] < .85*(end-start):
         raise ValueError('Insufficient memory samples')
-    info = {}
+    info = {'system_memory_psi': memory_pressure(selected)}
     for key in ('VmRSS_mib', 'VmSwap_mib', 'gtt_used_mib', 'process_major_faults'):
         values = [s[key] for s in selected]
         if not all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in values):
